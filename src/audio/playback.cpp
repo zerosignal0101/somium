@@ -48,8 +48,11 @@ AudioBackend backendOverride(AudioBackend setting)
         return AudioBackend::WasapiExclusive;
     if (value == "directsound")
         return AudioBackend::DirectSound;
+    if (value == "asio")
+        return AudioBackend::Asio;
     if (value.isEmpty() && (setting == AudioBackend::Qt || setting == AudioBackend::WasapiShared
-                            || setting == AudioBackend::WasapiExclusive || setting == AudioBackend::DirectSound))
+                            || setting == AudioBackend::WasapiExclusive || setting == AudioBackend::DirectSound
+                            || setting == AudioBackend::Asio))
         return setting;
 #else
     Q_UNUSED(setting);
@@ -66,6 +69,7 @@ QString outputModule(AudioBackend backend)
     case AudioBackend::WasapiShared:
     case AudioBackend::WasapiExclusive: return QStringLiteral("somium_wasapi");
     case AudioBackend::DirectSound: return QStringLiteral("somium_directsound");
+    case AudioBackend::Asio: return QStringLiteral("somium_asio");
     case AudioBackend::Automatic:
     case AudioBackend::Qt: return QStringLiteral("somium_audio");
     }
@@ -388,6 +392,8 @@ private:
         activeBackend_ = backend;
         if (backend == AudioBackend::Alsa)
             output_->setDevice(qEnvironmentVariable("SOMIUM_ALSA_PCM", outputSettings_.alsaPcm));
+        if (backend == AudioBackend::Asio)
+            output_->setDevice(qEnvironmentVariable("SOMIUM_ASIO_DRIVER", outputSettings_.asioDriver));
         if (backend == AudioBackend::WasapiExclusive)
             output_->setExclusive(true);
         output_->onRouteChanged([this, source = output_.get()](bool reopen) {

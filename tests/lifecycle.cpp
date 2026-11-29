@@ -88,7 +88,10 @@ bool exerciseLifecycle(const QString &executable)
     seed.selectedPath = tape;
     seed.recursive = true;
     seed.cachedRows = {{tape, 7, 0}, {cachedOnly, 256, 0}, {recursive, 7, 0}};
-    if (!profile.saveSession(seed) || !profile.savePreferences({false, false}))
+    Preferences preferences{false, false};
+    preferences.audioOutput = {.backend = AudioBackend::Asio, .asioDriver = QStringLiteral("ASIO 测试")};
+    if (!profile.saveSession(seed) || !profile.savePreferences(preferences)
+        || profile.loadPreferences().audioOutput != preferences.audioOutput)
         return false;
 
     QProcess primary;

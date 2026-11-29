@@ -131,7 +131,7 @@ constexpr std::array waveformSnapNames{"off", "zero_crossing", "transient"};
 constexpr std::array monitorDimNames{"-12", "-20"};
 constexpr std::array recordingFormatNames{"wav", "flac"};
 constexpr std::array folderScanNames{"detail", "cache", "bullet"};
-constexpr std::array audioBackendNames{"auto", "qt", "pipewire", "alsa", "jack", "wasapi_shared", "wasapi_exclusive", "directsound"};
+constexpr std::array audioBackendNames{"auto", "qt", "pipewire", "alsa", "jack", "wasapi_shared", "wasapi_exclusive", "directsound", "asio"};
 constexpr std::array metadataFormatNames{"text", "tsv", "csv", "json", "markdown", "summary", "paths", "names", "template"};
 
 template <typename Enum, std::size_t count>
@@ -283,6 +283,9 @@ Preferences Profile::loadPreferences() const
     const auto pcm = object.value(QStringLiteral("alsa_pcm")).toString().trimmed();
     if (pcm.size() <= 512 && !pcm.contains(QChar::Null))
         preferences.audioOutput.alsaPcm = pcm;
+    const auto asioDriver = object.value(QStringLiteral("asio_driver")).toString();
+    if (asioDriver.size() <= 255 && !asioDriver.contains(QChar::Null))
+        preferences.audioOutput.asioDriver = asioDriver;
     preferences.separateWaveformChannels = object.value(QStringLiteral("separate_waveform_channels")).toBool(true);
     preferences.visualization = readChoice(object.value(QStringLiteral("visualization")), visualizationNames,
                                             Visualization::Waveform);
@@ -478,6 +481,7 @@ bool Profile::savePreferences(const Preferences &preferences) const
         {QStringLiteral("midi_soundfont"), preferences.midiSoundFont},
         {QStringLiteral("audio_backend"), writeChoice(preferences.audioOutput.backend, audioBackendNames)},
         {QStringLiteral("alsa_pcm"), preferences.audioOutput.alsaPcm},
+        {QStringLiteral("asio_driver"), preferences.audioOutput.asioDriver},
         {QStringLiteral("dim_nonmatches"), preferences.dimNonmatches},
         {QStringLiteral("metadata_export_headers"), preferences.metadataExportHeaders},
         {QStringLiteral("metadata_copy_format"), writeChoice(preferences.metadataCopyFormat, metadataFormatNames)},

@@ -3,6 +3,10 @@
 #include "metadata/export.h"
 #include "platform/globalshortcut.h"
 
+#ifdef SOMIUM_HAS_ASIO
+#include "audio/asiodrivers.h"
+#endif
+
 #include <QCheckBox>
 #include <QComboBox>
 #include <QCoreApplication>
@@ -387,6 +391,9 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
     backend->addItem(tr("WASAPI shared"), static_cast<int>(AudioBackend::WasapiShared));
     backend->addItem(tr("WASAPI exclusive"), static_cast<int>(AudioBackend::WasapiExclusive));
     backend->addItem(QStringLiteral("DirectSound"), static_cast<int>(AudioBackend::DirectSound));
+#ifdef SOMIUM_HAS_ASIO
+    backend->addItem(QStringLiteral("ASIO"), static_cast<int>(AudioBackend::Asio));
+#endif
 #else
 #ifdef SOMIUM_HAS_PIPEWIRE
     backend->addItem(QStringLiteral("PipeWire"), static_cast<int>(AudioBackend::PipeWire));
@@ -399,6 +406,23 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
     backend->addItem(QStringLiteral("Qt Multimedia"), static_cast<int>(AudioBackend::Qt));
     selectData(*backend, static_cast<int>(preferences.audioOutput.backend));
     playbackSettings->addRow(tr("Audio backend"), backend);
+#endif
+#ifdef SOMIUM_HAS_ASIO
+    auto *asioDriver = new QComboBox(playbackPage);
+    asioDriver->addItem(tr("First available driver"), QString{});
+    const auto registry = asioDriverRegistry();
+    for (const auto &driver : registry.childGroups())
+        asioDriver->addItem(asioDriverDescription(registry, driver), driver);
+    const auto &savedDriver = preferences.audioOutput.asioDriver;
+    if (!savedDriver.isEmpty() && asioDriver->findData(savedDriver) < 0)
+        asioDriver->addItem(tr("%1 (unavailable)").arg(savedDriver), savedDriver);
+    selectData(*asioDriver, savedDriver);
+    playbackSettings->addRow(tr("ASIO driver"), asioDriver);
+    const auto showAsioDriver = [playbackSettings, backend, asioDriver] {
+        playbackSettings->setRowVisible(asioDriver, backend->currentData().toInt() == static_cast<int>(AudioBackend::Asio));
+    };
+    QObject::connect(backend, &QComboBox::currentIndexChanged, playbackPage, showAsioDriver);
+    showAsioDriver();
 #endif
 #ifdef Q_OS_LINUX
     auto *pcm = new QLineEdit(preferences.audioOutput.alsaPcm, playbackPage);
@@ -624,6 +648,9 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
 #endif
 #ifdef Q_OS_LINUX
     preferences.audioOutput.alsaPcm = pcm->text().trimmed();
+#endif
+#ifdef SOMIUM_HAS_ASIO
+    preferences.audioOutput.asioDriver = asioDriver->currentData().toString();
 #endif
     if (recall->isEnabled())
         preferences.recallShortcut = recall->keySequence().toString(QKeySequence::PortableText);

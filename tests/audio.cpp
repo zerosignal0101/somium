@@ -1778,12 +1778,13 @@ int main(int argc, char *argv[])
             std::tuple{"wasapi-shared", AudioBackend::WasapiShared, "WASAPI shared"},
             std::tuple{"wasapi-exclusive", AudioBackend::WasapiExclusive, "WASAPI exclusive"},
             std::tuple{"directsound", AudioBackend::DirectSound, "DirectSound"},
+            std::tuple{"asio", AudioBackend::Asio, "ASIO"},
         };
         for (const auto &[option, backend, label] : outputs) {
             if (name == QLatin1StringView(option) && passed(backend, QString::fromLatin1(label)))
                 return 0;
         }
-        qCritical("Windows output fixture failed. Specify wasapi-shared, wasapi-exclusive, or directsound and provide an available endpoint.");
+        qCritical("Windows output fixture failed. Specify wasapi-shared, wasapi-exclusive, directsound, or asio and provide an available endpoint.");
         return 1;
     }
 #endif
