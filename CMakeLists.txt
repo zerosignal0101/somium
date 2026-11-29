@@ -26,9 +26,14 @@ add_library(somium_audio_core STATIC
     src/metadata/clipmetadata.cpp
     src/metadata/export.cpp
     src/metadata/filemetadata.cpp
+    src/metadata/flacedits.cpp
+    src/metadata/id3edits.cpp
+    src/metadata/oggedits.cpp
     src/metadata/soundminer.cpp
     src/metadata/tagencoding.cpp
+    src/metadata/waveedits.cpp
     src/metadata/wavemetadata.cpp
+    src/metadata/writeback.cpp
 )
 target_include_directories(somium_audio_core PUBLIC src)
 target_compile_features(somium_audio_core PUBLIC cxx_std_20)
@@ -73,21 +78,32 @@ else()
 endif()
 
 if(BUILD_TESTING)
+    add_executable(somium_metadata_test tests/metadata.cpp)
+    set_target_properties(somium_metadata_test PROPERTIES CXX_EXTENSIONS OFF)
+    target_link_libraries(somium_metadata_test PRIVATE somium_audio_core)
+    add_dependencies(somium_metadata_test somium_media)
+
     add_executable(somium_audio_test tests/audio.cpp)
     set_target_properties(somium_audio_test PROPERTIES CXX_EXTENSIONS OFF)
     target_link_libraries(somium_audio_test PRIVATE somium_audio_core)
     add_dependencies(somium_audio_test somium_audio somium_media somium_midi)
 
+    add_test(NAME app.metadata COMMAND somium_metadata_test)
     add_test(NAME app.audio COMMAND somium_audio_test)
     add_test(NAME app.media.ape_tracker COMMAND somium_audio_test
         --ape-tracker "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/pulses.ape.b64")
-    set_tests_properties(app.audio app.media.ape_tracker PROPERTIES
+    set_tests_properties(app.audio app.media.ape_tracker app.metadata PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
         ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
         TIMEOUT 20
     )
     find_program(FFMPEG_CLI ffmpeg)
     if(FFMPEG_CLI)
+        add_test(NAME app.metadata.compressed COMMAND somium_metadata_test --write-compressed "${FFMPEG_CLI}")
+        set_tests_properties(app.metadata.compressed PROPERTIES
+            ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
+            TIMEOUT 20
+        )
         add_test(NAME app.media COMMAND somium_audio_test --media "${FFMPEG_CLI}")
         set_tests_properties(app.media PROPERTIES
             ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
@@ -98,6 +114,7 @@ endif()
 
 if(MSVC)
     if(BUILD_TESTING)
+        target_compile_options(somium_metadata_test PRIVATE /utf-8)
         target_compile_options(somium_audio_test PRIVATE /utf-8)
     endif()
 endif()
