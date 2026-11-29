@@ -383,9 +383,29 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
 #if defined(Q_OS_LINUX) || defined(Q_OS_WIN)
     auto *backend = new QComboBox(playbackPage);
     backend->addItem(tr("Automatic"), static_cast<int>(AudioBackend::Automatic));
+#ifdef Q_OS_LINUX
+#ifdef SOMIUM_HAS_PIPEWIRE
+    backend->addItem(QStringLiteral("PipeWire"), static_cast<int>(AudioBackend::PipeWire));
+#endif
+    backend->addItem(tr("ALSA (direct)"), static_cast<int>(AudioBackend::Alsa));
+#ifdef SOMIUM_HAS_JACK
+    backend->addItem(QStringLiteral("JACK"), static_cast<int>(AudioBackend::Jack));
+#endif
+#endif
     backend->addItem(QStringLiteral("Qt Multimedia"), static_cast<int>(AudioBackend::Qt));
     selectData(*backend, static_cast<int>(preferences.audioOutput.backend));
     playbackSettings->addRow(tr("Audio backend"), backend);
+#endif
+#ifdef Q_OS_LINUX
+    auto *pcm = new QLineEdit(preferences.audioOutput.alsaPcm, playbackPage);
+    pcm->setPlaceholderText(tr("First ALSA hardware card"));
+    pcm->setMaxLength(512);
+    playbackSettings->addRow(tr("ALSA PCM"), pcm);
+    const auto showPcm = [playbackSettings, backend, pcm] {
+        playbackSettings->setRowVisible(pcm, backend->currentData().toInt() == static_cast<int>(AudioBackend::Alsa));
+    };
+    QObject::connect(backend, &QComboBox::currentIndexChanged, playbackPage, showPcm);
+    showPcm();
 #endif
     auto *soundFont = new QLabel(playbackPage);
     soundFont->setTextFormat(Qt::PlainText);
@@ -597,6 +617,9 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
         return {};
 #if defined(Q_OS_LINUX) || defined(Q_OS_WIN)
     preferences.audioOutput.backend = static_cast<AudioBackend>(backend->currentData().toInt());
+#endif
+#ifdef Q_OS_LINUX
+    preferences.audioOutput.alsaPcm = pcm->text().trimmed();
 #endif
     if (recall->isEnabled())
         preferences.recallShortcut = recall->keySequence().toString(QKeySequence::PortableText);

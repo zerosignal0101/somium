@@ -1105,6 +1105,44 @@ bool exerciseTriggeredSlice(const QString &source, const somium::AudioOutputSett
     return started && ended && correctPosition && correctRoute && finalPosition == slice.end * 1000 / rate;
 }
 
+#ifdef Q_OS_LINUX
+bool exerciseAlsaOutput(const QDir &root)
+{
+    using namespace somium;
+    const auto source = root.filePath(QStringLiteral("alsa-source.wav"));
+    const auto frame = littleEndian(qint16{16384}) + littleEndian(qint16{-16384});
+    if (!waveFile(source, 1, 16, frame.repeated(6000)))
+        return false;
+
+    const auto capture = root.filePath(QStringLiteral("capture.raw"));
+    auto escapedPath = capture.toUtf8();
+    escapedPath.replace("\\", "\\\\").replace("\"", "\\\"");
+    QFile configuration(root.filePath(QStringLiteral("asound.conf")));
+    const auto config = QByteArray("pcm.somium_fixture {\n type file\n slave.pcm { type null }\n file \"")
+        + escapedPath + "\"\n format \"raw\"\n}\n";
+    if (!configuration.open(QIODevice::WriteOnly) || configuration.write(config) != config.size())
+        return false;
+    configuration.close();
+    qputenv("ALSA_CONFIG_PATH", QFile::encodeName(configuration.fileName()));
+    if (!exerciseTriggeredSlice(source, {AudioBackend::Alsa, QStringLiteral("somium_fixture")}, QStringLiteral("ALSA")))
+        return false;
+
+    QFile output(capture);
+    constexpr int frames = 5501 - 3333;
+    std::array<float, frames * 2> samples;
+    if (!output.open(QIODevice::ReadOnly) || output.size() != sizeof(samples)
+        || output.read(reinterpret_cast<char *>(samples.data()), sizeof(samples)) != sizeof(samples))
+        return false;
+    for (int index = 0; index < frames; ++index) {
+        const auto edge = std::min({index, frames - 1 - index, 144});
+        const auto expected = 0.5f * (float(edge) / 144);
+        if (samples[index * 2] != expected || samples[index * 2 + 1] != -expected)
+            return false;
+    }
+    return true;
+}
+#endif
+
 bool exerciseLoudness()
 {
     using namespace somium;
@@ -1712,6 +1750,14 @@ int main(int argc, char *argv[])
     QString source;
     const QDir root(directory.path());
     const auto arguments = application.arguments();
+#ifdef Q_OS_LINUX
+    if (arguments.contains(QStringLiteral("--alsa-output"))) {
+        if (directory.isValid() && exerciseAlsaOutput(root))
+            return 0;
+        qCritical("Direct ALSA output or captured PCM verification failed.");
+        return 1;
+    }
+#endif
     const int apeTracker = arguments.indexOf(QStringLiteral("--ape-tracker"));
     if (apeTracker >= 0) {
         if (!directory.isValid() || apeTracker + 1 >= arguments.size()

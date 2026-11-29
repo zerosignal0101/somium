@@ -131,7 +131,7 @@ constexpr std::array waveformSnapNames{"off", "zero_crossing", "transient"};
 constexpr std::array monitorDimNames{"-12", "-20"};
 constexpr std::array recordingFormatNames{"wav", "flac"};
 constexpr std::array folderScanNames{"detail", "cache", "bullet"};
-constexpr std::array audioBackendNames{"auto", "qt"};
+constexpr std::array audioBackendNames{"auto", "qt", "pipewire", "alsa", "jack"};
 constexpr std::array metadataFormatNames{"text", "tsv", "csv", "json", "markdown", "summary", "paths", "names", "template"};
 
 template <typename Enum, std::size_t count>
@@ -280,6 +280,9 @@ Preferences Profile::loadPreferences() const
     preferences.midiSoundFont = absolutePath(object.value(QStringLiteral("midi_soundfont")), aliases);
     preferences.audioOutput.backend = readChoice(object.value(QStringLiteral("audio_backend")), audioBackendNames,
                                                  AudioBackend::Automatic);
+    const auto pcm = object.value(QStringLiteral("alsa_pcm")).toString().trimmed();
+    if (pcm.size() <= 512 && !pcm.contains(QChar::Null))
+        preferences.audioOutput.alsaPcm = pcm;
     preferences.separateWaveformChannels = object.value(QStringLiteral("separate_waveform_channels")).toBool(true);
     preferences.visualization = readChoice(object.value(QStringLiteral("visualization")), visualizationNames,
                                             Visualization::Waveform);
@@ -474,6 +477,7 @@ bool Profile::savePreferences(const Preferences &preferences) const
         {QStringLiteral("keep_playback_position"), preferences.keepPlaybackPosition},
         {QStringLiteral("midi_soundfont"), preferences.midiSoundFont},
         {QStringLiteral("audio_backend"), writeChoice(preferences.audioOutput.backend, audioBackendNames)},
+        {QStringLiteral("alsa_pcm"), preferences.audioOutput.alsaPcm},
         {QStringLiteral("dim_nonmatches"), preferences.dimNonmatches},
         {QStringLiteral("metadata_export_headers"), preferences.metadataExportHeaders},
         {QStringLiteral("metadata_copy_format"), writeChoice(preferences.metadataCopyFormat, metadataFormatNames)},

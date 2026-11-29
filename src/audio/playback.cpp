@@ -31,14 +31,29 @@ AudioBackend backendOverride(AudioBackend setting)
         return AudioBackend::Qt;
     if (value == "auto")
         return AudioBackend::Automatic;
+#ifdef Q_OS_LINUX
+    if (value == "pipewire")
+        return AudioBackend::PipeWire;
+    if (value == "alsa")
+        return AudioBackend::Alsa;
+    if (value == "jack")
+        return AudioBackend::Jack;
+    if (value.isEmpty() && (setting == AudioBackend::Qt || setting == AudioBackend::PipeWire
+                            || setting == AudioBackend::Alsa || setting == AudioBackend::Jack))
+        return setting;
+#else
     if (value.isEmpty() && setting == AudioBackend::Qt)
         return setting;
+#endif
     return AudioBackend::Automatic;
 }
 
 QString outputModule(AudioBackend backend)
 {
     switch (backend) {
+    case AudioBackend::Alsa: return QStringLiteral("somium_alsa");
+    case AudioBackend::Jack: return QStringLiteral("somium_jack");
+    case AudioBackend::PipeWire: return QStringLiteral("somium_pipewire");
     case AudioBackend::Automatic:
     case AudioBackend::Qt: return QStringLiteral("somium_audio");
     }
@@ -359,6 +374,8 @@ private:
         }
         output_.reset(factory());
         activeBackend_ = backend;
+        if (backend == AudioBackend::Alsa)
+            output_->setDevice(qEnvironmentVariable("SOMIUM_ALSA_PCM", outputSettings_.alsaPcm));
         output_->onRouteChanged([this, source = output_.get()](bool reopen) {
             QMetaObject::invokeMethod(this, [this, source, reopen, request = request_] {
                 if (request != request_ || output_.get() != source || !decoder_ || sinkRate_ <= 0)
@@ -414,6 +431,11 @@ private:
         sinkRate_ = 0;
         const auto requested = backendOverride(outputSettings_.backend);
         if (requested == AudioBackend::Automatic) {
+#ifdef SOMIUM_HAS_PIPEWIRE
+            constexpr auto preferred = AudioBackend::PipeWire;
+            fallbackReason_.clear();
+            sinkRate_ = openBackend(preferred, mask, fallbackReason_);
+#endif
             if (sinkRate_ <= 0)
                 sinkRate_ = openBackend(AudioBackend::Qt, mask, error);
         } else {
