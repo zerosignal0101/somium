@@ -1,0 +1,151 @@
+#pragma once
+
+#include "audio/framerange.h"
+#include "audio/monitor.h"
+#include "audio/outputsettings.h"
+#include "audio/recording.h"
+#include "platform/libraryvolumes.h"
+#include "storage/batchtarget.h"
+
+#include <QByteArray>
+#include <QHash>
+#include <QStringList>
+
+namespace somium {
+
+enum class CjkLanguage
+{
+    System,
+    SimplifiedChinese,
+    TraditionalChinese,
+    Japanese,
+    Korean,
+};
+
+enum class Density
+{
+    Compact,
+    Standard,
+    Comfortable,
+};
+
+enum class TagEncoding
+{
+    Automatic,
+    Gbk,
+    ShiftJis,
+    Latin1,
+};
+
+enum class PlaybackMode
+{
+    PlayOne,
+    Sequential,
+    RepeatList,
+    Shuffle,
+};
+
+enum class Visualization
+{
+    Waveform,
+    FrequencySpectrum,
+    MusicalSpectrum,
+};
+
+enum class FolderScanMode
+{
+    Detail,
+    Cache,
+    Bullet,
+};
+
+enum class MetadataFormat { Text, Tsv, Csv, Json, Markdown, Summary, Paths, Names, Template };
+
+struct MetadataExportPreset
+{
+    QString name;
+    MetadataFormat format = MetadataFormat::Tsv;
+    QStringList fields;
+    QString pattern;
+};
+
+inline constexpr bool isBatchMetadataFormat(MetadataFormat format)
+{
+    return format >= MetadataFormat::Tsv && format <= MetadataFormat::Markdown;
+}
+
+struct TypographyPreferences
+{
+    QString family;
+    QString numericFamily;
+    QStringList fallbackFamilies;
+    qreal pointSize = 0;
+    int weight = 0;
+    Density density = Density::Standard;
+    CjkLanguage cjkLanguage = CjkLanguage::System;
+};
+
+struct SavedSearch
+{
+    QString name;
+    QString query;
+    QStringList facets;
+    bool global = false;
+    int sortColumn = -1;
+    bool descending = false;
+};
+
+struct PathAlias
+{
+    QString name;
+    QString windowsRoot;
+    QString ubuntuRoot;
+
+    bool operator==(const PathAlias &) const = default;
+};
+
+struct Preferences
+{
+    bool keepInTray = true;
+    bool escapeHides = false;
+    TypographyPreferences typography;
+    QString themeId = QStringLiteral("light");
+    bool borderlessWindow = false;
+    QHash<QString, QString> shortcuts;
+    QString recallShortcut;
+    TagEncoding tagEncoding = TagEncoding::Automatic;
+    QHash<QString, TagEncoding> folderEncodings;
+    bool doubleClickAuditions = false;
+    bool keepPlaybackPosition = false;
+    QString midiSoundFont;
+    AudioOutputSettings audioOutput;
+    bool dimNonmatches = false;
+    bool metadataExportHeaders = true;
+    MetadataFormat metadataCopyFormat = MetadataFormat::Tsv;
+    QString metadataCopyPreset;
+    QList<MetadataExportPreset> metadataExportPresets;
+    FolderScanMode folderScanMode = FolderScanMode::Detail;
+    bool throttleScans = false;
+    QByteArray fileColumns;
+    QStringList indexRoots;
+    QHash<QString, VolumeLocation> indexVolumeLocations;
+    QStringList favoriteFolders;
+    QList<PathAlias> pathAliases;
+    bool indexAcoustics = false;
+    QList<SavedSearch> savedSearches;
+    bool separateWaveformChannels = true;
+    Visualization visualization = Visualization::Waveform;
+    WaveformSnap waveformSnap = WaveformSnap::Off;
+    ClipPreset clipPreset;
+    QList<BatchTarget> batchTargets;
+    bool loopPlayback = false;
+    int volumeDb = 0;
+    MonitorDim monitorDim = MonitorDim::Minus12;
+    QString recordingDirectory;
+    RecordingFormat recordingFormat = RecordingFormat::Wave;
+    PlaybackMode playbackMode = PlaybackMode::PlayOne;
+};
+
+bool validPathAlias(const PathAlias &alias);
+
+} // namespace somium

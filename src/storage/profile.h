@@ -1,0 +1,56 @@
+#pragma once
+
+#include "storage/preferences.h"
+
+#include <QByteArray>
+#include <QJsonObject>
+#include <QList>
+#include <QString>
+
+namespace somium {
+
+struct AudioFile
+{
+    QString path;
+    qint64 size = 0;
+    qint64 modifiedMs = 0;
+    bool offline = false;
+};
+
+struct Session
+{
+    QString directory;
+    QString selectedPath;
+    QByteArray geometry;
+    bool recursive = false;
+    QList<AudioFile> cachedRows;
+    QString playbackPath;
+    qint64 playbackPosition = 0;
+};
+
+class Profile
+{
+public:
+    explicit Profile(const QString &directory = {});
+
+    Session loadSession(const QList<PathAlias> &aliases = {}) const;
+    bool saveSession(const Session &session) const;
+    Preferences loadPreferences() const;
+    bool savePreferences(const Preferences &preferences) const;
+    QString identity() const;
+    QString waveformCache() const;
+    QString libraryIndex() const;
+    QString folderCache() const;
+    QString batchJournal() const;
+    QString metadataJournal() const;
+    QString userTagDatabase() const;
+    QString themeDirectory() const;
+    bool usesSystemPaths() const;
+
+private:
+    QString configDirectory_;
+    QString cacheDirectory_;
+    bool usesSystemPaths_;
+};
+
+} // namespace somium
