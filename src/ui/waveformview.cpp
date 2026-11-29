@@ -1,0 +1,554 @@
+#include "ui/waveformview.h"
+
+#include <QApplication>
+#include <QMouseEvent>
+#include <QPainter>
+#include <QToolTip>
+#include <QWheelEvent>
+
+#include <algorithm>
+#include <cmath>
+
+namespace somium {
+namespace {
+
+qint64 roundedFrame(double fraction, qint64 frames)
+{
+    if (fraction <= 0)
+        return 0;
+    if (fraction >= 1)
+        return frames;
+    const auto rounded = std::round(fraction * static_cast<long double>(frames));
+    return rounded >= frames ? frames : static_cast<qint64>(rounded);
+}
+
+FrameRange between(qint64 first, qint64 second)
+{
+    return {qMin(first, second), qMax(first, second)};
+}
+
+} // namespace
+
+WaveformView::WaveformView(QWidget *parent)
+    : QWidget(parent)
+{
+    setMinimumHeight(112);
+    setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    setAccessibleName(tr("Waveform"));
+    setMouseTracking(true);
+}
+
+void WaveformView::setPeaks(WaveformPeaks peaks)
+{
+    peaks_ = std::move(peaks);
+    if (peaks_.frames.valid())
+        setTimeline(peaks_.sampleRate, peaks_.frames.end);
+    update();
+}
+
+void WaveformView::setDetailPeaks(WaveformPeaks peaks)
+{
+    if (peaks.bins == 0 || peaks.frames == view_) {
+        detail_ = std::move(peaks);
+        update();
+    }
+}
+
+FrameRange WaveformView::detailRange() const
+{
+    if (view_.valid() && view_.length() <= qint64(sampleRate_) * 8 && view_.length() < frames_ / 2)
+        return view_;
+    return {};
+}
+
+QList<FrameRange> WaveformView::sliceRanges() const
+{
+    if (slices_.isEmpty())
+        return {};
+    QList<FrameRange> ranges;
+    ranges.reserve(slices_.size() + 1);
+    qint64 first = 0;
+    for (const auto point : slices_) {
+        ranges.append({first, point});
+        first = point;
+    }
+    ranges.append({first, frames_});
+    return ranges;
+}
+
+void WaveformView::setTimeline(int sampleRate, qint64 frames)
+{
+    if (sampleRate <= 0 || frames <= 0 || (sampleRate_ == sampleRate && frames_ == frames))
+        return;
+    const auto previous = frames_;
+    frames_ = frames;
+    sampleRate_ = sampleRate;
+    if (selection_.valid() && selection_.end > frames_) {
+        auto corrected = FrameRange{selection_.first, frames_};
+        selection_ = corrected.valid() ? corrected : FrameRange{};
+        emit selectionChanged(selection_);
+    }
+    if (slices_.removeIf([this](qint64 slice) { return slice >= frames_; }) > 0)
+        emit slicesChanged();
+    if (!view_.valid() || view_ == FrameRange{0, previous}) {
+        changeView({0, frames_});
+    } else {
+        const auto length = qMin(view_.length(), frames_);
+        const auto first = qMin(view_.first, frames_ - length);
+        changeView({first, first + length});
+    }
+}
+
+void WaveformView::resetTimeline()
+{
+    ++editRevision_;
+    peaks_ = {};
+    detail_ = {};
+    selectionHistory_.clear();
+    selection_ = {};
+    dragSelection_ = {};
+    loopFrames_ = {};
+    slices_.clear();
+    frames_ = 0;
+    sampleRate_ = 0;
+    verticalZoom_ = 1;
+    gesture_ = Gesture::None;
+    changeView({});
+    emit selectionChanged({});
+    emit slicesChanged();
+    update();
+}
+
+void WaveformView::setPosition(qint64 position, qint64 duration)
+{
+    position_ = position;
+    duration_ = duration;
+    update();
+}
+
+void WaveformView::setSeparateChannels(bool enabled)
+{
+    separate_ = enabled;
+    update();
+}
+
+void WaveformView::setSnap(WaveformSnap mode)
+{
+    snap_ = mode;
+    ++editRevision_;
+}
+
+void WaveformView::setLoopRegion(qint64 start, qint64 end)
+{
+    loopFrames_ = {};
+    regionStart_ = start;
+    regionEnd_ = end;
+    update();
+}
+
+void WaveformView::setLoopFrames(FrameRange range)
+{
+    regionStart_ = regionEnd_ = 0;
+    loopFrames_ = range;
+    update();
+}
+
+void WaveformView::setMarkers(QList<AudioMarker> markers)
+{
+    markers_ = std::move(markers);
+    update();
+}
+
+void WaveformView::jumpToMarker(bool forward)
+{
+    if (forward) {
+        const auto item = std::upper_bound(markers_.cbegin(), markers_.cend(), position_,
+            [](qint64 position, const AudioMarker &marker) { return position < marker.positionMs; });
+        if (item != markers_.cend() && item->positionMs <= duration_)
+            emit seekRequested(item->positionMs);
+    } else {
+        const auto item = std::lower_bound(markers_.cbegin(), markers_.cend(), position_,
+            [](const AudioMarker &marker, qint64 position) { return marker.positionMs < position; });
+        if (item != markers_.cbegin() && std::prev(item)->positionMs <= duration_)
+            emit seekRequested(std::prev(item)->positionMs);
+    }
+}
+
+void WaveformView::changeView(FrameRange range)
+{
+    if (range == view_)
+        return;
+    view_ = range;
+    detail_ = {};
+    update();
+    emit viewChanged(view_);
+}
+
+void WaveformView::commitSelection(FrameRange range)
+{
+    ++editRevision_;
+    if (range == selection_)
+        return;
+    constexpr int historyLimit = 32;
+    if (selectionHistory_.size() == historyLimit)
+        selectionHistory_.removeFirst();
+    selectionHistory_.append(selection_);
+    selection_ = range;
+    emit selectionChanged(selection_);
+    update();
+}
+
+void WaveformView::clearSelection()
+{
+    commitSelection({});
+}
+
+void WaveformView::restoreSelection()
+{
+    ++editRevision_;
+    if (selectionHistory_.isEmpty())
+        return;
+    selection_ = selectionHistory_.takeLast();
+    selection_.end = qMin(selection_.end, frames_);
+    if (!selection_.valid())
+        selection_ = {};
+    emit selectionChanged(selection_);
+    update();
+}
+
+void WaveformView::clearSlices()
+{
+    ++editRevision_;
+    if (slices_.isEmpty())
+        return;
+    slices_.clear();
+    emit slicesChanged();
+    update();
+}
+
+void WaveformView::applySnappedPoints(quint64 revision, const QList<qint64> &original, const QList<qint64> &snapped)
+{
+    if (revision != editRevision_ || original == snapped || original.size() != snapped.size())
+        return;
+    if (snapped.size() == 2) {
+        const FrameRange range{snapped.constFirst(), snapped.constLast()};
+        if (!range.valid() || range.end > frames_ || selection_ != FrameRange{original.constFirst(), original.constLast()})
+            return;
+        selection_ = range;
+        emit selectionChanged(selection_);
+    } else if (snapped.size() == 1) {
+        const auto point = snapped.constFirst();
+        if (point <= 0 || point >= frames_ || !slices_.removeOne(original.constFirst()))
+            return;
+        const auto item = std::lower_bound(slices_.cbegin(), slices_.cend(), point);
+        if (item == slices_.cend() || *item != point)
+            slices_.insert(std::distance(slices_.cbegin(), item), point);
+        emit slicesChanged();
+    }
+    update();
+}
+
+void WaveformView::resetZoom()
+{
+    verticalZoom_ = 1;
+    changeView({0, frames_});
+    update();
+}
+
+qint64 WaveformView::frameAt(qreal x) const
+{
+    return view_.first + roundedFrame(x / qMax(1, width()), view_.length());
+}
+
+double WaveformView::timeAt(qreal x) const
+{
+    if (sampleRate_ > 0)
+        return double(frameAt(x)) / sampleRate_;
+    return qBound(0.0, x / qMax(1, width()), 1.0) * (duration_ / 1000.0);
+}
+
+QRectF WaveformView::selectionHandle() const
+{
+    if (!selection_.valid() || !view_.valid() || selection_.end <= view_.first || selection_.end > view_.end)
+        return {};
+    constexpr qreal size = 14;
+    const auto edge = width() * double(selection_.end - view_.first) / view_.length();
+    return {qBound(0.0, edge - size, width() - size), height() - size, size, size};
+}
+
+bool WaveformView::takeClipDrag(quint64 request)
+{
+    if (gesture_ != Gesture::ClipDrag || !clipDragRequested_ || request != clipDragRequest_)
+        return false;
+    gesture_ = Gesture::None;
+    return true;
+}
+
+void WaveformView::mousePressEvent(QMouseEvent *event)
+{
+    if (event->button() == Qt::RightButton && event->modifiers() == Qt::ShiftModifier) {
+        clearSelection();
+        event->accept();
+        return;
+    }
+    if (view_.valid() && event->position().y() >= 18) {
+        if (event->button() == Qt::LeftButton && event->modifiers() == Qt::ShiftModifier) {
+            ++editRevision_;
+            anchor_ = frameAt(event->position().x());
+            dragSelection_ = {};
+            gesture_ = Gesture::Selection;
+            event->accept();
+            return;
+        }
+        if (event->button() == Qt::LeftButton && event->modifiers() == Qt::AltModifier) {
+            const auto frame = frameAt(event->position().x());
+            const auto item = std::lower_bound(slices_.cbegin(), slices_.cend(), frame);
+            if (frame > 0 && frame < frames_ && (item == slices_.cend() || *item != frame)) {
+                ++editRevision_;
+                slices_.insert(std::distance(slices_.cbegin(), item), frame);
+                emit slicesChanged();
+                if (snap_ != WaveformSnap::Off)
+                    emit snapRequested(editRevision_, {frame}, snap_);
+                update();
+            }
+            event->accept();
+            return;
+        }
+        if (event->button() == Qt::MiddleButton && event->modifiers() == Qt::NoModifier) {
+            initialVerticalZoom_ = verticalZoom_;
+            dragY_ = event->position().y();
+            gesture_ = Gesture::VerticalZoom;
+            event->accept();
+            return;
+        }
+    }
+    if (event->button() == Qt::LeftButton && event->modifiers() == Qt::NoModifier && (duration_ > 0 || view_.valid())) {
+        if (selectionHandle().contains(event->position())) {
+            gesture_ = Gesture::ClipDrag;
+            clipDragStart_ = event->position();
+            clipDragRequested_ = false;
+            event->accept();
+            return;
+        }
+        emit seekRequested(qBound<qint64>(0, qRound64(timeAt(event->position().x()) * 1000), duration_));
+        event->accept();
+        return;
+    }
+    QWidget::mousePressEvent(event);
+}
+
+void WaveformView::mouseMoveEvent(QMouseEvent *event)
+{
+    if (gesture_ == Gesture::ClipDrag) {
+        if (!clipDragRequested_ && (event->position() - clipDragStart_).manhattanLength() >= QApplication::startDragDistance()) {
+            clipDragRequested_ = true;
+            emit clipDragRequested(++clipDragRequest_, selection_);
+        }
+        event->accept();
+        return;
+    }
+    if (gesture_ == Gesture::Selection) {
+        dragSelection_ = between(anchor_, frameAt(event->position().x()));
+        update();
+        event->accept();
+        return;
+    }
+    if (gesture_ == Gesture::VerticalZoom) {
+        verticalZoom_ = qBound(1.0, initialVerticalZoom_ * std::exp2((dragY_ - event->position().y()) / 48), 64.0);
+        update();
+        event->accept();
+        return;
+    }
+    if (duration_ > 0 || sampleRate_ > 0) {
+        if (selectionHandle().contains(event->position())) {
+            QToolTip::showText(event->globalPosition().toPoint(), tr("Drag selection as a WAV clip"), this);
+            return;
+        }
+        const auto time = timeAt(event->position().x());
+        auto text = tr("%1 s").arg(time, 0, 'f', 3);
+        if (sampleRate_ > 0 && event->position().y() >= 18)
+            text += u'\n' + tr("Frame %1").arg(frameAt(event->position().x()));
+        if (event->position().y() < 18) {
+            const auto rangeSeconds = timeAt(width()) - timeAt(0);
+            for (const auto &marker : std::as_const(markers_)) {
+                if (rangeSeconds > 0 && !marker.label.isEmpty()
+                    && std::abs((marker.positionMs / 1000.0 - time) * width() / rangeSeconds) <= 5) {
+                    text = marker.label + u'\n' + tr("%1 s").arg(marker.positionMs / 1000.0, 0, 'f', 3);
+                    break;
+                }
+            }
+        }
+        QToolTip::showText(event->globalPosition().toPoint(), text, this);
+    }
+}
+
+void WaveformView::mouseReleaseEvent(QMouseEvent *event)
+{
+    if (gesture_ == Gesture::Selection && event->button() == Qt::LeftButton) {
+        const auto range = between(anchor_, frameAt(event->position().x()));
+        gesture_ = Gesture::None;
+        if (range.valid()) {
+            commitSelection(range);
+            if (snap_ != WaveformSnap::Off)
+                emit snapRequested(editRevision_, {range.first, range.end}, snap_);
+        }
+        update();
+        event->accept();
+    } else if ((gesture_ == Gesture::VerticalZoom && event->button() == Qt::MiddleButton)
+               || (gesture_ == Gesture::ClipDrag && event->button() == Qt::LeftButton)) {
+        const bool cancelDrag = gesture_ == Gesture::ClipDrag && clipDragRequested_;
+        gesture_ = Gesture::None;
+        if (cancelDrag)
+            emit clipDragCanceled(clipDragRequest_);
+        event->accept();
+    } else {
+        QWidget::mouseReleaseEvent(event);
+    }
+}
+
+void WaveformView::wheelEvent(QWheelEvent *event)
+{
+    const double delta = event->angleDelta().y() ? event->angleDelta().y() : event->pixelDelta().y() * 3.0;
+    if (!view_.valid() || delta == 0 || gesture_ != Gesture::None) {
+        QWidget::wheelEvent(event);
+        return;
+    }
+    const auto factor = std::exp2(qBound(-12.0, -delta / 240.0, 12.0));
+    const auto minimum = qMin<qint64>(frames_, 8);
+    const auto ideal = view_.length() * static_cast<long double>(factor);
+    const auto length = ideal >= frames_ ? frames_ : qMax(minimum, static_cast<qint64>(std::round(ideal)));
+    const auto fraction = qBound(0.0, event->position().x() / qMax(1, width()), 1.0);
+    const auto first = qBound<qint64>(0, frameAt(event->position().x()) - roundedFrame(fraction, length), frames_ - length);
+    changeView({first, first + length});
+    event->accept();
+}
+
+void WaveformView::paintEvent(QPaintEvent *)
+{
+    QPainter painter(this);
+    painter.fillRect(rect(), palette().base());
+
+    const auto toDevice = painter.deviceTransform();
+    const auto fromDevice = toDevice.inverted();
+    const auto bounds = toDevice.mapRect(QRectF(rect()));
+    const auto horizontal = [&](qreal position, const QBrush &brush) {
+        const qreal top = std::floor(toDevice.map(QPointF(0, position)).y());
+        painter.fillRect(fromDevice.mapRect(QRectF(bounds.left(), top, bounds.width(), 1)), brush);
+    };
+
+    horizontal(18, palette().mid());
+    const int lanes = separate_ && peaks_.channels > 1 ? peaks_.channels : 1;
+    const auto laneHeight = (height() - 18.0) / lanes;
+    for (int lane = 0; lane < lanes; ++lane)
+        horizontal(18 + laneHeight * (lane + 0.5), palette().mid());
+    for (int tick = 0; tick <= 20; ++tick) {
+        const qreal left = std::floor(bounds.left() + (bounds.width() - 1) * tick / 20);
+        const qreal top = std::floor(toDevice.map(QPointF(0, tick % 5 == 0 ? 6 : 12)).y());
+        const qreal bottom = std::floor(toDevice.map(QPointF(0, 18)).y());
+        painter.fillRect(fromDevice.mapRect(QRectF(left, top, 1, bottom - top)), palette().mid());
+    }
+
+    const auto plot = toDevice.mapRect(QRectF(0, 18, width(), height() - 18));
+    const int columns = qMax(1, qRound(plot.width()));
+    const auto renderRange = view_.valid() ? view_ : FrameRange{0, qMax<qint64>(1, duration_)};
+    const auto frameFraction = [&](qint64 frame) {
+        return double(frame - renderRange.first) / renderRange.length();
+    };
+    const auto frameAtTime = [&](qint64 milliseconds) {
+        if (sampleRate_ <= 0)
+            return milliseconds;
+        const auto frame = (milliseconds / 1000.0L) * sampleRate_;
+        return frame >= frames_ ? frames_ : static_cast<qint64>(std::round(frame));
+    };
+    const auto shadeRange = [&](FrameRange region, const QColor &shade) {
+        const auto first = qMax(region.first, renderRange.first);
+        const auto end = qMin(region.end, renderRange.end);
+        if (end <= first)
+            return;
+        const auto left = std::floor(plot.left() + plot.width() * frameFraction(first));
+        const auto right = qMin(plot.right(), std::ceil(plot.left() + plot.width() * frameFraction(end)));
+        painter.fillRect(fromDevice.mapRect(QRectF(left, plot.top(), right - left, plot.height())), shade);
+    };
+    if (loopFrames_.valid() || regionEnd_ > regionStart_) {
+        auto shade = palette().highlight().color();
+        shade.setAlpha(45);
+        shadeRange(loopFrames_.valid() ? loopFrames_ : FrameRange{frameAtTime(regionStart_), frameAtTime(regionEnd_)}, shade);
+    }
+    const auto &peaks = detail_.bins > 0 ? detail_ : peaks_;
+    if (peaks.bins > 0) {
+        const auto waveBrush = palette().brush(QPalette::Accent);
+        const auto binsRange = peaks.frames.valid() ? peaks.frames : renderRange;
+        const auto binsPerFrame = peaks.framesPerBin > 0 ? 1.0 / peaks.framesPerBin
+            : double(peaks.bins) / binsRange.length();
+        const auto binAt = [&](int column) {
+            return (renderRange.first - binsRange.first + double(column) / columns * renderRange.length()) * binsPerFrame;
+        };
+        for (int column = 0; column < columns; ++column) {
+            const auto first = static_cast<int>(qBound(0.0, std::floor(binAt(column)), double(peaks.bins - 1)));
+            const auto end = static_cast<int>(qBound(double(first + 1), std::ceil(binAt(column + 1)), double(peaks.bins)));
+            for (int lane = 0; lane < lanes; ++lane) {
+                Peak result;
+                const int firstChannel = lanes > 1 ? lane : 0;
+                const int lastChannel = lanes > 1 ? qMin(lane + 1, peaks.channels) : peaks.channels;
+                for (int bin = first; bin < end; ++bin) {
+                    for (int channel = firstChannel; channel < lastChannel; ++channel) {
+                        const auto &range = peaks.ranges.at(bin * peaks.channels + channel);
+                        result.low = qMin(result.low, range.low);
+                        result.high = qMax(result.high, range.high);
+                    }
+                }
+                if (!std::isfinite(result.low))
+                    continue;
+                const auto center = 18 + laneHeight * (lane + 0.5);
+                const auto y = [&](float sample) {
+                    const auto amplitude = qBound(-1.0, sample * verticalZoom_, 1.0);
+                    return std::floor(toDevice.map(QPointF(0, center - amplitude * laneHeight * 0.48)).y());
+                };
+                const auto top = y(result.high);
+                painter.fillRect(fromDevice.mapRect(QRectF(std::floor(plot.left()) + column, top, 1,
+                                                           qMax(1.0, y(result.low) - top + 1))), waveBrush);
+            }
+        }
+    }
+    if (duration_ > 0 || view_.valid()) {
+        auto guide = palette().highlight().color();
+        guide.setAlpha(145);
+        const auto drawMarker = [&](qint64 frame, QColor color) {
+            if (frame < renderRange.first || frame > renderRange.end)
+                return;
+            const auto x = std::floor(plot.left() + (columns - 1) * frameFraction(frame));
+            painter.fillRect(fromDevice.mapRect(QRectF(x, plot.top(), 1, plot.height())), color);
+            const auto top = std::floor(toDevice.map(QPointF(0, 4)).y());
+            const auto height = std::floor(toDevice.map(QPointF(0, 11)).y()) - top;
+            painter.fillRect(fromDevice.mapRect(QRectF(x, top, 1, plot.top() - top)), color);
+            painter.fillRect(fromDevice.mapRect(QRectF(x, top, qMax(1.0, qMin(7.0, plot.right() - x)), height)), color);
+        };
+        for (const auto &marker : std::as_const(markers_)) {
+            if (marker.positionMs <= duration_)
+                drawMarker(frameAtTime(marker.positionMs), guide);
+        }
+        const auto sliceColor = palette().linkVisited().color();
+        for (const auto slice : std::as_const(slices_))
+            drawMarker(slice, sliceColor);
+        const auto selection = gesture_ == Gesture::Selection ? dragSelection_ : selection_;
+        if (selection.valid()) {
+            auto shade = palette().highlight().color();
+            shade.setAlpha(75);
+            shadeRange(selection, shade);
+        }
+        const auto playbackFrame = frameAtTime(position_);
+        if (playbackFrame >= renderRange.first && playbackFrame <= renderRange.end) {
+            const auto left = std::floor(plot.left() + (columns - 1) * frameFraction(playbackFrame));
+            painter.fillRect(fromDevice.mapRect(QRectF(left, plot.top(), 1, plot.height())), palette().text());
+        }
+        const auto handle = gesture_ == Gesture::Selection ? QRectF{} : selectionHandle();
+        if (!handle.isEmpty()) {
+            painter.fillRect(handle, palette().highlight());
+            painter.setPen(palette().highlightedText().color());
+            for (int offset : {3, 6, 9})
+                painter.drawLine(handle.bottomRight() - QPointF(3, offset), handle.bottomRight() - QPointF(offset, 3));
+        }
+    }
+}
+
+} // namespace somium

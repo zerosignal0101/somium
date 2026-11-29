@@ -5,7 +5,14 @@ project(Somium VERSION 0.1.0 LANGUAGES C CXX)
 include(CTest)
 
 find_package(Threads REQUIRED)
-find_package(Qt6 6.8 REQUIRED COMPONENTS Gui Multimedia Sql)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Concurrent Multimedia Network Sql Widgets)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    find_package(Qt6 6.8 REQUIRED COMPONENTS DBus)
+    find_package(ALSA REQUIRED)
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(XCB REQUIRED IMPORTED_TARGET xcb xproto)
+endif()
+include(cmake/HarfBuzz.cmake)
 include(cmake/LibEbur128.cmake)
 include(cmake/SignalsmithStretch.cmake)
 qt_standard_project_setup(REQUIRES 6.8)
@@ -41,11 +48,50 @@ target_compile_features(somium_audio_core PUBLIC cxx_std_20)
 set_target_properties(somium_audio_core PROPERTIES CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
 target_link_libraries(somium_audio_core PUBLIC Qt6::Core PRIVATE somium_ebur128 somium_stretch Threads::Threads)
 
+qt_add_executable(somium WIN32
+    src/app/main.cpp
+    src/app/trace.cpp
+    src/library/directory.cpp
+    src/library/batchqueue.cpp
+    src/platform/autostart.cpp
+    src/platform/filemanager.cpp
+    src/platform/globalshortcut.cpp
+    src/platform/instance.cpp
+    src/platform/libraryvolumes.cpp
+    src/platform/midiinput.cpp
+    src/search/query.cpp
+    src/search/libraryindex.cpp
+    src/storage/profile.cpp
+    src/storage/usertags.cpp
+    src/ui/batchdock.cpp
+    src/ui/filemodel.cpp
+    src/ui/filefiltermodel.cpp
+    src/ui/mainwindow.cpp
+    src/ui/metadatadock.cpp
+    src/ui/preferencesdialog.cpp
+    src/ui/spectrumview.cpp
+    src/ui/textdelegate.cpp
+    src/ui/theme.cpp
+    src/ui/typography.cpp
+    src/ui/waveformview.cpp
+)
+target_include_directories(somium PRIVATE src)
+target_compile_features(somium PRIVATE cxx_std_20)
+set_target_properties(somium PROPERTIES CXX_EXTENSIONS OFF)
+target_link_libraries(somium PRIVATE somium_audio_core Qt6::Concurrent Qt6::Network Qt6::Sql Qt6::Widgets harfbuzz::harfbuzz)
+if(WIN32)
+    target_link_libraries(somium PRIVATE user32 shell32 ole32 winmm)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_sources(somium PRIVATE src/platform/shortcutportal.cpp)
+    target_link_libraries(somium PRIVATE Qt6::DBus ALSA::ALSA PkgConfig::XCB)
+endif()
+
 add_library(somium_audio MODULE src/audio/qtoutput.cpp)
 target_include_directories(somium_audio PRIVATE src)
 target_compile_features(somium_audio PRIVATE cxx_std_20)
 set_target_properties(somium_audio PROPERTIES CXX_EXTENSIONS OFF PREFIX "")
 target_link_libraries(somium_audio PRIVATE Qt6::Multimedia)
+add_dependencies(somium somium_audio)
 
 add_library(somium_media MODULE src/audio/ffmpegdecoder.cpp src/audio/ffmpegwriter.cpp src/metadata/smed.cpp)
 target_include_directories(somium_media PRIVATE src)
@@ -63,6 +109,7 @@ else()
         libavformat>=60 libavcodec>=60 libavutil>=58 libswresample>=4)
     target_link_libraries(somium_media PRIVATE PkgConfig::FFMPEG)
 endif()
+add_dependencies(somium somium_media)
 
 add_library(somium_midi MODULE src/audio/midisynth.cpp)
 set_target_properties(somium_midi PROPERTIES CXX_EXTENSIONS OFF PREFIX "")
@@ -77,8 +124,33 @@ else()
     pkg_check_modules(FLUIDSYNTH REQUIRED IMPORTED_TARGET fluidsynth>=2.2)
     target_link_libraries(somium_midi PRIVATE PkgConfig::FLUIDSYNTH)
 endif()
+add_dependencies(somium somium_midi)
 
 if(BUILD_TESTING)
+    add_executable(somium_lifecycle_test tests/lifecycle.cpp src/storage/profile.cpp src/platform/libraryvolumes.cpp)
+    target_include_directories(somium_lifecycle_test PRIVATE src)
+    target_compile_features(somium_lifecycle_test PRIVATE cxx_std_20)
+    set_target_properties(somium_lifecycle_test PROPERTIES CXX_EXTENSIONS OFF)
+    target_link_libraries(somium_lifecycle_test PRIVATE Qt6::Core)
+
+    add_executable(somium_waveform_test tests/waveform_pixels.cpp src/ui/waveformview.cpp)
+    target_include_directories(somium_waveform_test PRIVATE src)
+    target_compile_features(somium_waveform_test PRIVATE cxx_std_20)
+    set_target_properties(somium_waveform_test PROPERTIES CXX_EXTENSIONS OFF)
+    target_link_libraries(somium_waveform_test PRIVATE Qt6::Widgets)
+
+    add_executable(somium_typography_test tests/typography.cpp src/storage/profile.cpp src/platform/libraryvolumes.cpp src/ui/typography.cpp)
+    target_include_directories(somium_typography_test PRIVATE src)
+    target_compile_features(somium_typography_test PRIVATE cxx_std_20)
+    set_target_properties(somium_typography_test PROPERTIES CXX_EXTENSIONS OFF)
+    target_link_libraries(somium_typography_test PRIVATE Qt6::Widgets harfbuzz::harfbuzz)
+
+    add_executable(somium_theme_test tests/theme.cpp src/ui/theme.cpp)
+    target_include_directories(somium_theme_test PRIVATE src)
+    target_compile_features(somium_theme_test PRIVATE cxx_std_20)
+    set_target_properties(somium_theme_test PROPERTIES CXX_EXTENSIONS OFF)
+    target_link_libraries(somium_theme_test PRIVATE Qt6::Gui)
+
     add_executable(somium_metadata_test tests/metadata.cpp)
     set_target_properties(somium_metadata_test PROPERTIES CXX_EXTENSIONS OFF)
     target_link_libraries(somium_metadata_test PRIVATE somium_audio_core)
@@ -101,13 +173,18 @@ if(BUILD_TESTING)
     target_link_libraries(somium_batch_test PRIVATE somium_audio_core Qt6::Sql)
     add_dependencies(somium_batch_test somium_media)
 
+    add_test(NAME app.bootstrap COMMAND somium --smoke-test)
+    add_test(NAME app.lifecycle COMMAND somium_lifecycle_test $<TARGET_FILE:somium>)
+    add_test(NAME app.typography COMMAND somium_typography_test "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/locale-font.b64")
+    add_test(NAME app.theme COMMAND somium_theme_test)
     add_test(NAME app.metadata COMMAND somium_metadata_test)
     add_test(NAME app.audio COMMAND somium_audio_test)
     add_test(NAME app.media.ape_tracker COMMAND somium_audio_test
         --ape-tracker "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/pulses.ape.b64")
     add_test(NAME app.search COMMAND somium_search_test)
     add_test(NAME app.batch COMMAND somium_batch_test)
-    set_tests_properties(app.audio app.media.ape_tracker app.metadata app.search app.batch PROPERTIES
+    set_tests_properties(app.bootstrap app.lifecycle app.typography app.theme app.metadata app.audio
+        app.media.ape_tracker app.search app.batch PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
         ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
         TIMEOUT 20
@@ -125,10 +202,21 @@ if(BUILD_TESTING)
             TIMEOUT 45
         )
     endif()
+    foreach(scale IN ITEMS 1 1.25 1.5 1.75 2 2.5)
+        add_test(NAME app.waveform_pixels.${scale} COMMAND somium_waveform_test)
+        set_tests_properties(app.waveform_pixels.${scale} PROPERTIES
+            ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_SCALE_FACTOR=${scale}"
+            ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
+            TIMEOUT 10
+        )
+    endforeach()
 endif()
 
 if(MSVC)
+    target_compile_options(somium PRIVATE /utf-8)
     if(BUILD_TESTING)
+        target_compile_options(somium_lifecycle_test PRIVATE /utf-8)
+        target_compile_options(somium_typography_test PRIVATE /utf-8)
         target_compile_options(somium_metadata_test PRIVATE /utf-8)
         target_compile_options(somium_audio_test PRIVATE /utf-8)
         target_compile_options(somium_search_test PRIVATE /utf-8)

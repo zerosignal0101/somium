@@ -1,0 +1,91 @@
+#pragma once
+
+#include "audio/peaks.h"
+#include "metadata/wavemetadata.h"
+
+#include <QWidget>
+
+namespace somium {
+
+class WaveformView final : public QWidget
+{
+    Q_OBJECT
+
+public:
+    explicit WaveformView(QWidget *parent = nullptr);
+    void setPeaks(WaveformPeaks peaks);
+    void setDetailPeaks(WaveformPeaks peaks);
+    void setTimeline(int sampleRate, qint64 frames);
+    void resetTimeline();
+    void setPosition(qint64 position, qint64 duration);
+    void setSeparateChannels(bool enabled);
+    void setSnap(WaveformSnap mode);
+    void setLoopRegion(qint64 start, qint64 end);
+    void setLoopFrames(FrameRange range);
+    void setMarkers(QList<AudioMarker> markers);
+    void jumpToMarker(bool forward);
+    FrameRange selection() const { return selection_; }
+    FrameRange detailRange() const;
+    QList<FrameRange> sliceRanges() const;
+    bool canRestoreSelection() const { return !selectionHistory_.isEmpty(); }
+    bool takeClipDrag(quint64 request);
+    void applySnappedPoints(quint64 revision, const QList<qint64> &original, const QList<qint64> &snapped);
+    void restoreSelection();
+    void clearSelection();
+    void clearSlices();
+    void resetZoom();
+
+signals:
+    void seekRequested(qint64 position);
+    void viewChanged(FrameRange range);
+    void selectionChanged(FrameRange range);
+    void slicesChanged();
+    void clipDragRequested(quint64 request, FrameRange range);
+    void clipDragCanceled(quint64 request);
+    void snapRequested(quint64 revision, const QList<qint64> &points, WaveformSnap mode);
+
+protected:
+    void paintEvent(QPaintEvent *event) override;
+    void mousePressEvent(QMouseEvent *event) override;
+    void mouseMoveEvent(QMouseEvent *event) override;
+    void mouseReleaseEvent(QMouseEvent *event) override;
+    void wheelEvent(QWheelEvent *event) override;
+
+private:
+    enum class Gesture { None, Selection, VerticalZoom, ClipDrag };
+
+    qint64 frameAt(qreal x) const;
+    double timeAt(qreal x) const;
+    QRectF selectionHandle() const;
+    void changeView(FrameRange range);
+    void commitSelection(FrameRange range);
+
+    WaveformPeaks peaks_;
+    WaveformPeaks detail_;
+    QList<AudioMarker> markers_;
+    QList<FrameRange> selectionHistory_;
+    QList<qint64> slices_;
+    FrameRange view_;
+    FrameRange selection_;
+    FrameRange dragSelection_;
+    qint64 frames_ = 0;
+    qint64 anchor_ = 0;
+    qint64 position_ = 0;
+    qint64 duration_ = 0;
+    qint64 regionStart_ = 0;
+    qint64 regionEnd_ = 0;
+    FrameRange loopFrames_;
+    int sampleRate_ = 0;
+    qreal verticalZoom_ = 1;
+    qreal initialVerticalZoom_ = 1;
+    qreal dragY_ = 0;
+    QPointF clipDragStart_;
+    quint64 clipDragRequest_ = 0;
+    quint64 editRevision_ = 0;
+    Gesture gesture_ = Gesture::None;
+    WaveformSnap snap_ = WaveformSnap::Off;
+    bool clipDragRequested_ = false;
+    bool separate_ = true;
+};
+
+} // namespace somium

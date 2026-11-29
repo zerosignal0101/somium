@@ -1,0 +1,113 @@
+#include "app/trace.h"
+#include "platform/instance.h"
+#include "storage/profile.h"
+#include "ui/mainwindow.h"
+
+#include <QApplication>
+#include <QCommandLineParser>
+#include <QDir>
+#include <QString>
+#include <QTemporaryDir>
+
+#include <cstdlib>
+
+int main(int argc, char *argv[])
+{
+    using namespace somium;
+
+    QApplication application(argc, argv);
+    application.setApplicationName(QStringLiteral("Somium"));
+
+    QCommandLineParser parser;
+    parser.addHelpOption();
+    const QCommandLineOption smokeTest(QStringLiteral("smoke-test"), QStringLiteral("Verify a seeded cached view and exit."));
+    const QCommandLineOption toggle(QStringLiteral("toggle"), QStringLiteral("Toggle the running window."));
+    const QCommandLineOption startInTray(QStringLiteral("start-in-tray"), QStringLiteral("Start minimized to the tray when available."));
+    const QCommandLineOption profileDir(QStringLiteral("profile-dir"), QStringLiteral("Use an isolated profile directory."), QStringLiteral("directory"));
+    const QCommandLineOption portable(QStringLiteral("portable"), QStringLiteral("Use the SomiumData directory beside the executable."));
+    const QCommandLineOption timingFile(QStringLiteral("timing-file"), QStringLiteral("Append JSON timing events to a file."), QStringLiteral("file"));
+    const QCommandLineOption exitAfterStartup(QStringLiteral("exit-after-startup"), QStringLiteral("Exit after showing the initial cached view in an isolated profile."));
+    parser.addOptions({smokeTest, toggle, startInTray, profileDir, portable, timingFile, exitAfterStartup});
+    parser.addPositionalArgument(QStringLiteral("files"), QStringLiteral("Audio files to open."), QStringLiteral("[files…]"));
+    parser.process(application);
+
+    if (parser.isSet(exitAfterStartup)
+        && (parser.value(profileDir).isEmpty() || parser.isSet(startInTray))) {
+        qCritical("--exit-after-startup requires --profile-dir and a visible startup.");
+        return EXIT_FAILURE;
+    }
+
+    enableTrace(parser.value(timingFile));
+    trace(QStringLiteral("startup.gui_created"));
+
+    if (parser.isSet(smokeTest)) {
+        QTemporaryDir temporary(QDir::temp().filePath(QStringLiteral("somium-test-XXXXXX")));
+        if (!temporary.isValid())
+            return EXIT_FAILURE;
+        const Profile smokeProfile(temporary.path());
+        Session seeded;
+        seeded.directory = temporary.path();
+        seeded.selectedPath = QDir(seeded.directory).filePath(QStringLiteral("Somium fixture.wav"));
+        seeded.cachedRows.append({seeded.selectedPath, 256, 0});
+        if (!smokeProfile.saveSession(seeded))
+            return EXIT_FAILURE;
+
+        MainWindow window(smokeProfile, smokeProfile.loadSession(), {false, false});
+        QObject::connect(&window, &MainWindow::cachedViewReady, &application, [&application, &window] {
+            application.exit(window.cachedViewUsable() ? EXIT_SUCCESS : EXIT_FAILURE);
+        });
+        window.start(false);
+        return application.exec();
+    }
+    if (parser.isSet(portable) && parser.isSet(profileDir)) {
+        qCritical("Choose either --portable or --profile-dir.");
+        return EXIT_FAILURE;
+    }
+    auto directory = parser.value(profileDir);
+    if (parser.isSet(portable))
+        directory = QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("SomiumData"));
+    if (!directory.isEmpty() && !QDir().mkpath(directory)) {
+        qCritical().noquote() << "Could not create the Somium profile directory." << QDir::toNativeSeparators(directory);
+        return EXIT_FAILURE;
+    }
+    const Profile profile(directory);
+    LaunchRequest launch;
+    for (const auto &path : parser.positionalArguments())
+        launch.paths.append(QDir::cleanPath(QDir::current().absoluteFilePath(path)));
+    if (!launch.paths.isEmpty())
+        launch.action = LaunchAction::Open;
+    else if (parser.isSet(toggle))
+        launch.action = LaunchAction::Toggle;
+    else if (parser.isSet(startInTray))
+        launch.action = LaunchAction::EnsureRunning;
+
+    Instance instance(profile.identity());
+    const auto role = instance.start(launch);
+    if (role == Instance::Result::Forwarded)
+        return EXIT_SUCCESS;
+    if (role == Instance::Result::Failed) {
+        qCritical("Somium could not establish or contact the primary instance.");
+        return EXIT_FAILURE;
+    }
+
+    auto preferences = profile.loadPreferences();
+    auto session = profile.loadSession(preferences.pathAliases);
+    MainWindow window(profile, std::move(session), std::move(preferences));
+    instance.onRequest([&window](const LaunchRequest &request) {
+        switch (request.action) {
+        case LaunchAction::Show: window.showForRecall(); break;
+        case LaunchAction::Toggle: window.toggleVisibility(); break;
+        case LaunchAction::Open: window.openFiles(request.paths); break;
+        case LaunchAction::EnsureRunning: break;
+        }
+    });
+    if (parser.isSet(exitAfterStartup))
+        QObject::connect(&window, &MainWindow::cachedViewReady, &application, &QCoreApplication::quit);
+    else
+        QObject::connect(&window, &MainWindow::cachedViewReady, &window, &MainWindow::refreshAfterStartup);
+    window.start(launch.action == LaunchAction::EnsureRunning);
+    if (launch.action == LaunchAction::Open)
+        window.openFiles(launch.paths);
+
+    return application.exec();
+}

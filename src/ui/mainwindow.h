@@ -1,0 +1,283 @@
+#pragma once
+
+#include "audio/clip.h"
+#include "audio/peaks.h"
+#include "library/directory.h"
+#include "metadata/export.h"
+#include "metadata/wavemetadata.h"
+#include "metadata/writeback.h"
+#include "platform/globalshortcut.h"
+#include "search/libraryindex.h"
+#include "storage/profile.h"
+#include "ui/preferencesdialog.h"
+#include "ui/typography.h"
+
+#include <QFutureWatcher>
+#include <QMainWindow>
+#include <QSet>
+#include <QThreadPool>
+
+#include <atomic>
+#include <memory>
+
+class QAction;
+class QCheckBox;
+class QMenuBar;
+class QFileSystemModel;
+class QFileSystemWatcher;
+class QHBoxLayout;
+class QLabel;
+class QLineEdit;
+class QMenu;
+class QSystemTrayIcon;
+class QTableView;
+class QTemporaryDir;
+class QTimer;
+class QTreeView;
+class QToolButton;
+class QProgressBar;
+class QProgressDialog;
+class QPoint;
+class QPushButton;
+class QSpinBox;
+class QStackedWidget;
+class QVBoxLayout;
+
+namespace somium {
+
+class BatchDock;
+class FileModel;
+class FileFilterModel;
+class MetadataDock;
+class MidiInput;
+class Playback;
+class SpectrumView;
+class WaveformView;
+
+class MainWindow final : public QMainWindow
+{
+    Q_OBJECT
+
+public:
+    MainWindow(const Profile &profile, Session session, Preferences preferences);
+    ~MainWindow() override;
+
+    void showForRecall(const QString &activationToken = {});
+    void toggleVisibility(const QString &activationToken = {});
+    void openFiles(const QStringList &paths);
+    void start(bool silent);
+    void refreshAfterStartup();
+    bool cachedViewUsable() const;
+
+signals:
+    void cachedViewReady();
+
+protected:
+    bool eventFilter(QObject *object, QEvent *event) override;
+    void closeEvent(QCloseEvent *event) override;
+    void paintEvent(QPaintEvent *event) override;
+    void showEvent(QShowEvent *event) override;
+    void hideEvent(QHideEvent *event) override;
+    void changeEvent(QEvent *event) override;
+
+private:
+    void buildUi();
+    void bindShortcut(const QString &id, QAction *action, const QList<QKeySequence> &defaults = {});
+    bool applyRecallShortcut(const QString &shortcut);
+    void applyTypography();
+    void applyTheme();
+    void showThemeMenu(QMenu &menu);
+    void setBorderlessWindow(bool enabled);
+    void showPreferences();
+    void updateMetadata();
+    void buildTransport(QVBoxLayout *layout, QWidget *content);
+    void buildMonitorControls(QHBoxLayout *controls, QVBoxLayout *layout, QWidget *content);
+    void buildPitchControls(QHBoxLayout *controls, QVBoxLayout *layout, QWidget *content);
+    void buildRecordingControls(QHBoxLayout *controls, QWidget *content);
+    void updatePitchSpeed();
+    void updateSpectrumCapture();
+    void playSelection(bool restart);
+    void audition(const QString &path, bool restart, std::optional<FrameRange> triggerRange = std::nullopt);
+    void openTriggerMapping();
+    void togglePlayback();
+    void stopPlayback();
+    void advancePlayback();
+    void loadWaveform();
+    void scheduleWaveformDetail();
+    void startClipExport(bool slices, bool chooseFolder, quint64 dragRequest = 0);
+    void updateTransport();
+    void configureTray();
+    void syncTray();
+    void hideToTray();
+    void switchDirectory(const QString &directory);
+    void refresh();
+    void browseFolder();
+    void refreshFolder(bool cacheOnly);
+    void applyListing();
+    void inspectFilterMetadata(bool force = false, bool refreshCache = false);
+    void refreshSelectedMetadata();
+    void showFavorites();
+    void applySearchText();
+    void showFacets();
+    void showSavedSearches();
+    void setGlobalSearch(bool enabled);
+    void showIndexRoots(const QPoint &position);
+    void rebuildIndex();
+    void watchIndexPaths();
+    void requestIndexPage();
+    void applyIndexPage();
+    void showFileMenu(const QPoint &position);
+    void setFileClipboard(bool move);
+    void pasteFiles();
+    void renameSelectedFile();
+    void reopenRenamedPlayback(const QString &path, qint64 position, bool paused);
+    void trashSelectedFiles();
+    void findSimilarSounds(const QString &path);
+    void showColumnMenu(const QPoint &position);
+    void restoreFolderTree();
+    QList<AudioFile> selectedFiles() const;
+    void startMetadataExport(QList<AudioFile> selection, MetadataFormat format, MetadataScope scope, bool toFile,
+                             QStringList columns = {}, QString pattern = {});
+    void startPresetMetadataExport(QList<AudioFile> selection, const MetadataExportPreset &preset, bool toFile);
+    void editEmbeddedMetadata(const QStringList &paths);
+    void editUserTags(const QStringList &paths);
+    void finishUserTagEdit();
+    void recoverEmbeddedMetadata();
+    void startMetadataOperation(const QString &label, int count,
+                                std::function<TagWriteResult(const TagWriteCallbacks &)> operation);
+    void finishMetadataWrite();
+    void updateStatus();
+    void persistSession();
+    void restoreSelection(const QString &path);
+    QString selectedPath() const;
+
+    const Profile &profile_;
+    Session session_;
+    Preferences preferences_;
+    QList<ShortcutBinding> shortcutBindings_;
+    QList<QAction *> shortcutActions_;
+    GlobalShortcut globalShortcut_;
+    Typography typography_;
+    QThreadPool scanPool_;
+    QFutureWatcher<DirectoryListing> scan_;
+    QThreadPool searchPool_;
+    QFutureWatcher<QList<SearchMetadata>> searchMetadata_;
+    QFutureWatcher<QList<SearchMetadata>> selectedMetadata_;
+    QList<AudioFile> metadataRefreshFiles_;
+    std::shared_ptr<std::atomic_bool> throttleScans_ = std::make_shared<std::atomic_bool>();
+    QThreadPool indexPool_;
+    QFutureWatcher<IndexState> indexState_;
+    QFutureWatcher<LibraryVolumes> indexedVolumes_;
+    QThreadPool indexSearchPool_;
+    QFutureWatcher<IndexResult> indexResults_;
+    QThreadPool exportPool_;
+    QFutureWatcher<MetadataExport> metadataExport_;
+    QFutureWatcher<TagWriteResult> metadataWrite_;
+    QFutureWatcher<QString> userTagEdit_;
+    QFutureWatcher<QStringList> trashFiles_;
+    std::shared_ptr<std::atomic_bool> cancelMetadataWrite_;
+    QProgressDialog *metadataWriteProgress_ = nullptr;
+    QFutureWatcher<ClipExport> clipExport_;
+    std::shared_ptr<QTemporaryDir> clipDragFolder_;
+    quint64 clipDragRequest_ = 0;
+    QThreadPool peaksPool_;
+    QFutureWatcher<WaveformPeaks> peaks_;
+    QThreadPool detailPool_;
+    QFutureWatcher<WaveformPeaks> detailPeaks_;
+    QFutureWatcher<QList<qint64>> snappedPoints_;
+    QList<qint64> snapOriginal_;
+    quint64 snapRevision_ = 0;
+    QTimer *detailTimer_ = nullptr;
+    QFutureWatcher<QList<AudioMarker>> markers_;
+    FileModel *files_;
+    FileFilterModel *filtered_;
+    QLineEdit *directory_;
+    QWidget *windowControls_ = nullptr;
+    QFileSystemModel *folderModel_;
+    QTreeView *folderTree_;
+    QLineEdit *search_ = nullptr;
+    QLabel *searchError_;
+    QPushButton *globalSearch_;
+    QPushButton *dimMatches_;
+    QPushButton *previousPage_;
+    QPushButton *nextPage_;
+    QToolButton *indexRoots_;
+    QPushButton *clearSimilarity_;
+    QToolButton *facetButton_;
+    QToolButton *savedSearches_;
+    QToolButton *favorites_;
+    QCheckBox *recursive_;
+    QTableView *table_ = nullptr;
+    BatchDock *batch_;
+    MetadataDock *metadata_;
+    Playback *playback_;
+    MidiInput *midi_ = nullptr;
+    bool triggeredPlayback_ = false;
+    WaveformView *waveform_;
+    SpectrumView *spectrum_ = nullptr;
+    QStackedWidget *visualization_;
+    QLabel *track_;
+    QLabel *timecode_;
+    QLabel *format_;
+    QLabel *clip_;
+    QProgressBar *meter_;
+    QPushButton *playPause_;
+    QSpinBox *volume_ = nullptr;
+    QAction *recordPlayback_ = nullptr;
+    bool recording_ = false;
+    bool recordingFinishing_ = false;
+    QSpinBox *pitchSemitones_ = nullptr;
+    QSpinBox *pitchCents_ = nullptr;
+    QSpinBox *speedPercent_ = nullptr;
+    QCheckBox *lockPitchSpeed_ = nullptr;
+    QCheckBox *exportPitchSpeed_ = nullptr;
+    QTimer *applyPitchSpeed_ = nullptr;
+    QSystemTrayIcon *tray_;
+    QTimer *trayPoll_;
+    QTimer *columnSave_;
+    QFileSystemWatcher *indexWatcher_;
+    QTimer *indexChanges_;
+    QTimer *indexReconcile_;
+    QTimer *indexVolumePoll_;
+    bool firstPaint_ = true;
+    bool measuringRecall_ = false;
+    bool leavingViaTray_ = false;
+    bool openingFiles_ = false;
+    bool directoryUnavailable_ = false;
+    bool folderListingReady_ = false;
+    bool folderCacheMissing_ = false;
+    bool folderMetadataRefreshPending_ = false;
+    bool scansPaused_ = false;
+    bool rescanFolderMetadata_ = false;
+    bool globalMode_ = false;
+    bool indexUpdating_ = false;
+    bool indexDirty_ = false;
+    bool indexQueried_ = false;
+    QSet<QString> forceIndexMetadata_;
+    int indexOffset_ = 0;
+    QByteArray folderColumns_;
+    QString indexError_;
+    QString similarSound_;
+    IndexState currentIndexState_;
+    QString folderQueryText_;
+    QString globalQueryText_;
+    QStringList activeFacets_;
+    Query globalQuery_;
+    DirectoryListing savedFolder_;
+    QString savedFolderSelection_;
+    QString playingPath_;
+    qint64 position_ = 0;
+    qint64 duration_ = 0;
+    qint64 auditionStarted_ = 0;
+    qint64 loopStart_ = -1;
+    bool activePlayback_ = false;
+    bool pausedPlayback_ = false;
+    bool waveformReady_ = false;
+    bool auditionAwaitingOutput_ = false;
+    bool mouseAuditions_ = false;
+    bool volumeDirty_ = false;
+    bool metadataExportPending_ = false;
+    bool clipExportPending_ = false;
+};
+
+} // namespace somium

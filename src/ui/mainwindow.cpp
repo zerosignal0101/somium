@@ -1,0 +1,3621 @@
+#include "ui/mainwindow.h"
+
+#include "app/trace.h"
+#include "audio/decoder.h"
+#include "audio/midifile.h"
+#include "audio/playback.h"
+#include "metadata/aiffmarkers.h"
+#include "metadata/tagencoding.h"
+#include "platform/autostart.h"
+#include "platform/midiinput.h"
+#include "platform/filemanager.h"
+#include "storage/usertags.h"
+#include "ui/batchdock.h"
+#include "ui/filefiltermodel.h"
+#include "ui/filemodel.h"
+#include "ui/metadatadock.h"
+#include "ui/preferencesdialog.h"
+#include "ui/spectrumview.h"
+#include "ui/textdelegate.h"
+#include "ui/theme.h"
+#include "ui/waveformview.h"
+
+#include <QAction>
+#include <QActionGroup>
+#include <QApplication>
+#include <QCheckBox>
+#include <QClipboard>
+#include <QCloseEvent>
+#include <QCompleter>
+#include <QComboBox>
+#include <QDateTime>
+#include <QDialogButtonBox>
+#include <QDir>
+#include <QDrag>
+#include <QDragEnterEvent>
+#include <QFileDialog>
+#include <QFileInfo>
+#include <QFileSystemModel>
+#include <QFileSystemWatcher>
+#include <QFormLayout>
+#include <QGridLayout>
+#include <QHeaderView>
+#include <QInputDialog>
+#include <QKeyEvent>
+#include <QLabel>
+#include <QLineEdit>
+#include <QLocale>
+#include <QMenu>
+#include <QMenuBar>
+#include <QMessageBox>
+#include <QMimeData>
+#include <QMouseEvent>
+#include <QProgressBar>
+#include <QProgressDialog>
+#include <QPushButton>
+#include <QPlainTextEdit>
+#include <QRandomGenerator>
+#include <QSet>
+#include <QShortcut>
+#include <QSignalBlocker>
+#include <QSpinBox>
+#include <QSplitter>
+#include <QStackedWidget>
+#include <QStandardPaths>
+#include <QStatusBar>
+#include <QStyle>
+#include <QSystemTrayIcon>
+#include <QTableView>
+#include <QTableWidget>
+#include <QTemporaryDir>
+#include <QTimer>
+#include <QToolButton>
+#include <QTreeView>
+#include <QVBoxLayout>
+#include <QWheelEvent>
+#include <QWindow>
+#include <QtConcurrentRun>
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <utility>
+
+namespace somium {
+namespace {
+
+class PitchSpinBox final : public QSpinBox
+{
+public:
+    explicit PitchSpinBox(QWidget *parent) : QSpinBox(parent)
+    {
+        lineEdit()->installEventFilter(this);
+    }
+
+protected:
+    void mousePressEvent(QMouseEvent *event) override
+    {
+        if (event->button() != Qt::MiddleButton) {
+            QSpinBox::mousePressEvent(event);
+            return;
+        }
+        dragStart_ = event->globalPosition().x();
+        initialValue_ = value();
+        grabMouse();
+        event->accept();
+    }
+
+    bool eventFilter(QObject *object, QEvent *event) override
+    {
+        if (object == lineEdit()) {
+            if (event->type() == QEvent::MouseButtonPress
+                && static_cast<QMouseEvent *>(event)->button() == Qt::MiddleButton) {
+                mousePressEvent(static_cast<QMouseEvent *>(event));
+                return true;
+            }
+            if (dragStart_ && event->type() == QEvent::MouseMove) {
+                mouseMoveEvent(static_cast<QMouseEvent *>(event));
+                return true;
+            }
+            if (dragStart_ && event->type() == QEvent::MouseButtonRelease
+                && static_cast<QMouseEvent *>(event)->button() == Qt::MiddleButton) {
+                mouseReleaseEvent(static_cast<QMouseEvent *>(event));
+                return true;
+            }
+        }
+        return QSpinBox::eventFilter(object, event);
+    }
+
+    void mouseMoveEvent(QMouseEvent *event) override
+    {
+        if (!dragStart_) {
+            QSpinBox::mouseMoveEvent(event);
+            return;
+        }
+        setValue(initialValue_ + static_cast<int>((event->globalPosition().x() - *dragStart_) / 5) * singleStep());
+        event->accept();
+    }
+
+    void mouseReleaseEvent(QMouseEvent *event) override
+    {
+        if (event->button() != Qt::MiddleButton || !dragStart_) {
+            QSpinBox::mouseReleaseEvent(event);
+            return;
+        }
+        dragStart_.reset();
+        releaseMouse();
+        event->accept();
+    }
+
+private:
+    std::optional<qreal> dragStart_;
+    int initialValue_ = 0;
+};
+
+template <typename View>
+class FileDragView final : public View
+{
+public:
+    explicit FileDragView(QWidget *parent, std::function<QStringList()> paths)
+        : View(parent), paths_(std::move(paths))
+    {
+    }
+
+protected:
+    void startDrag(Qt::DropActions) override
+    {
+        QList<QUrl> urls;
+        for (const auto &path : paths_())
+            urls.append(QUrl::fromLocalFile(path));
+        if (urls.isEmpty())
+            return;
+        auto *mime = new QMimeData;
+        mime->setUrls(urls);
+        auto *drag = new QDrag(this);
+        drag->setMimeData(mime);
+        drag->exec(Qt::CopyAction);
+    }
+
+private:
+    std::function<QStringList()> paths_;
+};
+
+constexpr int indexPageSize = 500;
+
+const auto facetDefinitions = std::to_array<std::pair<const char *, const char *>>({
+    {"Lossless", "lossless:yes"}, {"Lossy", "lossless:no"},
+    {"Mono", "ch:1"}, {"Stereo", "ch:2"}, {"Multichannel", "ch:>2"},
+    {"Under 1 second", "dur:<1s"}, {"1–5 seconds", "dur:1s..5s"},
+    {"Over 5–30 seconds", "(dur:>5s dur:<=30s)"}, {"Over 30 seconds", "dur:>30s"},
+    {"44.1 kHz", "hz:44100"}, {"48 kHz", "hz:48000"}, {"96 kHz or higher", "hz:>=96000"},
+    {"Has Description", "has:desc"},
+});
+
+int facetCategory(QStringView clause)
+{
+    if (clause.startsWith(u"lossless:"))
+        return 0;
+    if (clause.startsWith(u"ch:"))
+        return 1;
+    if (clause.startsWith(u"dur:") || clause.startsWith(u"(dur:"))
+        return 2;
+    if (clause.startsWith(u"hz:"))
+        return 3;
+    return 4;
+}
+
+qsizetype completionStart(QStringView text, qsizetype position)
+{
+    while (position > 0 && text[position - 1] != u'-' && text[position - 1] != u'('
+           && text[position - 1] != u'|' && !text[position - 1].isSpace())
+        --position;
+    return position;
+}
+
+QString timeText(qint64 position)
+{
+    return QStringLiteral("%1:%2.%3").arg(position / 60000)
+        .arg(position / 1000 % 60, 2, 10, QChar(u'0')).arg(position % 1000, 3, 10, QChar(u'0'));
+}
+
+} // namespace
+
+MainWindow::MainWindow(const Profile &profile, Session session, Preferences preferences)
+    : profile_(profile),
+      session_(std::move(session)),
+      preferences_(preferences),
+      typography_(QApplication::font()),
+      files_(new FileModel(this)),
+      filtered_(new FileFilterModel(files_, this)),
+      playback_(new Playback(this)),
+      tray_(new QSystemTrayIcon(this)),
+      trayPoll_(new QTimer(this)),
+      indexWatcher_(new QFileSystemWatcher(this)),
+      indexChanges_(new QTimer(this)),
+      indexReconcile_(new QTimer(this)),
+      indexVolumePoll_(new QTimer(this))
+{
+    scanPool_.setMaxThreadCount(2);
+    scanPool_.setThreadPriority(QThread::LowPriority);
+    searchPool_.setMaxThreadCount(1);
+    searchPool_.setThreadPriority(QThread::LowPriority);
+    indexPool_.setMaxThreadCount(1);
+    indexPool_.setThreadPriority(QThread::LowPriority);
+    indexSearchPool_.setMaxThreadCount(2);
+    exportPool_.setMaxThreadCount(1);
+    exportPool_.setThreadPriority(QThread::LowPriority);
+    peaksPool_.setMaxThreadCount(1);
+    peaksPool_.setThreadPriority(QThread::LowPriority);
+    detailPool_.setMaxThreadCount(1);
+    detailPool_.setThreadPriority(QThread::LowPriority);
+    throttleScans_->store(preferences_.throttleScans, std::memory_order_relaxed);
+    setMidiSoundFontPath(preferences_.midiSoundFont);
+    playback_->setOutputSettings(preferences_.audioOutput);
+    playingPath_ = session_.playbackPath;
+    position_ = session_.playbackPosition;
+    qApp->setStyle(QStringLiteral("Fusion"));
+    applyTheme();
+    buildUi();
+    if (preferences_.borderlessWindow)
+        setBorderlessWindow(true);
+    connect(files_, &QAbstractItemModel::modelReset, this, [this] {
+        searchMetadata_.cancel();
+        searchMetadata_.setFuture({});
+        if (openingFiles_)
+            inspectFilterMetadata();
+    });
+    connect(&searchMetadata_, &QFutureWatcher<QList<SearchMetadata>>::finished, this, [this] {
+        const auto future = searchMetadata_.future();
+        if (future.isFinished() && !future.isCanceled() && future.resultCount() > 0) {
+            filtered_->setSearchMetadata(future.result());
+            updateMetadata();
+            updateStatus();
+        }
+    });
+    connect(&selectedMetadata_, &QFutureWatcher<QList<SearchMetadata>>::finished, this, [this] {
+        const auto future = selectedMetadata_.future();
+        if (!future.isFinished() || future.isCanceled() || future.resultCount() == 0)
+            return;
+        if (!globalMode_) {
+            auto cached = files_->metadata();
+            cached.resize(files_->rowCount());
+            const auto updated = future.result();
+            for (qsizetype index = 0; index < metadataRefreshFiles_.size() && index < updated.size(); ++index) {
+                const auto row = files_->indexForPath(metadataRefreshFiles_.at(index).path);
+                if (row.isValid())
+                    cached[row.row()] = updated.at(index);
+            }
+            filtered_->setSearchMetadata(std::move(cached));
+        }
+        metadata_->inspect(nullptr, preferences_.tagEncoding, {});
+        updateMetadata();
+        if (!preferences_.indexRoots.isEmpty()) {
+            for (const auto &file : metadataRefreshFiles_)
+                forceIndexMetadata_.insert(file.path);
+            indexChanges_->start();
+        }
+        statusBar()->showMessage(tr("Refreshed metadata for %n file(s).", nullptr, metadataRefreshFiles_.size()), 5000);
+    });
+    connect(&indexState_, &QFutureWatcher<IndexState>::finished, this, [this] {
+        const auto future = indexState_.future();
+        if (!future.isFinished() || future.isCanceled() || future.resultCount() == 0)
+            return;
+        indexUpdating_ = false;
+        const auto state = future.result();
+        if (state.volumesChanged) {
+            forceIndexMetadata_.unite(state.forceMetadata);
+            indexChanges_->start();
+            return;
+        }
+        currentIndexState_ = state;
+        if (currentIndexState_.error.isEmpty()) {
+            bool learnedVolume = false;
+            for (auto entry = state.volumeLocations.cbegin(); entry != state.volumeLocations.cend(); ++entry) {
+                if (preferences_.indexRoots.contains(entry.key())
+                    && preferences_.indexVolumeLocations.value(entry.key()) != entry.value()) {
+                    preferences_.indexVolumeLocations.insert(entry.key(), entry.value());
+                    learnedVolume = true;
+                }
+            }
+            if (learnedVolume && !profile_.savePreferences(preferences_))
+                statusBar()->showMessage(tr("Could not save the indexed volume identities."), 6000);
+            watchIndexPaths();
+            trace(QStringLiteral("index.updated"), currentIndexState_.files);
+        }
+        if (globalMode_)
+            requestIndexPage();
+        if (indexDirty_) {
+            indexDirty_ = false;
+            rebuildIndex();
+        }
+    });
+    connect(&indexResults_, &QFutureWatcher<IndexResult>::finished, this, &MainWindow::applyIndexPage);
+    connect(&metadataWrite_, &QFutureWatcher<TagWriteResult>::finished, this, &MainWindow::finishMetadataWrite);
+    connect(&userTagEdit_, &QFutureWatcher<QString>::finished, this, &MainWindow::finishUserTagEdit);
+    connect(&trashFiles_, &QFutureWatcher<QStringList>::finished, this, [this] {
+        if (openingFiles_) {
+            auto remaining = files_->files();
+            remaining.removeIf([](const AudioFile &file) { return !QFileInfo::exists(file.path); });
+            files_->setFiles(std::move(remaining));
+        } else {
+            refresh();
+        }
+        if (!preferences_.indexRoots.isEmpty())
+            indexChanges_->start();
+        const auto failures = trashFiles_.result();
+        if (!failures.isEmpty()) {
+            auto *message = new QMessageBox(QMessageBox::Warning, tr("Move to Trash"),
+                tr("Some files could not be moved to Trash."), QMessageBox::Ok, this);
+            message->setDetailedText(failures.join(u'\n'));
+            message->setAttribute(Qt::WA_DeleteOnClose);
+            message->open();
+        }
+    });
+    indexChanges_->setSingleShot(true);
+    indexChanges_->setInterval(180);
+    indexReconcile_->setInterval(60'000);
+    indexVolumePoll_->setInterval(1500);
+    const auto scheduleIndexRefresh = [this] { indexChanges_->start(); };
+    connect(indexWatcher_, &QFileSystemWatcher::directoryChanged, this, scheduleIndexRefresh);
+    connect(indexWatcher_, &QFileSystemWatcher::fileChanged, this, scheduleIndexRefresh);
+    connect(indexChanges_, &QTimer::timeout, this, &MainWindow::rebuildIndex);
+    connect(indexReconcile_, &QTimer::timeout, this, &MainWindow::rebuildIndex);
+    connect(indexVolumePoll_, &QTimer::timeout, this, [this] {
+        if (!indexUpdating_ && !indexedVolumes_.isRunning())
+            indexedVolumes_.setFuture(QtConcurrent::run(&indexPool_, &mountedLibraryVolumes));
+    });
+    connect(&indexedVolumes_, &QFutureWatcher<LibraryVolumes>::finished, this, [this] {
+        if (!indexUpdating_ && indexVolumePoll_->isActive() && indexedVolumes_.result() != currentIndexState_.observedVolumes)
+            indexChanges_->start();
+    });
+    connect(&metadataExport_, &QFutureWatcher<MetadataExport>::finished, this, [this] {
+        const auto future = metadataExport_.future();
+        if (!metadataExportPending_ || !future.isFinished())
+            return;
+        metadataExportPending_ = false;
+        metadataExport_.setFuture({});
+        if (future.isCanceled() || future.resultCount() == 0)
+            return;
+        const auto result = future.result();
+        if (!result.error.isEmpty()) {
+            statusBar()->showMessage(tr("Could not export metadata. %1").arg(result.error), 6000);
+            return;
+        }
+        if (result.destination.isEmpty())
+            QApplication::clipboard()->setText(result.text);
+        const auto message = result.destination.isEmpty()
+            ? tr("Copied %1 files × %2 fields as %3.") : tr("Exported %1 files × %2 fields as %3.");
+        statusBar()->showMessage(message.arg(result.rows).arg(result.columns).arg(result.format), 5000);
+    });
+    connect(&clipExport_, &QFutureWatcher<ClipExport>::finished, this, [this] {
+        const auto future = clipExport_.future();
+        if (!clipExportPending_ || !future.isFinished())
+            return;
+        clipExportPending_ = false;
+        clipExport_.setFuture({});
+        auto dragFolder = std::exchange(clipDragFolder_, {});
+        if (future.isCanceled() || future.resultCount() == 0) {
+            if (dragFolder)
+                statusBar()->clearMessage();
+            return;
+        }
+        const auto result = future.result();
+        if (!dragFolder && !openingFiles_ && std::any_of(result.paths.cbegin(), result.paths.cend(),
+            [this](const QString &path) { return QFileInfo(path).absolutePath() == session_.directory; }))
+            refresh();
+        if (!result.error.isEmpty()) {
+            const auto message = result.paths.isEmpty() ? tr("Could not export audio. %1")
+                : tr("Exported %n clip(s) before an error. %1", nullptr, result.paths.size());
+            statusBar()->showMessage(message.arg(result.error), 7000);
+        } else if (dragFolder) {
+            statusBar()->clearMessage();
+            if (waveform_->takeClipDrag(clipDragRequest_) && isVisible()
+                && QApplication::mouseButtons().testFlag(Qt::LeftButton)) {
+                auto *drag = new QDrag(waveform_);
+                auto *data = new QMimeData;
+                data->setUrls({QUrl::fromLocalFile(result.paths.constFirst())});
+                drag->setMimeData(data);
+                if (drag->exec(Qt::CopyAction) == Qt::CopyAction)
+                    dragFolder->setAutoRemove(false);
+            }
+            return;
+        } else if (result.paths.size() == 1) {
+            statusBar()->showMessage(tr("Exported %1").arg(QDir::toNativeSeparators(result.paths.constFirst())), 6000);
+        } else {
+            const auto folder = QFileInfo(result.paths.constFirst()).absolutePath();
+            statusBar()->showMessage(tr("Exported %n clip(s) to %1", nullptr, result.paths.size())
+                                         .arg(QDir::toNativeSeparators(folder)), 6000);
+        }
+    });
+    applyTypography();
+    configureTray();
+    files_->setFiles(std::move(session_.cachedRows));
+    restoreSelection(session_.selectedPath);
+    search_->setFocus();
+
+    if (session_.geometry.isEmpty() || !restoreGeometry(session_.geometry))
+        resize(1000, 640);
+
+    connect(&scan_, &QFutureWatcher<DirectoryListing>::finished, this, &MainWindow::applyListing);
+    connect(qApp, &QCoreApplication::aboutToQuit, this, [this] {
+        persistSession();
+        if (columnSave_->isActive())
+            preferences_.fileColumns = globalMode_ ? folderColumns_ : table_->horizontalHeader()->saveState();
+        if (volumeDirty_ || columnSave_->isActive())
+            profile_.savePreferences(preferences_);
+    });
+    updateStatus();
+    updateTransport();
+}
+
+MainWindow::~MainWindow()
+{
+    if (cancelMetadataWrite_)
+        cancelMetadataWrite_->store(true);
+    metadataWrite_.waitForFinished();
+    userTagEdit_.waitForFinished();
+    trashFiles_.waitForFinished();
+    scan_.cancel();
+    searchMetadata_.cancel();
+    selectedMetadata_.cancel();
+    indexState_.cancel();
+    indexResults_.cancel();
+    clipExport_.cancel();
+    peaks_.cancel();
+    detailPeaks_.cancel();
+    snappedPoints_.cancel();
+    markers_.cancel();
+    playback_->disconnect(this);
+    table_->viewport()->removeEventFilter(this);
+    volume_->removeEventFilter(this);
+    metadata_->disconnect(this);
+    table_->selectionModel()->disconnect(this);
+}
+
+void MainWindow::buildUi()
+{
+    setWindowTitle(QApplication::applicationName());
+    auto *content = new QWidget(this);
+    auto *layout = new QVBoxLayout(content);
+    buildTransport(layout, content);
+
+    auto *directoryBar = new QHBoxLayout;
+    directory_ = new QLineEdit(session_.directory, content);
+    directory_->setAccessibleName(tr("Folder path"));
+    auto *choose = new QPushButton(tr("Browse Folder…"), content);
+    recursive_ = new QCheckBox(tr("Include subfolders"), content);
+    recursive_->setChecked(session_.recursive);
+    directoryBar->addWidget(directory_, 1);
+    directoryBar->addWidget(choose);
+    directoryBar->addWidget(recursive_);
+    layout->addLayout(directoryBar);
+
+    search_ = new QLineEdit(content);
+    search_->setAccessibleName(tr("Filter files"));
+    search_->setPlaceholderText(tr("Filter files"));
+    search_->setClearButtonEnabled(true);
+    search_->installEventFilter(this);
+    auto *searchBar = new QHBoxLayout;
+    searchBar->addWidget(search_, 1);
+    dimMatches_ = new QPushButton(tr("Dim Nonmatches"), content);
+    dimMatches_->setCheckable(true);
+    dimMatches_->setChecked(preferences_.dimNonmatches);
+    filtered_->setDimmed(preferences_.dimNonmatches);
+    globalSearch_ = new QPushButton(tr("Global"), content);
+    globalSearch_->setCheckable(true);
+    indexRoots_ = new QToolButton(content);
+    clearSimilarity_ = new QPushButton(tr("Clear Similarity"), content);
+    clearSimilarity_->hide();
+    connect(clearSimilarity_, &QPushButton::clicked, this, [this] {
+        similarSound_.clear();
+        clearSimilarity_->hide();
+        applySearchText();
+    });
+    indexRoots_->setText(tr("Index Folders"));
+    indexRoots_->hide();
+    facetButton_ = new QToolButton(content);
+    facetButton_->setText(tr("Facets"));
+    previousPage_ = new QPushButton(tr("Previous"), content);
+    nextPage_ = new QPushButton(tr("Next"), content);
+    previousPage_->hide();
+    nextPage_->hide();
+    for (auto *button : {dimMatches_, globalSearch_, previousPage_, nextPage_})
+        searchBar->addWidget(button);
+    searchBar->addWidget(indexRoots_);
+    searchBar->addWidget(clearSimilarity_);
+    searchBar->addWidget(facetButton_);
+    layout->addLayout(searchBar);
+    searchError_ = new QLabel(content);
+    searchError_->setWordWrap(true);
+    searchError_->hide();
+    layout->addWidget(searchError_);
+    connect(dimMatches_, &QPushButton::toggled, this, [this](bool enabled) {
+        preferences_.dimNonmatches = enabled;
+        filtered_->setDimmed(enabled);
+        profile_.savePreferences(preferences_);
+    });
+    connect(globalSearch_, &QPushButton::toggled, this, &MainWindow::setGlobalSearch);
+    connect(indexRoots_, &QToolButton::clicked, this, [this] { showIndexRoots(QPoint(0, indexRoots_->height())); });
+    connect(facetButton_, &QToolButton::clicked, this, &MainWindow::showFacets);
+    connect(previousPage_, &QPushButton::clicked, this, [this] {
+        indexOffset_ = qMax(0, indexOffset_ - indexPageSize);
+        requestIndexPage();
+    });
+    connect(nextPage_, &QPushButton::clicked, this, [this] {
+        indexOffset_ += indexPageSize;
+        requestIndexPage();
+    });
+
+    auto *browser = new QSplitter(Qt::Horizontal, content);
+    auto *navigation = new QWidget(browser);
+    auto *navigationLayout = new QVBoxLayout(navigation);
+    navigationLayout->setContentsMargins(0, 0, 0, 0);
+    savedSearches_ = new QToolButton(navigation);
+    savedSearches_->setText(tr("Saved Searches"));
+    favorites_ = new QToolButton(navigation);
+    favorites_->setText(tr("Favorites"));
+    auto *shortcuts = new QHBoxLayout;
+    shortcuts->addWidget(favorites_);
+    shortcuts->addWidget(savedSearches_);
+    shortcuts->addStretch();
+    navigationLayout->addLayout(shortcuts);
+    connect(favorites_, &QToolButton::clicked, this, &MainWindow::showFavorites);
+    connect(savedSearches_, &QToolButton::clicked, this, &MainWindow::showSavedSearches);
+    folderModel_ = new QFileSystemModel(browser);
+    folderModel_->setFilter(QDir::AllDirs | QDir::NoDotAndDotDot | QDir::Drives);
+    folderTree_ = new FileDragView<QTreeView>(navigation, [this] {
+        const auto path = folderModel_->filePath(folderTree_->currentIndex());
+        return path.isEmpty() ? QStringList{} : QStringList{path};
+    });
+    navigationLayout->addWidget(folderTree_, 1);
+    folderTree_->setAccessibleName(tr("Folders"));
+    folderTree_->setModel(folderModel_);
+    folderTree_->setDragDropMode(QAbstractItemView::DragOnly);
+    folderTree_->setHeaderHidden(true);
+    for (int column = 1; column < folderModel_->columnCount(); ++column)
+        folderTree_->hideColumn(column);
+    connect(folderTree_, &QTreeView::clicked, this, [this](const QModelIndex &item) {
+        const auto path = folderModel_->filePath(item);
+        if (!path.isEmpty() && path != session_.directory)
+            switchDirectory(path);
+    });
+    connect(folderModel_, &QFileSystemModel::directoryLoaded, this, &MainWindow::restoreFolderTree);
+    folderTree_->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(folderTree_, &QTreeView::customContextMenuRequested, this, [this](const QPoint &point) {
+        const auto index = folderTree_->indexAt(point);
+        const auto path = folderModel_->filePath(index);
+        if (path.isEmpty())
+            return;
+        QMenu menu(folderTree_);
+        menu.addAction(tr("Open Folder"), this, [this, path] { switchDirectory(path); });
+        const bool saved = preferences_.favoriteFolders.contains(path);
+        menu.addAction(saved ? tr("Remove from Favorites") : tr("Add to Favorites"), this, [this, path, saved] {
+            if (saved)
+                preferences_.favoriteFolders.removeAll(path);
+            else
+                preferences_.favoriteFolders.append(path);
+            if (!profile_.savePreferences(preferences_))
+                statusBar()->showMessage(tr("Could not save favorite folders."), 5000);
+        });
+        menu.exec(folderTree_->viewport()->mapToGlobal(point));
+    });
+
+    table_ = new FileDragView<QTableView>(browser, [this] {
+        QStringList paths;
+        for (const auto &file : selectedFiles()) {
+            if (!file.offline)
+                paths.append(file.path);
+        }
+        return paths;
+    });
+    table_->setModel(filtered_);
+    table_->setSelectionBehavior(QAbstractItemView::SelectRows);
+    table_->setSelectionMode(QAbstractItemView::ExtendedSelection);
+    table_->setDragDropMode(QAbstractItemView::DragDrop);
+    table_->setDropIndicatorShown(false);
+    table_->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    table_->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+    table_->setAlternatingRowColors(true);
+    table_->setItemDelegate(new TextDelegate(typography_,
+        {FileModel::Size, FileModel::Modified, FileModel::Duration, FileModel::SampleRate, FileModel::Channels}, table_));
+    table_->viewport()->installEventFilter(this);
+    table_->installEventFilter(this);
+    connect(table_, &QTableView::clicked, this, [this] {
+        if (mouseAuditions_ && !preferences_.doubleClickAuditions)
+            playSelection(false);
+    });
+    connect(table_, &QTableView::doubleClicked, this, [this] {
+        if (mouseAuditions_)
+            playSelection(true);
+    });
+    connect(table_, &QTableView::activated, this, [this] {
+        if (QApplication::keyboardModifiers() == Qt::NoModifier && !mouseAuditions_)
+            playSelection(false);
+    });
+    table_->verticalHeader()->hide();
+    auto *columns = table_->horizontalHeader();
+    columns->setSectionResizeMode(QHeaderView::Interactive);
+    columns->setSectionsMovable(true);
+    columns->setSortIndicator(-1, Qt::AscendingOrder);
+    table_->setColumnWidth(FileModel::Name, 295);
+    table_->setColumnWidth(FileModel::Parent, 145);
+    table_->setColumnWidth(FileModel::Size, 90);
+    table_->setColumnWidth(FileModel::Modified, 145);
+    table_->setColumnWidth(FileModel::Path, 335);
+    table_->setColumnWidth(FileModel::Duration, 96);
+    table_->setColumnWidth(FileModel::SampleRate, 120);
+    table_->setColumnWidth(FileModel::Description, 280);
+    for (int column = FileModel::Extension; column < FileModel::ColumnCount; ++column)
+        table_->setColumnHidden(column, true);
+    table_->setSortingEnabled(true);
+    if (!preferences_.fileColumns.isEmpty()) {
+        columns->restoreState(preferences_.fileColumns);
+        table_->setColumnHidden(FileModel::Name, false);
+    }
+    columns->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(columns, &QHeaderView::customContextMenuRequested, this, &MainWindow::showColumnMenu);
+    columnSave_ = new QTimer(this);
+    columnSave_->setSingleShot(true);
+    columnSave_->setInterval(250);
+    const auto saveColumns = [this] { columnSave_->start(); };
+    connect(columns, &QHeaderView::sectionMoved, this, saveColumns);
+    connect(columns, &QHeaderView::sectionResized, this, saveColumns);
+    connect(columns, &QHeaderView::sortIndicatorChanged, this, saveColumns);
+    connect(columnSave_, &QTimer::timeout, this, [this, columns] {
+        preferences_.fileColumns = globalMode_ ? folderColumns_ : columns->saveState();
+        profile_.savePreferences(preferences_);
+    });
+    table_->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(table_, &QTableView::customContextMenuRequested, this, &MainWindow::showFileMenu);
+    auto *copyCell = new QAction(tr("Copy This Cell Value"), table_);
+    copyCell->setShortcutContext(Qt::WidgetWithChildrenShortcut);
+    table_->addAction(copyCell);
+    bindShortcut(QStringLiteral("copy_cell"), copyCell, {QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_C)});
+    connect(copyCell, &QAction::triggered, this, [this] {
+        const auto item = table_->currentIndex();
+        if (item.isValid())
+            QApplication::clipboard()->setText(item.data().toString());
+    });
+    auto *copyBatch = new QAction(tr("Batch Copy Metadata"), table_);
+    copyBatch->setShortcutContext(Qt::WidgetWithChildrenShortcut);
+    table_->addAction(copyBatch);
+    bindShortcut(QStringLiteral("copy_metadata"), copyBatch, {QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_C)});
+    connect(copyBatch, &QAction::triggered, this, [this] {
+        const auto &presets = preferences_.metadataExportPresets;
+        const auto preset = std::find_if(presets.cbegin(), presets.cend(), [this](const MetadataExportPreset &value) {
+            return value.name == preferences_.metadataCopyPreset;
+        });
+        if (preset != presets.cend())
+            startPresetMetadataExport(selectedFiles(), *preset, false);
+        else
+            startMetadataExport(selectedFiles(), preferences_.metadataCopyFormat, MetadataScope::VisibleColumns, false);
+    });
+    const auto addFileShortcut = [this](const QString &id, const QString &name, const QKeySequence &key, const auto &operation) {
+        auto *action = new QAction(name, table_);
+        action->setShortcutContext(Qt::WidgetWithChildrenShortcut);
+        action->setAutoRepeat(false);
+        table_->addAction(action);
+        bindShortcut(id, action, key.isEmpty() ? QList<QKeySequence>{} : QList<QKeySequence>{key});
+        connect(action, &QAction::triggered, this, operation);
+    };
+    addFileShortcut(QStringLiteral("cut_files"), tr("Cut Files"), QKeySequence::Cut, [this] { setFileClipboard(true); });
+    addFileShortcut(QStringLiteral("copy_files"), tr("Copy Files"), QKeySequence::Copy, [this] { setFileClipboard(false); });
+    addFileShortcut(QStringLiteral("paste_files"), tr("Paste Files"), QKeySequence::Paste, [this] { pasteFiles(); });
+    addFileShortcut(QStringLiteral("rename"), tr("Rename File"), QKeySequence(Qt::Key_F2), [this] { renameSelectedFile(); });
+    addFileShortcut(QStringLiteral("trash"), tr("Move to Trash"), QKeySequence(Qt::Key_Delete), [this] { trashSelectedFiles(); });
+    addFileShortcut(QStringLiteral("locate_file"), tr("Show in File Manager"), {}, [this] {
+        if (const auto path = selectedPath(); !path.isEmpty() && !table_->currentIndex().data(FileModel::offlineRole).toBool())
+            showInFileManager(path, this);
+    });
+    browser->insertWidget(0, navigation);
+    browser->addWidget(table_);
+    browser->setStretchFactor(1, 1);
+    browser->setSizes({210, 780});
+    layout->addWidget(browser, 1);
+    setCentralWidget(content);
+
+    batch_ = new BatchDock(profile_, preferences_, this);
+    addDockWidget(Qt::LeftDockWidgetArea, batch_);
+    batch_->hide();
+    connect(batch_, &BatchDock::outputsChanged, this, [this](const QStringList &paths) {
+        if (!openingFiles_ && paths.contains(session_.directory))
+            refresh();
+    });
+    metadata_ = new MetadataDock(typography_, profile_.userTagDatabase(), this);
+    addDockWidget(Qt::RightDockWidgetArea, metadata_);
+    metadata_->hide();
+    connect(metadata_, &QDockWidget::visibilityChanged, this, &MainWindow::updateMetadata);
+    connect(metadata_, &MetadataDock::editRequested, this, [this](const QString &path) {
+        editEmbeddedMetadata({path});
+    });
+    connect(metadata_, &MetadataDock::searchRequested, this, [this](const QString &filter) {
+        QString error;
+        const auto text = Query::appendFilter(search_->text(), filter, error);
+        if (text.isEmpty()) {
+            statusBar()->showMessage(error, 4000);
+            return;
+        }
+        search_->setText(text);
+        search_->setFocus(Qt::ShortcutFocusReason);
+        search_->end(false);
+    });
+    connect(table_->selectionModel(), &QItemSelectionModel::currentChanged, this, &MainWindow::updateMetadata);
+
+    connect(search_, &QLineEdit::textChanged, this, &MainWindow::applySearchText);
+    auto *completer = new QCompleter(QStringLiteral("name: ext: parent: path: desc: artist: orig: tag: "
+        "has: lossless: hz: bits: ch: dur: size: bpm: key:").split(u' '), search_);
+    completer->setWidget(search_);
+    completer->setCaseSensitivity(Qt::CaseInsensitive);
+    connect(search_, &QLineEdit::textEdited, this, [this, completer](const QString &text) {
+        const auto position = search_->cursorPosition();
+        const auto token = QStringView(text).sliced(completionStart(text, position), position - completionStart(text, position));
+        if (token.endsWith(u':')) {
+            completer->setCompletionPrefix(token.toString());
+            if (completer->completionCount() == 0)
+                completer->setCompletionPrefix(QString{});
+            completer->complete();
+        } else {
+            completer->popup()->hide();
+        }
+    });
+    connect(completer, qOverload<const QString &>(&QCompleter::activated), this, [this](const QString &field) {
+        auto text = search_->text();
+        const auto position = search_->cursorPosition();
+        const auto start = completionStart(text, position);
+        text.replace(start, position - start, field);
+        search_->setText(text);
+        search_->setCursorPosition(static_cast<int>(start + field.size()));
+    });
+    connect(directory_, &QLineEdit::returnPressed, this, [this] {
+        if (!directory_->text().isEmpty())
+            switchDirectory(QDir(session_.directory).absoluteFilePath(directory_->text()));
+    });
+    connect(choose, &QPushButton::clicked, this, [this] {
+        const auto path = QFileDialog::getExistingDirectory(this, tr("Browse Folder"), session_.directory);
+        if (!path.isEmpty())
+            switchDirectory(path);
+    });
+    connect(recursive_, &QCheckBox::toggled, this, [this](bool checked) {
+        session_.recursive = checked;
+        if (preferences_.folderScanMode == FolderScanMode::Cache) {
+            if (globalMode_)
+                savedFolder_ = {};
+            else if (!openingFiles_)
+                files_->setFiles({});
+        }
+        browseFolder();
+    });
+
+    auto *fileMenu = menuBar()->addMenu(tr("&File"));
+    auto *browse = fileMenu->addAction(tr("Browse Folder…"), choose, &QPushButton::click);
+    bindShortcut(QStringLiteral("browse_folder"), browse, {QKeySequence::Open});
+    fileMenu->addAction(tr("Paste Files into This Folder"), this, &MainWindow::pasteFiles);
+    auto *reload = fileMenu->addAction(tr("Refresh"), this, [this] {
+        if (globalMode_)
+            rebuildIndex();
+        else
+            refresh();
+    });
+    auto refreshKeys = QKeySequence::keyBindings(QKeySequence::Refresh);
+    const QKeySequence refreshKey(Qt::Key_F5);
+    if (!refreshKeys.contains(refreshKey))
+        refreshKeys.prepend(refreshKey);
+    bindShortcut(QStringLiteral("refresh"), reload, refreshKeys);
+    auto *reloadTags = fileMenu->addAction(tr("Refresh Selected Metadata"), this, &MainWindow::refreshSelectedMetadata);
+    bindShortcut(QStringLiteral("refresh_metadata"), reloadTags, {QKeySequence(Qt::SHIFT | Qt::Key_F5)});
+    auto *rescan = fileMenu->addAction(tr("Rescan Folder and Metadata"), this, [this] {
+        if (globalMode_)
+            globalSearch_->setChecked(false);
+        rescanFolderMetadata_ = true;
+        refresh();
+    });
+    bindShortcut(QStringLiteral("rescan"), rescan, {QKeySequence(Qt::CTRL | Qt::Key_F5)});
+    auto *preferences = fileMenu->addAction(tr("Preferences…"), this, &MainWindow::showPreferences);
+    auto preferenceKeys = QKeySequence::keyBindings(QKeySequence::Preferences);
+    if (preferenceKeys.isEmpty())
+        preferenceKeys.append(QKeySequence(Qt::CTRL | Qt::Key_Comma));
+    bindShortcut(QStringLiteral("preferences"), preferences, preferenceKeys);
+    auto *recoverMetadata = fileMenu->addAction(tr("Retry Metadata Recovery"), this, &MainWindow::recoverEmbeddedMetadata);
+    connect(fileMenu, &QMenu::aboutToShow, this, [this, recoverMetadata] {
+        recoverMetadata->setVisible(QFileInfo::exists(profile_.metadataJournal()));
+        recoverMetadata->setEnabled(!metadataWrite_.isRunning() && !metadataWriteProgress_);
+    });
+    fileMenu->addSeparator();
+    auto *quit = fileMenu->addAction(tr("Quit Completely"), qApp, &QCoreApplication::quit);
+    bindShortcut(QStringLiteral("quit"), quit, {QKeySequence(Qt::CTRL | Qt::Key_Q)});
+
+    auto *viewMenu = menuBar()->addMenu(tr("&View"));
+    auto *themeMenu = viewMenu->addMenu(tr("Theme"));
+    connect(themeMenu, &QMenu::aboutToShow, this, [this, themeMenu] { showThemeMenu(*themeMenu); });
+    auto *borderless = viewMenu->addAction(tr("Borderless Window"));
+    borderless->setCheckable(true);
+    borderless->setChecked(preferences_.borderlessWindow);
+    connect(borderless, &QAction::toggled, this, [this](bool enabled) {
+        setBorderlessWindow(enabled);
+        preferences_.borderlessWindow = enabled;
+        if (!profile_.savePreferences(preferences_))
+            statusBar()->showMessage(tr("Could not save the window appearance."), 5000);
+    });
+    auto *split = viewMenu->addAction(tr("Separate Waveform Channels"));
+    split->setCheckable(true);
+    split->setChecked(preferences_.separateWaveformChannels);
+    connect(split, &QAction::toggled, this, [this](bool enabled) {
+        preferences_.separateWaveformChannels = enabled;
+        waveform_->setSeparateChannels(enabled);
+        profile_.savePreferences(preferences_);
+    });
+    auto *filter = viewMenu->addAction(tr("Filter Files"), this, [this] {
+        globalSearch_->setChecked(false);
+        search_->setFocus();
+    });
+    bindShortcut(QStringLiteral("filter"), filter, {QKeySequence::Find});
+    auto *global = viewMenu->addAction(tr("Search Indexed Folders"), this, [this] {
+        globalSearch_->setChecked(true);
+        search_->setFocus();
+    });
+    bindShortcut(QStringLiteral("indexed_search"), global,
+        {QKeySequence(Qt::CTRL | Qt::Key_K), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_F)});
+    auto *dim = viewMenu->addAction(tr("Toggle Dim Nonmatches"), dimMatches_, &QPushButton::click);
+    bindShortcut(QStringLiteral("dim_nonmatches"), dim);
+    auto *showMetadata = new QAction(tr("Metadata"), this);
+    showMetadata->setCheckable(true);
+    addAction(showMetadata);
+    viewMenu->addAction(showMetadata);
+    bindShortcut(QStringLiteral("metadata"), showMetadata, {QKeySequence(Qt::Key_F4)});
+    connect(showMetadata, &QAction::triggered, metadata_, &QDockWidget::setVisible);
+    connect(metadata_, &QDockWidget::visibilityChanged, showMetadata, &QAction::setChecked);
+    viewMenu->addAction(batch_->toggleViewAction());
+    auto *previousMarker = viewMenu->addAction(tr("Previous Marker"), this, [this] { waveform_->jumpToMarker(false); });
+    bindShortcut(QStringLiteral("previous_marker"), previousMarker, {QKeySequence(Qt::ALT | Qt::Key_Left)});
+    auto *nextMarker = viewMenu->addAction(tr("Next Marker"), this, [this] { waveform_->jumpToMarker(true); });
+    bindShortcut(QStringLiteral("next_marker"), nextMarker, {QKeySequence(Qt::ALT | Qt::Key_Right)});
+    viewMenu->addAction(tr("Reset Waveform Zoom"), waveform_, &WaveformView::resetZoom);
+    auto *resident = viewMenu->addAction(tr("Keep running in tray"));
+    resident->setCheckable(true);
+    resident->setChecked(preferences_.keepInTray);
+    connect(resident, &QAction::toggled, this, [this](bool checked) {
+        preferences_.keepInTray = checked;
+        syncTray();
+        if (!profile_.savePreferences(preferences_))
+            statusBar()->showMessage(tr("Could not save preferences."), 4000);
+    });
+    auto *escapeHides = viewMenu->addAction(tr("Escape hides window"));
+    escapeHides->setCheckable(true);
+    escapeHides->setChecked(preferences_.escapeHides);
+    connect(escapeHides, &QAction::toggled, this, [this](bool checked) {
+        preferences_.escapeHides = checked;
+        if (!profile_.savePreferences(preferences_))
+            statusBar()->showMessage(tr("Could not save preferences."), 4000);
+    });
+
+    auto *scanMode = new QToolButton(statusBar());
+    scanMode->setAccessibleName(tr("Folder Scan Mode"));
+    scanMode->setToolTip(tr("Folder Scan Mode"));
+    scanMode->setPopupMode(QToolButton::InstantPopup);
+    auto *scanMenu = new QMenu(scanMode);
+    auto *scanModes = new QActionGroup(scanMenu);
+    for (const auto &[mode, label] : {std::pair{FolderScanMode::Detail, tr("Detail")},
+            std::pair{FolderScanMode::Cache, tr("Cache")}, std::pair{FolderScanMode::Bullet, tr("Bullet")}}) {
+        auto *action = scanModes->addAction(label);
+        scanMenu->addAction(action);
+        action->setCheckable(true);
+        if (mode == preferences_.folderScanMode) {
+            action->setChecked(true);
+            scanMode->setText(label);
+        }
+        connect(action, &QAction::triggered, this, [this, scanMode, mode, label] {
+            if (mode == preferences_.folderScanMode)
+                return;
+            preferences_.folderScanMode = mode;
+            scanMode->setText(label);
+            const bool saved = profile_.savePreferences(preferences_);
+            if (!openingFiles_) {
+                if (!globalMode_)
+                    filtered_->setSearchMetadata({});
+                else
+                    savedFolder_.metadata.clear();
+                browseFolder();
+            }
+            if (!saved)
+                statusBar()->showMessage(tr("Could not save preferences."), 4000);
+        });
+    }
+    scanMenu->addSeparator();
+    auto *pauseScans = scanMenu->addAction(tr("Pause Background Scans"));
+    pauseScans->setCheckable(true);
+    connect(pauseScans, &QAction::toggled, this, [this](bool paused) {
+        scansPaused_ = paused;
+        scan_.setSuspended(paused);
+        searchMetadata_.setSuspended(paused);
+        indexState_.setSuspended(paused);
+        updateStatus();
+    });
+    auto *throttleScans = scanMenu->addAction(tr("Throttle Background Scans"));
+    throttleScans->setCheckable(true);
+    throttleScans->setChecked(preferences_.throttleScans);
+    connect(throttleScans, &QAction::toggled, this, [this](bool enabled) {
+        preferences_.throttleScans = enabled;
+        throttleScans_->store(enabled, std::memory_order_relaxed);
+        if (!profile_.savePreferences(preferences_))
+            statusBar()->showMessage(tr("Could not save preferences."), 4000);
+    });
+    scanMode->setMenu(scanMenu);
+    statusBar()->addPermanentWidget(scanMode);
+    auto *escape = new QAction(tr("Hide to Tray"), this);
+    addAction(escape);
+    bindShortcut(QStringLiteral("hide_to_tray"), escape, {QKeySequence(Qt::Key_Escape)});
+    connect(escape, &QAction::triggered, this, [this] {
+        if (preferences_.escapeHides && tray_->isVisible() && QSystemTrayIcon::isSystemTrayAvailable())
+            hideToTray();
+    });
+
+    if (profile_.usesSystemPaths()) {
+        auto *autostart = viewMenu->addAction(tr("Start with system in tray"));
+        autostart->setCheckable(true);
+        connect(viewMenu, &QMenu::aboutToShow, this, [autostart] {
+            const QSignalBlocker blocked(autostart);
+            autostart->setChecked(autostartEnabled());
+        });
+        connect(autostart, &QAction::toggled, this, [this, autostart](bool enabled) {
+            if (!setAutostartEnabled(enabled)) {
+                const QSignalBlocker blocked(autostart);
+                autostart->setChecked(autostartEnabled());
+                statusBar()->showMessage(tr("Could not update startup settings."), 4000);
+            }
+        });
+    }
+
+    auto *playMenu = menuBar()->addMenu(tr("&Playback"));
+    auto *playAction = new QAction(tr("Play or Pause"), this);
+    playAction->setShortcutContext(Qt::WidgetWithChildrenShortcut);
+    playAction->setAutoRepeat(false);
+    table_->addAction(playAction);
+    playMenu->addAction(playAction);
+    bindShortcut(QStringLiteral("play_pause"), playAction, {QKeySequence(Qt::Key_Space)});
+    connect(playAction, &QAction::triggered, this, &MainWindow::togglePlayback);
+    auto *stopAction = playMenu->addAction(tr("Stop Playback"), this, &MainWindow::stopPlayback);
+    bindShortcut(QStringLiteral("stop_playback"), stopAction);
+    auto *doubleClick = playMenu->addAction(tr("Double-click to Audition"));
+    doubleClick->setCheckable(true);
+    doubleClick->setChecked(preferences_.doubleClickAuditions);
+    connect(doubleClick, &QAction::toggled, this, [this](bool enabled) {
+        preferences_.doubleClickAuditions = enabled;
+        profile_.savePreferences(preferences_);
+    });
+    auto *retainPosition = playMenu->addAction(tr("Keep Position when Switching Files"));
+    retainPosition->setCheckable(true);
+    retainPosition->setChecked(preferences_.keepPlaybackPosition);
+    connect(retainPosition, &QAction::toggled, this, [this](bool enabled) {
+        preferences_.keepPlaybackPosition = enabled;
+        profile_.savePreferences(preferences_);
+    });
+    auto *modeMenu = playMenu->addMenu(tr("After Track Ends"));
+    auto *modeGroup = new QActionGroup(this);
+    const auto modeOption = [this, modeMenu, modeGroup](const QString &label, PlaybackMode mode) {
+        auto *action = modeMenu->addAction(label);
+        modeGroup->addAction(action);
+        action->setCheckable(true);
+        action->setChecked(preferences_.playbackMode == mode);
+        connect(action, &QAction::triggered, this, [this, mode] {
+            preferences_.playbackMode = mode;
+            profile_.savePreferences(preferences_);
+        });
+    };
+    modeOption(tr("Stop"), PlaybackMode::PlayOne);
+    modeOption(tr("Play Next"), PlaybackMode::Sequential);
+    modeOption(tr("Repeat List"), PlaybackMode::RepeatList);
+    modeOption(tr("Shuffle"), PlaybackMode::Shuffle);
+
+    auto *selectionMenu = menuBar()->addMenu(tr("&Selection"));
+    auto *restoreRange = selectionMenu->addAction(tr("Restore Previous Selection"), waveform_, &WaveformView::restoreSelection);
+    auto *clearRange = selectionMenu->addAction(tr("Clear Selection"), waveform_, &WaveformView::clearSelection);
+    auto *clearSlices = selectionMenu->addAction(tr("Clear Temporary Slices"), waveform_, &WaveformView::clearSlices);
+    auto *mapping = selectionMenu->addAction(tr("Instant Mapping…"), this, &MainWindow::openTriggerMapping);
+    bindShortcut(QStringLiteral("instant_mapping"), mapping);
+    auto *loopRange = selectionMenu->addAction(tr("Loop Selection"), this, [this] {
+        const auto range = waveform_->selection();
+        if (!range.valid() || playingPath_.isEmpty())
+            return;
+        loopStart_ = -1;
+        playback_->setSelectionLoop(range);
+        waveform_->setLoopFrames(range);
+        if (!activePlayback_)
+            audition(playingPath_, false);
+        else if (pausedPlayback_)
+            togglePlayback();
+    });
+    selectionMenu->addSeparator();
+    auto *crop = selectionMenu->addAction(tr("Quick Crop"), this, [this] { startClipExport(false, false); });
+    auto *cropTo = selectionMenu->addAction(tr("Quick Crop to Folder…"), this, [this] { startClipExport(false, true); });
+    auto *exportSlices = selectionMenu->addAction(tr("Export All Slices"), this, [this] { startClipExport(true, false); });
+    auto *snapMenu = selectionMenu->addMenu(tr("Snap to"));
+    auto *snapGroup = new QActionGroup(this);
+    const auto addSnap = [this, snapMenu, snapGroup](const QString &label, WaveformSnap mode) {
+        auto *action = snapMenu->addAction(label);
+        snapGroup->addAction(action);
+        action->setCheckable(true);
+        action->setChecked(preferences_.waveformSnap == mode);
+        connect(action, &QAction::triggered, this, [this, mode] {
+            preferences_.waveformSnap = mode;
+            waveform_->setSnap(mode);
+            snappedPoints_.cancel();
+            profile_.savePreferences(preferences_);
+        });
+    };
+    addSnap(tr("Off"), WaveformSnap::Off);
+    addSnap(tr("Zero Crossing"), WaveformSnap::ZeroCrossing);
+    addSnap(tr("Transient"), WaveformSnap::Transient);
+    selectionMenu->addAction(tr("WAV Export Preset…"), this, [this] {
+        const auto preset = editClipPreset(this, preferences_.clipPreset);
+        if (preset && *preset != preferences_.clipPreset) {
+            preferences_.clipPreset = *preset;
+            if (!profile_.savePreferences(preferences_))
+                statusBar()->showMessage(tr("Could not save preferences."), 4000);
+        }
+    });
+    connect(selectionMenu, &QMenu::aboutToShow, this, [=, this] {
+        const bool hasRange = waveform_->selection().valid();
+        const bool hasSlices = !waveform_->sliceRanges().isEmpty();
+        restoreRange->setEnabled(waveform_->canRestoreSelection());
+        clearRange->setEnabled(hasRange);
+        loopRange->setEnabled(hasRange);
+        clearSlices->setEnabled(hasSlices);
+        crop->setEnabled(hasRange && !clipExportPending_);
+        cropTo->setEnabled(crop->isEnabled());
+        exportSlices->setEnabled(hasSlices && !clipExportPending_);
+    });
+}
+
+void MainWindow::buildTransport(QVBoxLayout *layout, QWidget *content)
+{
+    auto *heading = new QHBoxLayout;
+    track_ = new QLabel(content);
+    track_->setTextFormat(Qt::PlainText);
+    track_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    track_->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    track_->setContextMenuPolicy(Qt::ActionsContextMenu);
+    auto *copyPath = new QAction(tr("Copy Full Path"), track_);
+    track_->addAction(copyPath);
+    connect(copyPath, &QAction::triggered, this, [this] {
+        if (!playingPath_.isEmpty())
+            QApplication::clipboard()->setText(playingPath_);
+    });
+    timecode_ = new QLabel(content);
+    auto *visualizationPicker = new QComboBox(content);
+    visualizationPicker->setAccessibleName(tr("Visualization"));
+    visualizationPicker->addItem(tr("Waveform"), int(Visualization::Waveform));
+    visualizationPicker->addItem(tr("Spectrum"), int(Visualization::FrequencySpectrum));
+    visualizationPicker->addItem(tr("Musical Spectrum"), int(Visualization::MusicalSpectrum));
+    visualizationPicker->setCurrentIndex(visualizationPicker->findData(int(preferences_.visualization)));
+    heading->addWidget(track_, 1);
+    heading->addWidget(timecode_);
+    heading->addWidget(visualizationPicker);
+    layout->addLayout(heading);
+
+    format_ = new QLabel(content);
+    format_->setTextFormat(Qt::PlainText);
+    format_->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    format_->setContextMenuPolicy(Qt::ActionsContextMenu);
+    auto *copySummary = new QAction(tr("Copy Technical Summary"), format_);
+    format_->addAction(copySummary);
+    connect(copySummary, &QAction::triggered, this, [this] {
+        if (!playingPath_.isEmpty())
+            startMetadataExport({{playingPath_, -1, 0}}, MetadataFormat::Summary, MetadataScope::FullFile, false);
+    });
+    format_->hide();
+    layout->addWidget(format_);
+    visualization_ = new QStackedWidget(content);
+    visualization_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    waveform_ = new WaveformView(visualization_);
+    spectrum_ = new SpectrumView(visualization_);
+    waveform_->setSeparateChannels(preferences_.separateWaveformChannels);
+    waveform_->setSnap(preferences_.waveformSnap);
+    connect(waveform_, &WaveformView::clipDragRequested, this, [this](quint64 request, FrameRange) {
+        startClipExport(false, false, request);
+    });
+    connect(waveform_, &WaveformView::clipDragCanceled, this, [this](quint64 request) {
+        if (clipDragFolder_ && clipDragRequest_ == request)
+            clipExport_.cancel();
+    });
+    connect(waveform_, &WaveformView::snapRequested, this, [this](quint64 revision, const QList<qint64> &points,
+                                                               WaveformSnap mode) {
+        if (playingPath_.isEmpty())
+            return;
+        snappedPoints_.cancel();
+        snapRevision_ = revision;
+        snapOriginal_ = points;
+        snappedPoints_.setFuture(QtConcurrent::run(&detailPool_, &snapWaveformPoints, playingPath_, points, mode));
+    });
+    connect(&snappedPoints_, &QFutureWatcher<QList<qint64>>::finished, this, [this] {
+        const auto future = snappedPoints_.future();
+        if (future.isFinished() && !future.isCanceled() && future.resultCount() > 0)
+            waveform_->applySnappedPoints(snapRevision_, snapOriginal_, future.result());
+    });
+    visualization_->addWidget(waveform_);
+    visualization_->addWidget(spectrum_);
+    const auto applyVisualization = [this] {
+        const auto mode = preferences_.visualization;
+        spectrum_->setMusical(mode == Visualization::MusicalSpectrum);
+        visualization_->setCurrentWidget(mode == Visualization::Waveform
+            ? static_cast<QWidget *>(waveform_) : static_cast<QWidget *>(spectrum_));
+        updateSpectrumCapture();
+    };
+    applyVisualization();
+    connect(visualizationPicker, &QComboBox::activated, this, [this, visualizationPicker, applyVisualization](int index) {
+        preferences_.visualization = static_cast<Visualization>(visualizationPicker->itemData(index).toInt());
+        applyVisualization();
+        profile_.savePreferences(preferences_);
+    });
+    layout->addWidget(visualization_);
+    detailTimer_ = new QTimer(this);
+    detailTimer_->setSingleShot(true);
+    detailTimer_->setInterval(35);
+    connect(waveform_, &WaveformView::viewChanged, this, &MainWindow::scheduleWaveformDetail);
+    connect(detailTimer_, &QTimer::timeout, this, [this] {
+        const auto range = waveform_->detailRange();
+        if (range.valid() && waveform_->isVisible() && !playingPath_.isEmpty())
+            detailPeaks_.setFuture(QtConcurrent::run(&detailPool_, &extractDetailPeaks, playingPath_, range));
+    });
+    connect(&detailPeaks_, &QFutureWatcher<WaveformPeaks>::finished, this, [this] {
+        const auto future = detailPeaks_.future();
+        if (future.isFinished() && !future.isCanceled() && future.resultCount() > 0)
+            waveform_->setDetailPeaks(future.result());
+    });
+    connect(waveform_, &WaveformView::seekRequested, this, [this](qint64 position) {
+        position_ = position;
+        if (activePlayback_)
+            playback_->seek(position);
+        updateTransport();
+    });
+
+    auto *controls = new QHBoxLayout;
+    playPause_ = new QPushButton(tr("Play"), content);
+    auto *stop = new QPushButton(tr("Stop"), content);
+    auto *loop = new QCheckBox(tr("Loop"), content);
+    loop->setChecked(preferences_.loopPlayback);
+    playback_->setLoop(preferences_.loopPlayback);
+    auto *pointA = new QPushButton(tr("Set A"), content);
+    auto *pointB = new QPushButton(tr("Set B"), content);
+    auto *clearRegion = new QPushButton(tr("Clear Loop Region"), content);
+    volume_ = new QSpinBox(content);
+    volume_->setRange(-60, 0);
+    volume_->setSuffix(tr(" dB"));
+    volume_->setAccessibleName(tr("Playback volume"));
+    volume_->setValue(preferences_.volumeDb);
+    volume_->installEventFilter(this);
+    playback_->setGain(preferences_.volumeDb);
+    meter_ = new QProgressBar(content);
+    meter_->setRange(0, 100);
+    meter_->setTextVisible(false);
+    meter_->setAccessibleName(tr("Peak level"));
+    meter_->setFixedWidth(120);
+    clip_ = new QLabel(tr("Clipping"), content);
+    clip_->hide();
+    controls->addWidget(playPause_);
+    controls->addWidget(stop);
+    controls->addWidget(loop);
+    controls->addWidget(pointA);
+    controls->addWidget(pointB);
+    controls->addWidget(clearRegion);
+    controls->addWidget(volume_);
+    layout->addLayout(controls);
+    buildMonitorControls(controls, layout, content);
+    buildPitchControls(controls, layout, content);
+    buildRecordingControls(controls, content);
+    controls->addStretch(1);
+    controls->addWidget(meter_);
+    controls->addWidget(clip_);
+
+    connect(playPause_, &QPushButton::clicked, this, &MainWindow::togglePlayback);
+    connect(stop, &QPushButton::clicked, this, &MainWindow::stopPlayback);
+    connect(loop, &QCheckBox::toggled, this, [this](bool enabled) {
+        preferences_.loopPlayback = enabled;
+        playback_->setLoop(enabled);
+        profile_.savePreferences(preferences_);
+    });
+    connect(pointA, &QPushButton::clicked, this, [this] {
+        if (duration_ > 0 && position_ < duration_) {
+            loopStart_ = position_;
+            playback_->setLoopRegion(0, 0);
+            waveform_->setLoopRegion(0, 0);
+            statusBar()->showMessage(tr("Loop start set to %1").arg(timeText(position_)), 2000);
+        }
+    });
+    connect(pointB, &QPushButton::clicked, this, [this] {
+        if (loopStart_ < 0 || position_ <= loopStart_) {
+            statusBar()->showMessage(tr("Set A before B to define a loop."), 2500);
+            return;
+        }
+        playback_->setLoopRegion(loopStart_, position_);
+        waveform_->setLoopRegion(loopStart_, position_);
+    });
+    connect(clearRegion, &QPushButton::clicked, this, [this] {
+        loopStart_ = -1;
+        playback_->setLoopRegion(0, 0);
+        waveform_->setLoopRegion(0, 0);
+    });
+    connect(volume_, &QSpinBox::valueChanged, this, [this](int gain) {
+        volumeDirty_ = true;
+        preferences_.volumeDb = gain;
+        playback_->setGain(gain);
+    });
+    connect(&peaks_, &QFutureWatcher<WaveformPeaks>::resultReadyAt, this, [this](int index) {
+        const auto result = peaks_.resultAt(index);
+        if (result.duration > 0 && duration_ == 0) {
+            duration_ = result.duration;
+            position_ = qMin(position_, duration_);
+        }
+        waveform_->setPeaks(result);
+        waveformReady_ = true;
+        updateTransport();
+    });
+    connect(&markers_, &QFutureWatcher<QList<AudioMarker>>::finished, this, [this] {
+        const auto future = markers_.future();
+        if (future.isFinished() && !future.isCanceled() && future.resultCount() > 0)
+            waveform_->setMarkers(future.result());
+    });
+    connect(playback_, &Playback::opened, this, [this](quint64 request, int rate, int channels, int bits, qint64 duration,
+                                                      qint64 frames) {
+        if (request != playback_->request())
+            return;
+        duration_ = duration;
+        waveform_->setTimeline(rate, frames);
+        if (position_ > duration_)
+            position_ = 0;
+        auto summary = tr("%1 Hz · %2 ch").arg(rate).arg(channels);
+        if (bits > 0)
+            summary += tr(" · %1 bit").arg(bits);
+        format_->setText(summary);
+        format_->show();
+        updateTransport();
+    });
+    connect(playback_, &Playback::started, this, [this](quint64 request) {
+        if (request != playback_->request())
+            return;
+        if (auditionAwaitingOutput_) {
+            trace(QStringLiteral("playback.first_output_submission"), monotonicNanoseconds() - auditionStarted_);
+            auditionAwaitingOutput_ = false;
+        }
+        files_->setPlayingPath(playingPath_);
+    });
+    connect(playback_, &Playback::progress, this, [this](quint64 request, qint64 position, float peak, bool clipped) {
+        if (request != playback_->request())
+            return;
+        position_ = position;
+        meter_->setValue(qRound(qMin(peak, 1.0f) * 100));
+        if (clipped && isVisible())
+            clip_->show();
+        updateTransport();
+    });
+    connect(playback_, &Playback::spectrumChanged, this, [this](quint64 request, const SpectrumFrame &spectrum) {
+        if (request == playback_->request() && visualization_->currentWidget() == spectrum_ && isVisible() && !isMinimized())
+            spectrum_->setSpectrum(spectrum);
+    });
+    connect(playback_, &Playback::ended, this, [this](quint64 request) {
+        if (request == playback_->request()) {
+            const bool triggered = std::exchange(triggeredPlayback_, false);
+            activePlayback_ = false;
+            pausedPlayback_ = false;
+            files_->setPlayingPath({});
+            updateTransport();
+            if (!triggered)
+                advancePlayback();
+            if (!isVisible())
+                playback_->releaseIdle();
+        }
+    });
+    connect(playback_, &Playback::failed, this, [this](quint64 request, const QString &message) {
+        if (request == playback_->request()) {
+            triggeredPlayback_ = false;
+            activePlayback_ = false;
+            pausedPlayback_ = false;
+            files_->setPlayingPath({});
+            updateTransport();
+            statusBar()->showMessage(message, 6000);
+            if (!isVisible())
+                playback_->releaseIdle();
+        }
+    });
+}
+
+void MainWindow::buildMonitorControls(QHBoxLayout *controls, QVBoxLayout *layout, QWidget *content)
+{
+    auto *monitor = new QToolButton(content);
+    monitor->setText(tr("Monitor"));
+    monitor->setPopupMode(QToolButton::InstantPopup);
+    auto *monitorMenu = new QMenu(monitor);
+    monitor->setMenu(monitorMenu);
+    auto *monitorModes = new QActionGroup(monitorMenu);
+    const std::array monitoringModes{
+        std::pair{tr("Stereo"), MonitorMode::Stereo},
+        std::pair{tr("Mono Sum"), MonitorMode::MonoSum},
+        std::pair{tr("L–R Difference"), MonitorMode::Difference},
+        std::pair{tr("Mid Left, Side Right"), MonitorMode::MidSide},
+    };
+    for (const auto &[label, mode] : monitoringModes) {
+        auto *action = monitorMenu->addAction(label);
+        action->setCheckable(true);
+        action->setData(static_cast<int>(mode));
+        monitorModes->addAction(action);
+        action->setChecked(mode == MonitorMode::Stereo);
+    }
+    monitorMenu->addSeparator();
+    auto *invertLeft = monitorMenu->addAction(tr("Invert Left Polarity"));
+    auto *invertRight = monitorMenu->addAction(tr("Invert Right Polarity"));
+    auto *crossfeed = monitorMenu->addAction(tr("Headphone Crossfeed"));
+    auto *dim = monitorMenu->addAction(tr("Dim"));
+    auto *direct = monitorMenu->addAction(tr("Direct Multichannel"));
+    for (auto *action : {invertLeft, invertRight, crossfeed, dim, direct})
+        action->setCheckable(true);
+    auto *solo = monitorMenu->addMenu(tr("Solo Source Channel"));
+    auto *soloGroup = new QActionGroup(solo);
+    solo->setEnabled(false);
+    auto *dimMenu = monitorMenu->addMenu(tr("Dim Level"));
+    auto *dimLevels = new QActionGroup(dimMenu);
+    const auto applyMonitor = [this, monitorModes, invertLeft, invertRight, crossfeed, dim, direct, soloGroup] {
+        const auto mode = static_cast<MonitorMode>(monitorModes->checkedAction()->data().toInt());
+        crossfeed->setEnabled(mode == MonitorMode::Stereo);
+        direct->setEnabled(mode == MonitorMode::Stereo && !crossfeed->isChecked());
+        const auto *soloAction = soloGroup->checkedAction();
+        playback_->setMonitorSettings({mode, preferences_.monitorDim, invertLeft->isChecked(), invertRight->isChecked(),
+                                       dim->isChecked(), crossfeed->isChecked(), direct->isChecked(),
+                                       soloAction ? soloAction->data().toInt() : -1});
+    };
+    const std::array dimOptions{
+        std::pair{tr("−12 dB"), MonitorDim::Minus12},
+        std::pair{tr("−20 dB"), MonitorDim::Minus20},
+    };
+    for (const auto &[label, level] : dimOptions) {
+        auto *action = dimMenu->addAction(label);
+        action->setCheckable(true);
+        dimLevels->addAction(action);
+        action->setChecked(level == preferences_.monitorDim);
+        connect(action, &QAction::triggered, this, [this, applyMonitor, level] {
+            preferences_.monitorDim = level;
+            profile_.savePreferences(preferences_);
+            applyMonitor();
+        });
+    }
+    connect(monitorModes, &QActionGroup::triggered, this, applyMonitor);
+    connect(soloGroup, &QActionGroup::triggered, this, applyMonitor);
+    for (auto *action : {invertLeft, invertRight, crossfeed, dim, direct})
+        connect(action, &QAction::toggled, this, applyMonitor);
+    connect(playback_, &Playback::opened, this, [this, solo, soloGroup](quint64 request, int, int channels) {
+        if (request != playback_->request())
+            return;
+        const int soloed = playback_->monitorSettings().soloChannel;
+        solo->clear();
+        solo->setEnabled(channels > 1);
+        if (channels < 2)
+            return;
+        const auto addChannel = [solo, soloGroup, soloed](const QString &text, int channel) {
+            auto *action = solo->addAction(text);
+            action->setData(channel);
+            action->setCheckable(true);
+            soloGroup->addAction(action);
+            action->setChecked(channel == soloed);
+        };
+        addChannel(tr("All Channels"), -1);
+        for (int channel = 0; channel < channels; ++channel)
+            addChannel(tr("Channel %1").arg(channel + 1), channel);
+    });
+    auto *outputDetails = monitorMenu->addAction(tr("Audio Output Details…"));
+    connect(outputDetails, &QAction::triggered, this, [this, outputDetails] {
+        auto *dialog = new QMessageBox(QMessageBox::Information, tr("Audio Output"),
+                                       outputDetails->data().toString(), QMessageBox::Ok, this);
+        dialog->setTextFormat(Qt::PlainText);
+        dialog->setAttribute(Qt::WA_DeleteOnClose);
+        dialog->open();
+    });
+    outputDetails->setEnabled(false);
+    auto *outputStatus = new QLabel(statusBar());
+    outputStatus->hide();
+    statusBar()->addPermanentWidget(outputStatus);
+    connect(playback_, &Playback::outputRoutingChanged, this,
+            [this, monitor, outputStatus, outputDetails](quint64 request, int channels, const QString &description, const QString &backend) {
+        if (request != playback_->request())
+            return;
+        const auto tooltip = channels > 0
+            ? QStringLiteral("<p>%1</p>").arg(description.toHtmlEscaped().replace(u'\n', QStringLiteral("<br>"))) : QString{};
+        monitor->setToolTip(tooltip);
+        outputStatus->setText(backend);
+        outputStatus->setToolTip(tooltip);
+        outputStatus->setVisible(channels > 0);
+        outputDetails->setData(description);
+        outputDetails->setEnabled(channels > 0);
+    });
+    applyMonitor();
+    controls->addWidget(monitor);
+
+    monitorMenu->addSeparator();
+    auto *showLoudness = monitorMenu->addAction(tr("Show Loudness Meter"));
+    showLoudness->setCheckable(true);
+    auto *relativeLoudness = monitorMenu->addAction(tr("Relative Loudness (0 LU at −23 LUFS)"));
+    relativeLoudness->setCheckable(true);
+    auto *loudnessPanel = new QWidget(content);
+    auto *loudnessLayout = new QGridLayout(loudnessPanel);
+    loudnessLayout->setContentsMargins(0, 0, 0, 0);
+    const std::array loudnessLabels{tr("Momentary"), tr("Short-term"), tr("Integrated"), tr("Range"), tr("True Peak"),
+                                    tr("Phase Correlation")};
+    std::array<QLabel *, loudnessLabels.size() - 1> loudnessValues{};
+    for (int index = 0; index < static_cast<int>(loudnessLabels.size()); ++index) {
+        auto *label = new QLabel(loudnessLabels[index], loudnessPanel);
+        loudnessLayout->addWidget(label, 0, index);
+        if (index < static_cast<int>(loudnessValues.size())) {
+            auto *value = new QLabel(tr("—"), loudnessPanel);
+            value->setAccessibleName(loudnessLabels[index]);
+            loudnessLayout->addWidget(value, 1, index);
+            loudnessValues[index] = value;
+        }
+    }
+    auto *correlation = new QProgressBar(loudnessPanel);
+    correlation->setRange(-100, 100);
+    correlation->setAccessibleName(loudnessLabels.back());
+    correlation->setToolTip(tr("−1 opposite polarity · 0 uncorrelated · +1 in phase"));
+    loudnessLayout->addWidget(correlation, 1, loudnessLabels.size() - 1);
+    auto *resetLoudness = new QPushButton(tr("Reset Meter"), loudnessPanel);
+    loudnessLayout->addWidget(resetLoudness, 0, loudnessLabels.size(), 2, 1);
+    const auto showReading = [this, loudnessValues, correlation, relativeLoudness](const LoudnessFrame &reading) {
+        const QLocale locale;
+        const auto format = [&](double value, int decimals) {
+            if (std::isnan(value))
+                return tr("—");
+            if (std::isinf(value))
+                return tr("−∞");
+            return locale.toString(value, 'f', decimals);
+        };
+        const bool relative = relativeLoudness->isChecked();
+        const double offset = relative ? 23 : 0;
+        const auto loudnessUnit = relative ? tr("%1 LU") : tr("%1 LUFS");
+        const auto rangeUnit = std::isfinite(reading.range) && !reading.rangeStable ? tr("≈%1 LU") : tr("%1 LU");
+        const std::array values{reading.momentary + offset, reading.shortTerm + offset, reading.integrated + offset,
+                                reading.range, reading.truePeak};
+        const std::array units{loudnessUnit, loudnessUnit, loudnessUnit, rangeUnit, tr("%1 dBTP")};
+        for (std::size_t index = 0; index < values.size(); ++index)
+            loudnessValues[index]->setText(units[index].arg(format(values[index], 1)));
+        correlation->setFormat(format(reading.correlation, 2));
+        if (std::isfinite(reading.correlation)) {
+            correlation->setValue(qRound(100 * reading.correlation));
+        } else {
+            correlation->reset();
+        }
+    };
+    showReading({});
+    loudnessValues[3]->setToolTip(tr("Loudness range is provisional during the first 60 seconds."));
+    loudnessPanel->hide();
+    layout->addWidget(loudnessPanel);
+    const auto latestReading = std::make_shared<LoudnessFrame>();
+    const auto clearReading = [latestReading, showReading] {
+        *latestReading = {};
+        showReading(*latestReading);
+    };
+    connect(relativeLoudness, &QAction::toggled, this, [latestReading, showReading] { showReading(*latestReading); });
+    connect(showLoudness, &QAction::toggled, this, [this, loudnessPanel, clearReading](bool visible) {
+        clearReading();
+        loudnessPanel->setVisible(visible);
+        playback_->setLoudnessEnabled(visible);
+    });
+    connect(resetLoudness, &QPushButton::clicked, this, [this, clearReading] {
+        clearReading();
+        playback_->resetLoudness();
+    });
+    connect(playback_, &Playback::loudnessChanged, this, [this, showLoudness, latestReading, showReading](
+        quint64 request, const LoudnessFrame &reading) {
+        if (request == playback_->request() && showLoudness->isChecked()) {
+            *latestReading = reading;
+            showReading(*latestReading);
+        }
+    });
+}
+
+void MainWindow::updateSpectrumCapture()
+{
+    if (!spectrum_)
+        return;
+    const bool visible = visualization_->currentWidget() == spectrum_ && isVisible() && !isMinimized();
+    playback_->setSpectrumEnabled(visible);
+    if (!visible)
+        spectrum_->setSpectrum({});
+    if (detailTimer_)
+        scheduleWaveformDetail();
+}
+
+void MainWindow::buildPitchControls(QHBoxLayout *controls, QVBoxLayout *layout, QWidget *content)
+{
+    auto *toggle = new QToolButton(content);
+    toggle->setText(tr("Pitch / Speed"));
+    toggle->setCheckable(true);
+    controls->addWidget(toggle);
+
+    auto *panel = new QWidget(content);
+    auto *options = new QHBoxLayout(panel);
+    options->setContentsMargins(0, 0, 0, 0);
+    const auto addAdjustment = [this, panel, options](const QString &name, const QString &unit, int minimum,
+                                                      int maximum, int initial) {
+        auto *label = new QLabel(name, panel);
+        auto *spin = new PitchSpinBox(panel);
+        spin->setRange(minimum, maximum);
+        spin->setSuffix(unit);
+        spin->setValue(initial);
+        spin->setKeyboardTracking(false);
+        spin->setAccessibleName(name);
+        spin->setToolTip(tr("Scroll or middle-drag to adjust."));
+        spin->installEventFilter(this);
+        options->addWidget(label);
+        options->addWidget(spin);
+        return spin;
+    };
+    pitchSemitones_ = addAdjustment(tr("Pitch"), tr(" st"), -24, 24, 0);
+    pitchCents_ = addAdjustment(tr("Fine Pitch"), tr(" ct"), -99, 99, 0);
+    speedPercent_ = addAdjustment(tr("Speed"), tr("%"), 25, 400, 100);
+    auto *reset = new QPushButton(tr("Reset Pitch / Speed"), panel);
+    lockPitchSpeed_ = new QCheckBox(tr("Lock Across Files"), panel);
+    exportPitchSpeed_ = new QCheckBox(tr("Apply to Exports"), panel);
+    options->addWidget(reset);
+    options->addWidget(lockPitchSpeed_);
+    options->addWidget(exportPitchSpeed_);
+    options->addStretch();
+    panel->hide();
+    layout->addWidget(panel);
+    connect(toggle, &QToolButton::toggled, panel, &QWidget::setVisible);
+    applyPitchSpeed_ = new QTimer(this);
+    applyPitchSpeed_->setSingleShot(true);
+    applyPitchSpeed_->setInterval(45);
+    connect(applyPitchSpeed_, &QTimer::timeout, this, &MainWindow::updatePitchSpeed);
+    for (auto *spin : {pitchSemitones_, pitchCents_, speedPercent_})
+        connect(spin, &QSpinBox::valueChanged, this, [this] { applyPitchSpeed_->start(); });
+    connect(reset, &QPushButton::clicked, this, [this] {
+        pitchSemitones_->setValue(0);
+        pitchCents_->setValue(0);
+        speedPercent_->setValue(100);
+        updatePitchSpeed();
+    });
+}
+
+void MainWindow::updatePitchSpeed()
+{
+    applyPitchSpeed_->stop();
+    playback_->setPitchSpeed({pitchSemitones_->value(), pitchCents_->value(), speedPercent_->value()});
+}
+
+void MainWindow::buildRecordingControls(QHBoxLayout *controls, QWidget *content)
+{
+    auto *button = new QToolButton(content);
+    recordPlayback_ = new QAction(tr("Record Playback"), button);
+    button->setDefaultAction(recordPlayback_);
+    button->setPopupMode(QToolButton::MenuButtonPopup);
+    auto *menu = new QMenu(button);
+    button->setMenu(menu);
+    controls->addWidget(button);
+
+    const auto availableFolder = [this] {
+        if (!preferences_.recordingDirectory.isEmpty())
+            return preferences_.recordingDirectory;
+        const auto music = QStandardPaths::writableLocation(QStandardPaths::MusicLocation);
+        return QFileInfo(music).isDir() ? music : QDir::homePath();
+    };
+    menu->addAction(tr("Choose Recording Folder…"), this, [this, availableFolder] {
+        const auto chosen = QFileDialog::getExistingDirectory(this, tr("Choose Recording Folder"), availableFolder());
+        if (!chosen.isEmpty()) {
+            preferences_.recordingDirectory = chosen;
+            if (!profile_.savePreferences(preferences_))
+                statusBar()->showMessage(tr("Could not save the recording folder preference."), 6000);
+        }
+    });
+    auto *format = new QActionGroup(menu);
+    for (const auto &[label, encoding] : {std::pair{tr("WAV (32-bit Float)"), RecordingFormat::Wave},
+                                          std::pair{tr("FLAC (24-bit)"), RecordingFormat::Flac}}) {
+        auto *action = menu->addAction(label);
+        format->addAction(action);
+        action->setCheckable(true);
+        action->setChecked(preferences_.recordingFormat == encoding);
+        connect(action, &QAction::triggered, this, [this, encoding] {
+            preferences_.recordingFormat = encoding;
+            if (!profile_.savePreferences(preferences_))
+                statusBar()->showMessage(tr("Could not save the recording format preference."), 6000);
+        });
+    }
+
+    connect(recordPlayback_, &QAction::triggered, this, [this, availableFolder] {
+        if (recording_) {
+            playback_->stopRecording();
+            return;
+        }
+        if (!activePlayback_ || pausedPlayback_) {
+            statusBar()->showMessage(tr("Start playback before recording."), 5000);
+            return;
+        }
+        recording_ = true;
+        const auto time = QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd HH-mm-ss"));
+        const auto stem = QFileInfo(playingPath_).completeBaseName().toStdU32String();
+        const auto filename = QString::fromUcs4(stem.data(), qMin<qsizetype>(45, stem.size()));
+        const auto name = tr("%1 - Recording %2").arg(filename, time);
+        playback_->startRecording({availableFolder(), name, preferences_.recordingFormat});
+        updateTransport();
+    });
+    connect(playback_, &Playback::recordingFinishing, this, [this] {
+        recordingFinishing_ = true;
+        updateTransport();
+    });
+    connect(playback_, &Playback::recordingFinished, this, [this](const QString &path, const QString &error) {
+        recording_ = false;
+        recordingFinishing_ = false;
+        updateTransport();
+        if (path.isEmpty()) {
+            statusBar()->showMessage(error, 7000);
+            return;
+        }
+        if (!openingFiles_ && QFileInfo(path).absolutePath() == session_.directory)
+            refresh();
+        statusBar()->showMessage(error.isEmpty() ? tr("Saved recording to %1").arg(QDir::toNativeSeparators(path))
+                                               : tr("%1 Saved to %2").arg(error, QDir::toNativeSeparators(path)), 10000);
+    });
+}
+
+void MainWindow::showEvent(QShowEvent *event)
+{
+    QMainWindow::showEvent(event);
+    updateSpectrumCapture();
+}
+
+void MainWindow::hideEvent(QHideEvent *event)
+{
+    QMainWindow::hideEvent(event);
+    updateSpectrumCapture();
+}
+
+void MainWindow::changeEvent(QEvent *event)
+{
+    QMainWindow::changeEvent(event);
+    if (event->type() == QEvent::WindowStateChange)
+        updateSpectrumCapture();
+}
+
+bool MainWindow::eventFilter(QObject *object, QEvent *event)
+{
+    if (table_ && object == table_->viewport() && (event->type() == QEvent::DragEnter
+        || event->type() == QEvent::DragMove || event->type() == QEvent::Drop)) {
+        auto *drop = static_cast<QDropEvent *>(event);
+        if (drop->source() == waveform_ && drop->mimeData()->hasUrls()) {
+            drop->acceptProposedAction();
+            if (event->type() == QEvent::Drop) {
+                const auto path = drop->mimeData()->urls().constFirst().toLocalFile();
+                QTimer::singleShot(0, this, [this, path] { openFiles({path}); });
+            }
+            return true;
+        }
+    }
+    if (event->type() == QEvent::KeyPress && (object == search_ || object == table_)) {
+        const auto &key = *static_cast<QKeyEvent *>(event);
+        if (object == table_ && key.matches(QKeySequence::SelectAll)) {
+            table_->selectionModel()->select(filtered_->matchingSelection(), QItemSelectionModel::ClearAndSelect);
+            return true;
+        }
+        if (object == table_ && key.key() == Qt::Key_Tab && key.modifiers() == Qt::NoModifier) {
+            search_->setFocus(Qt::TabFocusReason);
+            return true;
+        }
+        const bool forward = key.key() == Qt::Key_Down;
+        if (key.modifiers() == Qt::NoModifier && (forward || (object == table_ && key.key() == Qt::Key_Up))) {
+            auto next = object == search_ ? filtered_->matchIndex(0)
+                : filtered_->adjacentMatch(table_->currentIndex(), forward);
+            while (next.isValid() && next.data(FileModel::offlineRole).toBool())
+                next = filtered_->adjacentMatch(next, forward);
+            if (next.isValid()) {
+                table_->setFocus(Qt::ShortcutFocusReason);
+                table_->setCurrentIndex(next);
+                playSelection(false);
+            }
+            return true;
+        }
+    }
+    if ((event->type() == QEvent::MouseButtonPress || event->type() == QEvent::MouseButtonDblClick
+         || event->type() == QEvent::MouseButtonRelease) && table_ && object == table_->viewport()) {
+        const auto *mouse = static_cast<QMouseEvent *>(event);
+        mouseAuditions_ = mouse->button() == Qt::LeftButton && mouse->modifiers() == Qt::NoModifier;
+        if (event->type() == QEvent::MouseButtonRelease)
+            QTimer::singleShot(0, this, [this] { mouseAuditions_ = false; });
+    }
+    if (object == volume_ && event->type() == QEvent::Wheel) {
+        const auto *wheel = static_cast<QWheelEvent *>(event);
+        if (wheel->angleDelta().y())
+            volume_->setValue(volume_->value() + (wheel->angleDelta().y() > 0 ? 1 : -1));
+        return true;
+    }
+    if (object == volume_ && event->type() == QEvent::MouseButtonPress
+        && static_cast<QMouseEvent *>(event)->button() == Qt::MiddleButton) {
+        volume_->setValue(0);
+        return true;
+    }
+    if ((object == pitchSemitones_ || object == pitchCents_ || object == speedPercent_) && event->type() == QEvent::Wheel) {
+        const auto *wheel = static_cast<QWheelEvent *>(event);
+        auto *spin = static_cast<QSpinBox *>(object);
+        if (wheel->angleDelta().y() > 0)
+            spin->stepUp();
+        else if (wheel->angleDelta().y() < 0)
+            spin->stepDown();
+        return true;
+    }
+    return QMainWindow::eventFilter(object, event);
+}
+
+void MainWindow::playSelection(bool restart)
+{
+    const auto path = selectedPath();
+    if (!path.isEmpty())
+        audition(path, restart);
+}
+
+void MainWindow::audition(const QString &path, bool restart, std::optional<FrameRange> triggerRange)
+{
+    if (globalMode_ && files_->indexForPath(path).data(FileModel::offlineRole).toBool()) {
+        statusBar()->showMessage(tr("This file is offline."), 5000);
+        return;
+    }
+    if (path == playingPath_ && activePlayback_ && !restart) {
+        if (pausedPlayback_)
+            togglePlayback();
+        return;
+    }
+    const bool changed = path != playingPath_;
+    if (changed && !lockPitchSpeed_->isChecked()) {
+        pitchSemitones_->setValue(0);
+        pitchCents_->setValue(0);
+        speedPercent_->setValue(100);
+    }
+    applyPitchSpeed_->stop();
+    if (restart || (changed && !preferences_.keepPlaybackPosition))
+        position_ = 0;
+    if (changed) {
+        snappedPoints_.cancel();
+        if (clipDragFolder_)
+            clipExport_.cancel();
+        duration_ = 0;
+        loopStart_ = -1;
+        format_->hide();
+        files_->setPlayingPath({});
+        waveform_->resetTimeline();
+        waveform_->setLoopRegion(0, 0);
+        waveformReady_ = false;
+    }
+    playingPath_ = path;
+    triggeredPlayback_ = triggerRange.has_value();
+    activePlayback_ = true;
+    pausedPlayback_ = false;
+    clip_->hide();
+    auditionStarted_ = monotonicNanoseconds();
+    auditionAwaitingOutput_ = true;
+    const PitchSpeedSettings pitch{pitchSemitones_->value(), pitchCents_->value(), speedPercent_->value()};
+    if (triggerRange)
+        playback_->trigger(path, *triggerRange, pitch, !changed);
+    else
+        playback_->audition(path, position_, !changed, pitch);
+    if (!waveformReady_ && isVisible())
+        loadWaveform();
+    updateTransport();
+}
+
+void MainWindow::togglePlayback()
+{
+    if (activePlayback_) {
+        pausedPlayback_ = !pausedPlayback_;
+        playback_->setPaused(pausedPlayback_);
+    } else {
+        const auto selected = selectedPath();
+        const auto path = selected.isEmpty() ? playingPath_ : selected;
+        if (!path.isEmpty())
+            audition(path, false);
+    }
+    updateTransport();
+}
+
+void MainWindow::stopPlayback()
+{
+    triggeredPlayback_ = false;
+    playback_->stop();
+    spectrum_->setSpectrum({});
+    activePlayback_ = false;
+    pausedPlayback_ = false;
+    files_->setPlayingPath({});
+    position_ = 0;
+    meter_->setValue(0);
+    clip_->hide();
+    updateTransport();
+}
+
+void MainWindow::openTriggerMapping()
+{
+    struct Sound
+    {
+        QString path;
+        QString name;
+        FrameRange range;
+    };
+    static const QString keys = QStringLiteral("ASDFGHJKLQWERTYUIOPZXCVBNM");
+    QList<Sound> fileSounds;
+    const auto selected = selectedFiles();
+    if (selected.size() > 1 || globalMode_) {
+        for (const auto &file : selected) {
+            if (fileSounds.size() == keys.size())
+                break;
+            if (!file.offline)
+                fileSounds.append({file.path, QFileInfo(file.path).fileName(), {}});
+        }
+    } else {
+        for (int row = 0; row < qMin(filtered_->matchCount(), int(keys.size())); ++row) {
+            const auto source = filtered_->mapToSource(filtered_->matchIndex(row));
+            if (!source.isValid())
+                continue;
+            const auto &file = files_->files().at(source.row());
+            fileSounds.append({file.path, QFileInfo(file.path).fileName(), {}});
+        }
+    }
+    QList<Sound> slices;
+    if (!playingPath_.isEmpty()) {
+        const auto ranges = waveform_->sliceRanges();
+        for (qsizetype index = 0; index < qMin(ranges.size(), keys.size()); ++index)
+            slices.append({playingPath_, tr("Slice %1").arg(index + 1), ranges.at(index)});
+    }
+    if (fileSounds.isEmpty() && slices.isEmpty()) {
+        statusBar()->showMessage(tr("There are no files or slices to map."), 5000);
+        return;
+    }
+    if (!midi_)
+        midi_ = new MidiInput(this);
+    QDialog dialog(this);
+    dialog.setWindowTitle(tr("Instant Mapping"));
+    dialog.resize(510, 420);
+    auto *layout = new QVBoxLayout(&dialog);
+    auto *options = new QFormLayout;
+    auto *sources = new QComboBox(&dialog);
+    if (!fileSounds.isEmpty())
+        sources->addItem(tr("Files"), false);
+    if (!slices.isEmpty())
+        sources->addItem(tr("Temporary Slices"), true);
+    options->addRow(tr("Source"), sources);
+    auto *devices = new QComboBox(&dialog);
+    auto *baseNote = new QSpinBox(&dialog);
+    baseNote->setRange(0, 128 - keys.size());
+    baseNote->setValue(36);
+    options->addRow(tr("MIDI Input"), devices);
+    options->addRow(tr("First MIDI Note"), baseNote);
+    layout->addLayout(options);
+    auto *status = new QLabel(&dialog);
+    status->setWordWrap(true);
+    status->setTextFormat(Qt::PlainText);
+    layout->addWidget(status);
+    auto *mapping = new QTableWidget(0, 3, &dialog);
+    mapping->setHorizontalHeaderLabels({tr("Key"), tr("MIDI Note"), tr("Sound")});
+    mapping->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    mapping->setSelectionBehavior(QAbstractItemView::SelectRows);
+    mapping->verticalHeader()->hide();
+    mapping->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
+    mapping->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
+    mapping->horizontalHeader()->setStretchLastSection(true);
+    layout->addWidget(mapping, 1);
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, &dialog);
+    auto *refreshDevices = buttons->addButton(tr("Refresh MIDI Inputs"), QDialogButtonBox::ActionRole);
+    layout->addWidget(buttons);
+    const auto currentSounds = [&]() -> const QList<Sound> & {
+        return sources->currentData().toBool() ? slices : fileSounds;
+    };
+    const auto updateRows = [&] {
+        const auto &sounds = currentSounds();
+        mapping->setRowCount(sounds.size());
+        for (qsizetype index = 0; index < sounds.size(); ++index) {
+            mapping->setItem(index, 0, new QTableWidgetItem(QString(keys.at(index))));
+            mapping->setItem(index, 1, new QTableWidgetItem(QString::number(baseNote->value() + index)));
+            auto *sound = new QTableWidgetItem(sounds.at(index).name);
+            sound->setToolTip(sounds.at(index).path);
+            mapping->setItem(index, 2, sound);
+        }
+    };
+    const auto trigger = [&](int index) {
+        const auto &sounds = currentSounds();
+        if (index < 0 || index >= sounds.size())
+            return;
+        mapping->selectRow(index);
+        const auto &sound = sounds.at(index);
+        audition(sound.path, true, sound.range);
+    };
+    const auto refresh = [&] {
+        midi_->close();
+        const QSignalBlocker block(devices);
+        devices->clear();
+        devices->addItem(tr("Keyboard Only"), -1);
+        QString error;
+        for (const auto &device : midi_->ports(error))
+            devices->addItem(device.name, device.id);
+        status->setText(error);
+    };
+    connect(devices, &QComboBox::currentIndexChanged, &dialog, [&] {
+        const auto id = devices->currentData().toInt();
+        QString error;
+        if (id >= 0)
+            midi_->open(id, error);
+        else
+            midi_->close();
+        status->setText(error);
+    });
+    connect(midi_, &MidiInput::noteOn, &dialog, [&](int note) { trigger(note - baseNote->value()); });
+    connect(midi_, &MidiInput::disconnected, status, &QLabel::setText);
+    connect(mapping, &QTableWidget::cellDoubleClicked, &dialog, [trigger](int row, int) { trigger(row); });
+    connect(refreshDevices, &QPushButton::clicked, &dialog, refresh);
+    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    connect(sources, &QComboBox::currentIndexChanged, &dialog, updateRows);
+    connect(baseNote, &QSpinBox::valueChanged, &dialog, updateRows);
+    for (qsizetype index = 0; index < keys.size(); ++index) {
+        auto *shortcut = new QShortcut(QKeySequence(QString(keys.at(index))), &dialog);
+        shortcut->setAutoRepeat(false);
+        connect(shortcut, &QShortcut::activated, &dialog, [trigger, index] { trigger(index); });
+    }
+    updateRows();
+    refresh();
+    dialog.exec();
+    midi_->close();
+}
+
+void MainWindow::advancePlayback()
+{
+    const auto mode = preferences_.playbackMode;
+    const int rows = filtered_->matchCount();
+    if (mode == PlaybackMode::PlayOne || rows == 0)
+        return;
+
+    if (globalMode_) {
+        const auto current = filtered_->mapFromSource(files_->indexForPath(playingPath_));
+        QList<QModelIndex> playable;
+        for (int row = 0; row < rows; ++row) {
+            const auto candidate = filtered_->matchIndex(row);
+            if (candidate.data(FileModel::offlineRole).toBool())
+                continue;
+            if (mode == PlaybackMode::Shuffle ? candidate != current
+                : mode == PlaybackMode::RepeatList || candidate.row() > current.row())
+                playable.append(candidate);
+        }
+        if (playable.isEmpty())
+            return;
+        auto next = playable.first();
+        if (mode == PlaybackMode::Shuffle) {
+            next = playable.at(QRandomGenerator::global()->bounded(static_cast<int>(playable.size())));
+        } else {
+            const auto found = std::find_if(playable.cbegin(), playable.cend(),
+                [&current](const QModelIndex &candidate) { return candidate.row() > current.row(); });
+            if (found != playable.cend())
+                next = *found;
+        }
+        table_->setCurrentIndex(next);
+        const auto path = selectedPath();
+        if (!path.isEmpty())
+            audition(path, path == playingPath_);
+        return;
+    }
+    const auto current = filtered_->mapFromSource(files_->indexForPath(playingPath_));
+    const int row = filtered_->matchOrdinal(current);
+    int next = row + 1;
+    if (mode == PlaybackMode::Shuffle) {
+        if (rows == 1 && row == 0)
+            return;
+        next = QRandomGenerator::global()->bounded(rows - (row >= 0 ? 1 : 0));
+        if (row >= 0 && next >= row)
+            ++next;
+    } else if (next == rows) {
+        if (mode != PlaybackMode::RepeatList)
+            return;
+        next = 0;
+    }
+    table_->setCurrentIndex(filtered_->matchIndex(next));
+    const auto path = selectedPath();
+    if (!path.isEmpty())
+        audition(path, path == playingPath_);
+}
+
+void MainWindow::loadWaveform()
+{
+    peaks_.cancel();
+    markers_.cancel();
+    markers_.setFuture({});
+    waveform_->setMarkers({});
+    scheduleWaveformDetail();
+    if (!playingPath_.isEmpty()) {
+        peaks_.setFuture(QtConcurrent::run(&peaksPool_, &extractPeaks, playingPath_, profile_.waveformCache()));
+        if (isWavePath(playingPath_) || isAiffPath(playingPath_) || isMidiPath(playingPath_)) {
+            const auto language = typography_.languageTag();
+            const auto fallback = tagEncodingForFile(preferences_, playingPath_);
+            markers_.setFuture(QtConcurrent::run([path = playingPath_, fallback, language] {
+                if (isMidiPath(path))
+                    return readMidiFile(path, fallback, language).markers;
+                return isAiffPath(path) ? readAiffMetadata(path, fallback, language).markers
+                                        : readWaveMarkers(path, fallback, language);
+            }));
+        }
+    }
+}
+
+void MainWindow::scheduleWaveformDetail()
+{
+    detailTimer_->stop();
+    detailPeaks_.cancel();
+    detailPeaks_.setFuture({});
+    if (waveform_->isVisible() && !isMinimized() && waveform_->detailRange().valid())
+        detailTimer_->start();
+}
+
+void MainWindow::startClipExport(bool slices, bool chooseFolder, quint64 dragRequest)
+{
+    const auto source = playingPath_;
+    const auto ranges = slices ? waveform_->sliceRanges() : QList<FrameRange>{waveform_->selection()};
+    if (clipExportPending_ || source.isEmpty() || ranges.isEmpty() || !ranges.constFirst().valid())
+        return;
+    const QFileInfo file(source);
+    auto folder = file.absolutePath();
+    if (!slices && !dragRequest && !globalMode_ && !openingFiles_)
+        folder = session_.directory;
+    std::shared_ptr<QTemporaryDir> dragFolder;
+    if (dragRequest) {
+        dragFolder = std::make_shared<QTemporaryDir>(QDir::temp().filePath(QStringLiteral("somium-clips-XXXXXX")));
+        if (!dragFolder->isValid()) {
+            statusBar()->showMessage(tr("Could not prepare the clip. %1").arg(dragFolder->errorString()), 6000);
+            return;
+        }
+        folder = dragFolder->path();
+    }
+    if (chooseFolder) {
+        folder = QFileDialog::getExistingDirectory(this, tr("Choose Clip Output Folder"), folder);
+        if (folder.isEmpty())
+            return;
+    }
+    QStringList names;
+    if (slices) {
+        const auto width = qMax<qsizetype>(2, QString::number(ranges.size()).size());
+        for (qsizetype index = 0; index < ranges.size(); ++index)
+            names.append(tr("%1 - Slice %2").arg(file.completeBaseName()).arg(index + 1, width, 10, QChar(u'0')));
+    } else {
+        names.append(tr("%1 - Crop").arg(file.completeBaseName()));
+    }
+    clipExportPending_ = true;
+    clipDragFolder_ = dragFolder;
+    clipDragRequest_ = dragRequest;
+    statusBar()->showMessage(dragFolder ? tr("Preparing clip… Keep holding the mouse button.") : tr("Exporting audio…"));
+    const PitchSpeedSettings processing = exportPitchSpeed_->isChecked()
+        ? PitchSpeedSettings{pitchSemitones_->value(), pitchCents_->value(), speedPercent_->value()} : PitchSpeedSettings{};
+    clipExport_.setFuture(QtConcurrent::run(&exportPool_,
+        [source, folder, names, ranges, preset = preferences_.clipPreset, dragFolder, processing,
+         fallback = tagEncodingForFile(preferences_, source), language = typography_.languageTag()](QPromise<ClipExport> &promise) {
+            exportWaveClips(promise, source, dragFolder ? dragFolder->path() : folder, names, ranges, preset, fallback,
+                            language, processing);
+        }));
+}
+
+void MainWindow::updateTransport()
+{
+    const auto filename = QFileInfo(playingPath_).fileName();
+    track_->setText(filename.isEmpty() ? tr("No Track") : filename);
+    track_->setToolTip(playingPath_);
+    timecode_->setText(QStringLiteral("%1 / %2").arg(timeText(position_), timeText(duration_)));
+    waveform_->setPosition(position_, duration_);
+    playPause_->setText(activePlayback_ && !pausedPlayback_ ? tr("Pause") : tr("Play"));
+    recordPlayback_->setEnabled(!recordingFinishing_);
+    recordPlayback_->setText(recordingFinishing_ ? tr("Saving Recording…")
+        : recording_ ? tr("Stop Recording") : tr("Record Playback"));
+}
+
+void MainWindow::applyTypography()
+{
+    typography_.apply(preferences_.typography);
+    batch_->setLanguage(typography_.languageTag());
+    setFont(typography_.uiFont());
+    for (auto *widget : {static_cast<QWidget *>(menuBar()), static_cast<QWidget *>(statusBar()),
+                         static_cast<QWidget *>(metadata_)})
+        widget->setFont(typography_.uiFont());
+    timecode_->setFont(typography_.numericFont());
+    format_->setFont(typography_.numericFont());
+    volume_->setFont(typography_.numericFont());
+    for (auto *spin : {pitchSemitones_, pitchCents_, speedPercent_})
+        spin->setFont(typography_.numericFont());
+    const int rowHeight = QFontMetrics(table_->font()).height() + typography_.rowPadding();
+    table_->verticalHeader()->setMinimumSectionSize(rowHeight);
+    table_->verticalHeader()->setDefaultSectionSize(rowHeight);
+    table_->viewport()->update();
+    metadata_->applyTypography();
+}
+
+void MainWindow::applyTheme()
+{
+    QString error;
+    auto theme = loadTheme(profile_.themeDirectory(), preferences_.themeId, error);
+    if (theme.name.isEmpty())
+        theme = loadTheme(profile_.themeDirectory(), QStringLiteral("light"), error);
+    qApp->setPalette(theme.palette);
+}
+
+void MainWindow::setBorderlessWindow(bool enabled)
+{
+    if (enabled && !windowControls_) {
+        windowControls_ = new QWidget(menuBar());
+        auto *layout = new QHBoxLayout(windowControls_);
+        layout->setContentsMargins(4, 0, 2, 0);
+        layout->setSpacing(2);
+        auto *move = new QToolButton(windowControls_);
+        move->setText(tr("Move"));
+        connect(move, &QToolButton::pressed, this, [this] {
+            if (auto *handle = windowHandle())
+                handle->startSystemMove();
+        });
+        layout->addWidget(move);
+        const auto control = [this, layout](QStyle::StandardPixmap icon, const QString &label, const auto &action) {
+            auto *button = new QToolButton(windowControls_);
+            button->setIcon(style()->standardIcon(icon));
+            button->setAccessibleName(label);
+            button->setToolTip(label);
+            connect(button, &QToolButton::clicked, this, action);
+            layout->addWidget(button);
+        };
+        control(QStyle::SP_TitleBarMinButton, tr("Minimize"), [this] { showMinimized(); });
+        control(QStyle::SP_TitleBarMaxButton, tr("Maximize or Restore"), [this] {
+            isMaximized() ? showNormal() : showMaximized();
+        });
+        control(QStyle::SP_TitleBarCloseButton, tr("Close"), [this] { close(); });
+        menuBar()->setCornerWidget(windowControls_);
+    }
+    if (windowControls_)
+        windowControls_->setVisible(enabled);
+    const bool visible = isVisible();
+    const auto state = windowState();
+    setWindowFlag(Qt::FramelessWindowHint, enabled);
+    if (visible) {
+        setWindowState(state);
+        show();
+    }
+}
+
+void MainWindow::showThemeMenu(QMenu &menu)
+{
+    menu.clear();
+    const auto directory = profile_.themeDirectory();
+    const auto activate = [this](const QString &id) {
+        preferences_.themeId = id;
+        applyTheme();
+        if (!profile_.savePreferences(preferences_))
+            statusBar()->showMessage(tr("Could not save the selected theme."), 5000);
+    };
+    for (const auto &id : availableThemes(directory)) {
+        QString error;
+        const auto theme = loadTheme(directory, id, error);
+        if (theme.name.isEmpty())
+            continue;
+        auto *action = menu.addAction(theme.name, this, [activate, id] { activate(id); });
+        action->setCheckable(true);
+        action->setChecked(preferences_.themeId == id);
+    }
+    menu.addSeparator();
+    menu.addAction(tr("Import Theme Pack…"), this, [this, directory, activate] {
+        const auto path = QFileDialog::getOpenFileName(this, tr("Import Theme Pack"), {}, tr("JSON theme packs (*.json)"));
+        if (path.isEmpty())
+            return;
+        QString error;
+        const auto id = importTheme(directory, path, error);
+        if (id.isEmpty())
+            QMessageBox::warning(this, tr("Import Theme Pack"), error);
+        else
+            activate(id);
+    });
+}
+
+void MainWindow::bindShortcut(const QString &id, QAction *action, const QList<QKeySequence> &defaults)
+{
+    const auto &binding = shortcutBindings_.emplaceBack(id, QString(action->text()).remove(u'&'), defaults);
+    shortcutActions_.append(action);
+    action->setShortcuts(shortcutKeys(binding, preferences_.shortcuts));
+}
+
+void MainWindow::showPreferences()
+{
+    auto updated = editPreferences(this, preferences_, session_.directory, shortcutBindings_);
+    if (!updated)
+        return;
+    const bool changedRecallShortcut = updated->recallShortcut != preferences_.recallShortcut;
+    if (changedRecallShortcut && !applyRecallShortcut(updated->recallShortcut)) {
+        updated->recallShortcut = preferences_.recallShortcut;
+        QMessageBox::warning(this, tr("Global Recall Shortcut"),
+            tr("The desktop could not register this shortcut. Choose a different key combination."));
+    }
+    if (!profile_.savePreferences(*updated)) {
+        if (updated->recallShortcut != preferences_.recallShortcut)
+            applyRecallShortcut(preferences_.recallShortcut);
+        statusBar()->showMessage(tr("Could not save preferences."), 4000);
+        return;
+    }
+    const bool changedEncoding = updated->tagEncoding != preferences_.tagEncoding
+        || updated->folderEncodings != preferences_.folderEncodings
+        || updated->typography.cjkLanguage != preferences_.typography.cjkLanguage;
+    const bool changedSoundFont = updated->midiSoundFont != preferences_.midiSoundFont;
+    preferences_ = std::move(*updated);
+    playback_->setOutputSettings(preferences_.audioOutput);
+    if (changedSoundFont) {
+        setMidiSoundFontPath(preferences_.midiSoundFont);
+        if (isMidiPath(playingPath_)) {
+            stopPlayback();
+            waveformReady_ = false;
+            waveform_->setPeaks({});
+            waveform_->setDetailPeaks({});
+            snappedPoints_.cancel();
+            if (clipDragFolder_)
+                clipExport_.cancel();
+            loadWaveform();
+        }
+    }
+    for (qsizetype index = 0; index < shortcutBindings_.size(); ++index)
+        shortcutActions_.at(index)->setShortcuts(shortcutKeys(shortcutBindings_.at(index), preferences_.shortcuts));
+    applyTypography();
+    updateMetadata();
+    if (changedEncoding && (openingFiles_ || preferences_.folderScanMode != FolderScanMode::Cache)) {
+        searchMetadata_.cancel();
+        searchMetadata_.setFuture({});
+        filtered_->setSearchMetadata({});
+        inspectFilterMetadata();
+        updateStatus();
+    }
+    if ((changedEncoding || (changedSoundFont && preferences_.indexAcoustics))
+        && indexQueried_ && !preferences_.indexRoots.isEmpty())
+        rebuildIndex();
+}
+
+void MainWindow::updateMetadata()
+{
+    const auto current = filtered_->mapToSource(table_->currentIndex());
+    const auto *file = metadata_->isVisible() && current.isValid() ? &files_->files().at(current.row()) : nullptr;
+    const auto encoding = file ? tagEncodingForFile(preferences_, file->path) : preferences_.tagEncoding;
+    QStringList tags;
+    QList<MetadataField> cached;
+    if (file && current.row() < files_->metadata().size()) {
+        const auto &metadata = files_->metadata().at(current.row());
+        if (file->offline || (!globalMode_ && preferences_.folderScanMode == FolderScanMode::Cache
+            && !metadata.cachedFields.isEmpty())) {
+            cached = metadata.cachedFields;
+            tags = metadata.inferredTags;
+        } else if (metadata.acoustics) {
+            tags = acousticKeywords(*metadata.acoustics);
+        }
+    }
+    metadata_->inspect(file, encoding, typography_.languageTag(), std::move(tags), cached);
+}
+
+void MainWindow::configureTray()
+{
+    tray_->setIcon(style()->standardIcon(QStyle::SP_MediaPlay));
+    tray_->setToolTip(QApplication::applicationName());
+    auto *menu = new QMenu(this);
+    menu->addAction(tr("Show Somium"), this, [this] { showForRecall(); });
+    menu->addAction(tr("Quit Completely"), qApp, &QCoreApplication::quit);
+    tray_->setContextMenu(menu);
+    connect(tray_, &QSystemTrayIcon::activated, this, [this](QSystemTrayIcon::ActivationReason reason) {
+        if (reason == QSystemTrayIcon::Trigger)
+            toggleVisibility();
+        else if (reason == QSystemTrayIcon::MiddleClick)
+            togglePlayback();
+    });
+    connect(trayPoll_, &QTimer::timeout, this, &MainWindow::syncTray);
+    trayPoll_->setInterval(1000);
+}
+
+void MainWindow::syncTray()
+{
+    const bool usable = preferences_.keepInTray && QSystemTrayIcon::isSystemTrayAvailable();
+    if (tray_->isVisible() != usable)
+        tray_->setVisible(usable);
+    if (leavingViaTray_ && !usable)
+        showForRecall();
+    if (preferences_.keepInTray && !trayPoll_->isActive())
+        trayPoll_->start();
+    else if (!preferences_.keepInTray)
+        trayPoll_->stop();
+}
+
+void MainWindow::start(bool silent)
+{
+    syncTray();
+    if (QFileInfo::exists(profile_.metadataJournal()))
+        QTimer::singleShot(0, this, &MainWindow::recoverEmbeddedMetadata);
+    if (GlobalShortcut::supported() && !preferences_.recallShortcut.isEmpty()) {
+        QTimer::singleShot(0, this, [this] {
+            if (!applyRecallShortcut(preferences_.recallShortcut)) {
+                statusBar()->showMessage(tr("Could not register the global recall shortcut."), 10000);
+                trace(QStringLiteral("recall.shortcut_registration_failed"));
+            }
+        });
+    }
+    if (silent && tray_->isVisible()) {
+        leavingViaTray_ = true;
+        return;
+    }
+    show();
+}
+
+bool MainWindow::applyRecallShortcut(const QString &shortcut)
+{
+    const auto key = QKeySequence::fromString(shortcut, QKeySequence::PortableText);
+    if (!shortcut.isEmpty() && key.isEmpty())
+        return false;
+    return globalShortcut_.activate(key, [this](const QString &token) {
+        trace(QStringLiteral("recall.shortcut_activated"));
+        toggleVisibility(token);
+    }, [this] {
+        statusBar()->showMessage(tr("Global recall is unavailable. Bind Somium --toggle in the desktop keyboard settings."), 15000);
+        trace(QStringLiteral("recall.shortcut_registration_failed"));
+    });
+}
+
+void MainWindow::refreshAfterStartup()
+{
+    folderModel_->setRootPath(QDir::rootPath());
+    restoreFolderTree();
+    if (!openingFiles_)
+        browseFolder();
+}
+
+void MainWindow::showForRecall(const QString &activationToken)
+{
+    leavingViaTray_ = false;
+    measuringRecall_ = measuringRecall_ || !isVisible() || isMinimized();
+    const auto oldToken = activationToken.isEmpty() ? QByteArray{} : qgetenv("XDG_ACTIVATION_TOKEN");
+    if (!activationToken.isEmpty())
+        qputenv("XDG_ACTIVATION_TOKEN", activationToken.toUtf8());
+    if (isMinimized())
+        setWindowState(windowState() & ~Qt::WindowMinimized);
+    show();
+    raise();
+    activateWindow();
+    if (!activationToken.isEmpty()) {
+        if (oldToken.isNull())
+            qunsetenv("XDG_ACTIVATION_TOKEN");
+        else
+            qputenv("XDG_ACTIVATION_TOKEN", oldToken);
+    }
+    search_->setFocus(Qt::ShortcutFocusReason);
+    if (measuringRecall_ && !waveformReady_ && !playingPath_.isEmpty())
+        QTimer::singleShot(0, this, [this] {
+            if (isVisible() && !waveformReady_)
+                loadWaveform();
+        });
+}
+
+void MainWindow::toggleVisibility(const QString &activationToken)
+{
+    if (isVisible() && !isMinimized() && tray_->isVisible() && QSystemTrayIcon::isSystemTrayAvailable())
+        hideToTray();
+    else
+        showForRecall(activationToken);
+}
+
+void MainWindow::hideToTray()
+{
+    persistSession();
+    leavingViaTray_ = true;
+    peaks_.cancel();
+    peaks_.setFuture({});
+    markers_.cancel();
+    markers_.setFuture({});
+    waveform_->setMarkers({});
+    waveform_->setPeaks({});
+    waveform_->setDetailPeaks({});
+    snappedPoints_.cancel();
+    if (clipDragFolder_)
+        clipExport_.cancel();
+    waveformReady_ = false;
+    playback_->releaseIdle();
+    hide();
+}
+
+void MainWindow::closeEvent(QCloseEvent *event)
+{
+    if (tray_->isVisible() && QSystemTrayIcon::isSystemTrayAvailable()) {
+        event->ignore();
+        hideToTray();
+        return;
+    }
+    QMainWindow::closeEvent(event);
+}
+
+void MainWindow::paintEvent(QPaintEvent *event)
+{
+    QMainWindow::paintEvent(event);
+    if (firstPaint_) {
+        firstPaint_ = false;
+        QTimer::singleShot(0, this, [this] {
+            trace(QStringLiteral("startup.cached_view_ready"), files_->rowCount());
+            emit cachedViewReady();
+            if (!playingPath_.isEmpty() && !waveformReady_ && !peaks_.isRunning())
+                loadWaveform();
+        });
+    }
+    if (measuringRecall_) {
+        measuringRecall_ = false;
+        QTimer::singleShot(0, this, [] { trace(QStringLiteral("recall.paint_ready")); });
+    }
+}
+
+bool MainWindow::cachedViewUsable() const
+{
+    return isVisible() && focusWidget() == search_ && files_->rowCount() > 0
+        && selectedPath() == session_.selectedPath;
+}
+
+void MainWindow::openFiles(const QStringList &paths)
+{
+    if (paths.isEmpty())
+        return;
+    globalSearch_->setChecked(false);
+    if (!openingFiles_) {
+        session_.selectedPath = selectedPath();
+        session_.cachedRows = files_->files();
+    }
+    scan_.cancel();
+    rescanFolderMetadata_ = false;
+    folderListingReady_ = false;
+    folderCacheMissing_ = false;
+    folderMetadataRefreshPending_ = false;
+    selectedMetadata_.cancel();
+    openingFiles_ = true;
+    directoryUnavailable_ = false;
+    QList<AudioFile> opened;
+    for (const auto &path : paths)
+        opened.append({QDir::fromNativeSeparators(path), -1, 0});
+    const auto firstPath = opened.constFirst().path;
+    files_->setFiles(std::move(opened));
+    search_->clear();
+    restoreSelection(firstPath);
+    updateStatus();
+    trace(QStringLiteral("window.files_opened"), files_->rowCount());
+    showForRecall();
+}
+
+void MainWindow::switchDirectory(const QString &directory)
+{
+    globalSearch_->setChecked(false);
+    const auto absolute = QDir::cleanPath(directory);
+    if (absolute != session_.directory || openingFiles_) {
+        rescanFolderMetadata_ = false;
+        selectedMetadata_.cancel();
+        session_.directory = absolute;
+        session_.selectedPath.clear();
+        files_->setFiles({});
+        search_->clear();
+    }
+    openingFiles_ = false;
+    directory_->setText(absolute);
+    restoreFolderTree();
+    browseFolder();
+}
+
+void MainWindow::restoreFolderTree()
+{
+    const auto item = folderModel_->index(session_.directory);
+    if (!item.isValid() || folderTree_->currentIndex() == item)
+        return;
+    folderTree_->setCurrentIndex(item);
+    folderTree_->scrollTo(item, QAbstractItemView::EnsureVisible);
+}
+
+void MainWindow::refresh()
+{
+    refreshFolder(false);
+}
+
+void MainWindow::browseFolder()
+{
+    rescanFolderMetadata_ = false;
+    refreshFolder(preferences_.folderScanMode == FolderScanMode::Cache);
+}
+
+void MainWindow::refreshFolder(bool cacheOnly)
+{
+    if (openingFiles_) {
+        openingFiles_ = false;
+        if (globalMode_) {
+            savedFolder_.files = session_.cachedRows;
+            savedFolder_.searchRows.clear();
+            savedFolderSelection_ = session_.selectedPath;
+        } else {
+            files_->setFiles(std::move(session_.cachedRows));
+            restoreSelection(session_.selectedPath);
+        }
+    }
+    scan_.cancel();
+    searchMetadata_.cancel();
+    searchMetadata_.setFuture({});
+    folderListingReady_ = false;
+    folderCacheMissing_ = false;
+    folderMetadataRefreshPending_ = false;
+    directoryUnavailable_ = false;
+    if (!globalMode_)
+        statusBar()->showMessage(scansPaused_ ? tr("Background scans paused")
+            : cacheOnly ? tr("Reading folder cache…") : tr("Reading folder…"));
+    if (cacheOnly) {
+        scan_.setFuture(QtConcurrent::run(&scanPool_, &loadFolderListing, profile_.folderCache(), session_.directory,
+                                          session_.recursive, ScanThrottle{throttleScans_}));
+    } else {
+        scan_.setFuture(QtConcurrent::run(&scanPool_, &listDirectory, session_.directory, session_.recursive,
+                                          ScanThrottle{throttleScans_}));
+    }
+    if (scansPaused_)
+        scan_.suspend();
+}
+
+void MainWindow::applyListing()
+{
+    const auto future = scan_.future();
+    if (!future.isFinished() || future.isCanceled() || future.resultCount() == 0 || openingFiles_)
+        return;
+
+    auto result = future.result();
+    directoryUnavailable_ = result.unavailable;
+    folderCacheMissing_ = result.fromCache && !result.cacheHit;
+    folderListingReady_ = !result.fromCache && !result.unavailable;
+    const bool rescan = std::exchange(rescanFolderMetadata_, false);
+    const bool refreshCache = folderListingReady_ && preferences_.folderScanMode == FolderScanMode::Cache;
+    if (folderListingReady_ && rescan && !preferences_.indexRoots.isEmpty()) {
+        for (const auto &file : std::as_const(result.files))
+            forceIndexMetadata_.insert(file.path);
+        indexChanges_->start();
+    }
+    if (globalMode_) {
+        folderMetadataRefreshPending_ = refreshCache;
+        if (!result.unavailable && !folderCacheMissing_)
+            savedFolder_ = std::move(result);
+        return;
+    }
+    if (!result.unavailable && !folderCacheMissing_) {
+        const auto selected = selectedPath();
+        files_->setFiles(std::move(result.files), std::move(result.searchRows));
+        if (result.fromCache)
+            filtered_->setSearchMetadata(std::move(result.metadata));
+        else
+            inspectFilterMetadata(rescan, refreshCache);
+        restoreSelection(selected);
+        persistSession();
+    }
+    updateStatus();
+    trace(QStringLiteral("library.scan_finished"), files_->rowCount());
+}
+
+void MainWindow::inspectFilterMetadata(bool force, bool refreshCache)
+{
+    if (globalMode_ || searchMetadata_.isRunning() || (!force && !files_->metadata().isEmpty()))
+        return;
+    if (openingFiles_) {
+        bool technicalColumns = false;
+        for (int column = FileModel::Duration; column < FileModel::ColumnCount; ++column)
+            technicalColumns = technicalColumns || !table_->isColumnHidden(column);
+        if (files_->rowCount() == 0 || (!technicalColumns && !filtered_->needsMetadata()))
+            return;
+        searchMetadata_.setFuture(QtConcurrent::run(&searchPool_, &inspectDirectory, files_->files(),
+            preferences_, typography_.languageTag(), profile_.userTagDatabase(), ScanThrottle{throttleScans_}));
+        if (scansPaused_)
+            searchMetadata_.suspend();
+        return;
+    }
+    if (!folderListingReady_ || (!force && !refreshCache && preferences_.folderScanMode != FolderScanMode::Detail))
+        return;
+    if (files_->rowCount() == 0)
+        folderListingReady_ = false;
+    searchMetadata_.setFuture(QtConcurrent::run(&searchPool_, &cacheFolderMetadata, profile_.folderCache(),
+        session_.directory, session_.recursive, files_->files(), preferences_, typography_.languageTag(),
+        profile_.userTagDatabase(), force, ScanThrottle{throttleScans_}));
+    if (scansPaused_)
+        searchMetadata_.suspend();
+}
+
+void MainWindow::refreshSelectedMetadata()
+{
+    auto selected = selectedFiles();
+    selected.removeIf([](const AudioFile &file) { return file.offline; });
+    if (selected.isEmpty())
+        return;
+    selectedMetadata_.cancel();
+    selectedMetadata_.setFuture({});
+    metadataRefreshFiles_ = selected;
+    selectedMetadata_.setFuture(QtConcurrent::run(&scanPool_, &inspectDirectory, std::move(selected), preferences_,
+        typography_.languageTag(), profile_.userTagDatabase(), ScanThrottle{}));
+    statusBar()->showMessage(tr("Reading selected metadata…"));
+}
+
+void MainWindow::showFavorites()
+{
+    QMenu menu(favorites_);
+    const bool saved = preferences_.favoriteFolders.contains(session_.directory);
+    menu.addAction(saved ? tr("Remove Current Folder from Favorites") : tr("Add Current Folder to Favorites"), this, [this, saved] {
+        if (saved)
+            preferences_.favoriteFolders.removeAll(session_.directory);
+        else
+            preferences_.favoriteFolders.append(session_.directory);
+        if (!profile_.savePreferences(preferences_))
+            statusBar()->showMessage(tr("Could not save favorite folders."), 5000);
+    });
+    if (!preferences_.favoriteFolders.isEmpty())
+        menu.addSeparator();
+    for (const auto &path : std::as_const(preferences_.favoriteFolders)) {
+        auto label = path;
+        label.replace(u'&', QStringLiteral("&&"));
+        menu.addAction(label, this, [this, path] { switchDirectory(path); });
+    }
+    menu.exec(favorites_->mapToGlobal(QPoint(0, favorites_->height())));
+}
+
+void MainWindow::applySearchText()
+{
+    QString error;
+    auto input = search_->text().trimmed();
+    if (!activeFacets_.isEmpty()) {
+        if (!input.isEmpty())
+            input = u'(' + input + u')' + u' ';
+        std::array<QStringList, 5> categories;
+        for (const auto &facet : std::as_const(activeFacets_))
+            categories[facetCategory(facet)].append(facet);
+        QStringList clauses;
+        for (const auto &category : categories) {
+            if (category.size() > 1)
+                clauses.append(u'(' + category.join(QStringLiteral(" | ")) + u')');
+            else if (!category.isEmpty())
+                clauses.append(category.first());
+        }
+        input += clauses.join(u' ');
+    }
+    auto query = Query::parse(input, error);
+    searchError_->setText(error);
+    searchError_->setVisible(!error.isEmpty());
+    facetButton_->setText(activeFacets_.isEmpty() ? tr("Facets") : tr("Facets (%1)").arg(activeFacets_.size()));
+    if (!query)
+        return;
+    if (globalMode_) {
+        globalQuery_ = std::move(*query);
+        indexOffset_ = 0;
+        requestIndexPage();
+    } else {
+        filtered_->setQuery(std::move(*query));
+        inspectFilterMetadata();
+        updateStatus();
+    }
+}
+
+void MainWindow::showFacets()
+{
+    QMenu menu(facetButton_);
+    for (const auto &[label, expression] : facetDefinitions) {
+        const auto clause = QString::fromLatin1(expression);
+        auto *action = menu.addAction(QCoreApplication::translate("MainWindow", label));
+        action->setCheckable(true);
+        action->setChecked(activeFacets_.contains(clause));
+        connect(action, &QAction::toggled, this, [this, clause](bool enabled) {
+            if (enabled)
+                activeFacets_.append(clause);
+            else
+                activeFacets_.removeAll(clause);
+            applySearchText();
+        });
+    }
+    if (!activeFacets_.isEmpty()) {
+        menu.addSeparator();
+        menu.addAction(tr("Clear Facets"), this, [this] {
+            activeFacets_.clear();
+            applySearchText();
+        });
+    }
+    menu.exec(facetButton_->mapToGlobal(QPoint(0, facetButton_->height())));
+}
+
+void MainWindow::showSavedSearches()
+{
+    QMenu menu(savedSearches_);
+    menu.addAction(tr("Save Current Search…"), this, [this] {
+        bool accepted = false;
+        const auto name = QInputDialog::getText(this, tr("Save Search"), tr("Name"), QLineEdit::Normal,
+            search_->text().simplified().left(100), &accepted).trimmed().left(200);
+        if (!accepted || name.isEmpty())
+            return;
+        const auto *header = table_->horizontalHeader();
+        const SavedSearch search{name, search_->text().left(8192), activeFacets_, globalMode_,
+            header->sortIndicatorSection(), header->sortIndicatorOrder() == Qt::DescendingOrder};
+        auto &saved = preferences_.savedSearches;
+        const auto entry = std::find_if(saved.begin(), saved.end(), [&name](const SavedSearch &record) {
+            return record.name == name;
+        });
+        if (entry != saved.end())
+            *entry = search;
+        else if (saved.size() < 500)
+            saved.append(search);
+        profile_.savePreferences(preferences_);
+    });
+    if (!preferences_.savedSearches.isEmpty()) {
+        menu.addSeparator();
+        auto *remove = menu.addMenu(tr("Remove Saved Search"));
+        for (const auto &search : std::as_const(preferences_.savedSearches)) {
+            menu.addAction(search.name, this, [this, search] {
+                globalSearch_->setChecked(search.global);
+                activeFacets_ = search.facets;
+                const QSignalBlocker block(search_);
+                search_->setText(search.query);
+                applySearchText();
+                if (search.sortColumn >= -1 && search.sortColumn < FileModel::ColumnCount)
+                    table_->sortByColumn(search.sortColumn, search.descending ? Qt::DescendingOrder : Qt::AscendingOrder);
+            });
+            remove->addAction(search.name, this, [this, name = search.name] {
+                preferences_.savedSearches.removeIf([&name](const SavedSearch &entry) { return entry.name == name; });
+                profile_.savePreferences(preferences_);
+            });
+        }
+    }
+    menu.exec(savedSearches_->mapToGlobal(QPoint(0, savedSearches_->height())));
+}
+
+void MainWindow::setGlobalSearch(bool enabled)
+{
+    if (globalMode_ == enabled)
+        return;
+    if (!enabled) {
+        similarSound_.clear();
+        clearSimilarity_->hide();
+    }
+    searchMetadata_.cancel();
+    searchMetadata_.setFuture({});
+    indexResults_.cancel();
+    indexResults_.setFuture({});
+    globalMode_ = enabled;
+    dimMatches_->setVisible(!enabled);
+    indexRoots_->setVisible(enabled);
+    previousPage_->hide();
+    nextPage_->hide();
+    searchError_->hide();
+    search_->setPlaceholderText(enabled ? tr("Search indexed folders") : tr("Filter files"));
+    search_->setAccessibleName(search_->placeholderText());
+    {
+        const QSignalBlocker block(search_);
+        if (enabled) {
+            folderQueryText_ = search_->text();
+            search_->setText(globalQueryText_);
+        } else {
+            globalQueryText_ = search_->text();
+            search_->setText(folderQueryText_);
+        }
+    }
+    if (enabled) {
+        folderColumns_ = table_->horizontalHeader()->saveState();
+        table_->setColumnHidden(FileModel::Parent, false);
+        table_->setColumnHidden(FileModel::Path, false);
+        table_->sortByColumn(-1, Qt::AscendingOrder);
+        savedFolder_.files = files_->files();
+        savedFolder_.searchRows = files_->searchRows();
+        savedFolder_.metadata = files_->metadata();
+        savedFolderSelection_ = selectedPath();
+        filtered_->setQuery({});
+        filtered_->setDimmed(false);
+        files_->setFiles({});
+        if (!indexQueried_ && !preferences_.indexRoots.isEmpty())
+            rebuildIndex();
+        applySearchText();
+    } else {
+        table_->horizontalHeader()->restoreState(folderColumns_);
+        filtered_->setDimmed(preferences_.dimNonmatches);
+        files_->setFiles(std::move(savedFolder_.files), std::move(savedFolder_.searchRows));
+        filtered_->setSearchMetadata(std::move(savedFolder_.metadata));
+        inspectFilterMetadata(false, std::exchange(folderMetadataRefreshPending_, false));
+        applySearchText();
+        restoreSelection(savedFolderSelection_);
+    }
+    search_->setFocus();
+}
+
+void MainWindow::showIndexRoots(const QPoint &position)
+{
+    QMenu menu(indexRoots_);
+    menu.addAction(tr("Add Index Folder…"), this, [this] {
+        const auto folder = QFileDialog::getExistingDirectory(this, tr("Add Index Folder"), session_.directory);
+        if (folder.isEmpty())
+            return;
+        const auto clean = QDir::cleanPath(folder);
+        if (!preferences_.indexRoots.contains(clean)) {
+            preferences_.indexRoots.append(clean);
+            profile_.savePreferences(preferences_);
+            indexOffset_ = 0;
+            rebuildIndex();
+        }
+    });
+    if (!preferences_.indexRoots.isEmpty()) {
+        auto *acoustics = menu.addAction(tr("Analyze Acoustics for Similarity Search"));
+        acoustics->setCheckable(true);
+        acoustics->setChecked(preferences_.indexAcoustics);
+        connect(acoustics, &QAction::toggled, this, [this](bool enabled) {
+            preferences_.indexAcoustics = enabled;
+            profile_.savePreferences(preferences_);
+            if (!enabled) {
+                similarSound_.clear();
+                clearSimilarity_->hide();
+            }
+            rebuildIndex();
+        });
+        auto *remove = menu.addMenu(tr("Remove Index Folder"));
+        for (const auto &root : std::as_const(preferences_.indexRoots)) {
+            remove->addAction(root, this, [this, root] {
+                preferences_.indexRoots.removeAll(root);
+                preferences_.indexVolumeLocations.remove(root);
+                profile_.savePreferences(preferences_);
+                indexOffset_ = 0;
+                files_->setFiles({});
+                rebuildIndex();
+            });
+        }
+        menu.addAction(tr("Refresh Index"), this, &MainWindow::rebuildIndex);
+    }
+    menu.exec(indexRoots_->mapToGlobal(position));
+}
+
+void MainWindow::rebuildIndex()
+{
+    if (indexUpdating_) {
+        indexDirty_ = true;
+        return;
+    }
+    indexQueried_ = true;
+    indexState_.cancel();
+    indexUpdating_ = true;
+    indexError_.clear();
+    indexState_.setFuture(QtConcurrent::run(&indexPool_, &updateLibraryIndex, profile_.libraryIndex(),
+        preferences_.indexRoots, preferences_, typography_.languageTag(), profile_.userTagDatabase(),
+        std::exchange(forceIndexMetadata_, {}), std::function<LibraryVolumes()>{mountedLibraryVolumes},
+        ScanThrottle{throttleScans_}));
+    if (scansPaused_)
+        indexState_.suspend();
+    if (globalMode_)
+        updateStatus();
+}
+
+void MainWindow::watchIndexPaths()
+{
+    auto candidates = currentIndexState_.watchedPaths;
+    const QSet<QString> needed(candidates.cbegin(), candidates.cend());
+    const auto existing = indexWatcher_->directories() + indexWatcher_->files();
+    const QSet<QString> known(existing.cbegin(), existing.cend());
+    QStringList obsolete;
+    for (const auto &path : existing) {
+        if (!needed.contains(path))
+            obsolete.append(path);
+    }
+    if (!obsolete.isEmpty())
+        indexWatcher_->removePaths(obsolete);
+    candidates.removeIf([&known](const QString &path) { return known.contains(path); });
+    if (!candidates.isEmpty() && !indexWatcher_->addPaths(candidates).isEmpty())
+        currentIndexState_.coverageLimited = true;
+    if (currentIndexState_.coverageLimited || !currentIndexState_.offlineRoots.isEmpty())
+        indexReconcile_->start();
+    else
+        indexReconcile_->stop();
+    if (currentIndexState_.tracksVolumes && !indexVolumePoll_->isActive())
+        indexVolumePoll_->start();
+    else if (!currentIndexState_.tracksVolumes)
+        indexVolumePoll_->stop();
+}
+
+void MainWindow::requestIndexPage()
+{
+    indexResults_.cancel();
+    indexResults_.setFuture({});
+    indexError_.clear();
+    if (preferences_.indexRoots.isEmpty()) {
+        files_->setFiles({});
+        previousPage_->hide();
+        nextPage_->hide();
+        updateStatus();
+        return;
+    }
+    indexResults_.setFuture(QtConcurrent::run(&indexSearchPool_, &searchLibraryIndex, profile_.libraryIndex(),
+        globalQuery_, indexPageSize, indexOffset_, similarSound_));
+    previousPage_->setEnabled(false);
+    nextPage_->setEnabled(false);
+    updateStatus();
+}
+
+void MainWindow::applyIndexPage()
+{
+    const auto future = indexResults_.future();
+    if (!globalMode_ || !future.isFinished() || future.isCanceled() || future.resultCount() == 0)
+        return;
+    const auto result = future.result();
+    indexError_ = result.error;
+    if (result.error.isEmpty()) {
+        const auto selected = selectedPath();
+        files_->setFiles(result.files);
+        filtered_->setSearchMetadata(result.metadata);
+        restoreSelection(selected);
+        updateMetadata();
+        previousPage_->setVisible(indexOffset_ > 0);
+        previousPage_->setEnabled(indexOffset_ > 0);
+        nextPage_->setVisible(result.hasMore || indexOffset_ > 0);
+        nextPage_->setEnabled(result.hasMore);
+        trace(QStringLiteral("index.page_ready"), files_->rowCount());
+    }
+    updateStatus();
+}
+
+QList<AudioFile> MainWindow::selectedFiles() const
+{
+    auto rows = table_->selectionModel()->selectedRows();
+    std::sort(rows.begin(), rows.end(), [](const auto &left, const auto &right) { return left.row() < right.row(); });
+    QList<AudioFile> selection;
+    selection.reserve(rows.size());
+    for (const auto &row : rows) {
+        const auto source = filtered_->mapToSource(row);
+        if (source.isValid())
+            selection.append(files_->files().at(source.row()));
+    }
+    return selection;
+}
+
+void MainWindow::showFileMenu(const QPoint &position)
+{
+    const auto item = table_->indexAt(position);
+    const auto source = filtered_->mapToSource(item);
+    if (!source.isValid())
+        return;
+    const auto file = files_->files().at(source.row());
+    if (QApplication::keyboardModifiers().testFlag(Qt::ShiftModifier)) {
+        if (!file.offline)
+            showInFileManager(file.path, this);
+        return;
+    }
+    if (!table_->selectionModel()->isSelected(item))
+        table_->setCurrentIndex(item);
+
+    const auto selection = selectedFiles();
+    const auto cell = item.data().toString();
+    QMenu menu(table_);
+    menu.addAction(tr("Copy This Cell Value"), this, [cell] { QApplication::clipboard()->setText(cell); });
+    auto *single = menu.addMenu(tr("Copy Metadata"));
+    for (const auto format : {MetadataFormat::Text, MetadataFormat::Json, MetadataFormat::Markdown, MetadataFormat::Summary}) {
+        single->addAction(metadataFormatName(format), this, [this, file, format] {
+            startMetadataExport({file}, format, MetadataScope::FullFile, false);
+        });
+    }
+    const auto addBatchOptions = [this, &selection](QMenu *submenu, bool toFile) {
+        submenu->setEnabled(!selection.isEmpty());
+        for (auto scope : {MetadataScope::VisibleColumns, MetadataScope::Technical}) {
+            auto *fields = submenu->addMenu(scope == MetadataScope::VisibleColumns ? tr("Visible Columns") : tr("Technical Fields"));
+            for (const auto format : {MetadataFormat::Tsv, MetadataFormat::Csv, MetadataFormat::Json, MetadataFormat::Markdown}) {
+                fields->addAction(metadataFormatName(format), this, [this, &selection, format, scope, toFile] {
+                    startMetadataExport(selection, format, scope, toFile);
+                });
+            }
+        }
+        if (!preferences_.metadataExportPresets.isEmpty()) {
+            auto *presets = submenu->addMenu(tr("Saved Presets"));
+            for (const auto &preset : preferences_.metadataExportPresets) {
+                auto title = preset.name;
+                title.replace(u'&', QStringLiteral("&&"));
+                presets->addAction(title, this, [this, &selection, preset, toFile] {
+                    startPresetMetadataExport(selection, preset, toFile);
+                });
+            }
+        }
+        for (const auto format : {MetadataFormat::Paths, MetadataFormat::Names}) {
+            submenu->addAction(metadataFormatName(format), this, [this, &selection, format, toFile] {
+                startMetadataExport(selection, format, MetadataScope::VisibleColumns, toFile);
+            });
+        }
+    };
+    addBatchOptions(menu.addMenu(tr("Batch Copy Metadata")), false);
+    addBatchOptions(menu.addMenu(tr("Export Metadata…")), true);
+    QStringList editPaths;
+    QStringList tagPaths;
+    for (const auto &selected : selection) {
+        tagPaths.append(selected.path);
+        if (!selected.offline)
+            editPaths.append(selected.path);
+    }
+    auto *tags = menu.addAction(tr("Edit User Tags…"), this, [this, tagPaths] { editUserTags(tagPaths); });
+    tags->setEnabled(!tagPaths.isEmpty());
+    if (preferences_.indexAcoustics && !preferences_.indexRoots.isEmpty())
+        menu.addAction(tr("Find Similar Sounds"), this, [this, path = file.path] { findSimilarSounds(path); });
+    auto *edit = menu.addAction(tr("Edit Embedded Metadata…"), this, [this, editPaths] {
+        editEmbeddedMetadata(editPaths);
+    });
+    const auto editFormat = tagWriteFormat(editPaths.value(0));
+    edit->setEnabled(editPaths.size() == selection.size() && editFormat != TagFormat::Unsupported
+        && std::all_of(editPaths.cbegin(), editPaths.cend(), [editFormat](const QString &path) {
+            return tagWriteFormat(path) == editFormat;
+        }));
+    auto *verify = menu.addAction(tr("Verify Embedded Metadata…"), this, [this, editPaths] {
+        startMetadataOperation(tr("Verifying embedded metadata…"), editPaths.size(),
+            [editPaths](const TagWriteCallbacks &callbacks) { return verifyEmbeddedTags(editPaths, callbacks); });
+    });
+    verify->setEnabled(editPaths.size() == selection.size() && !editPaths.isEmpty()
+        && std::all_of(editPaths.cbegin(), editPaths.cend(), [](const auto &path) {
+        return tagWriteFormat(path) != TagFormat::Unsupported;
+    }));
+    auto *headers = menu.addAction(tr("Include Column Headers"));
+    headers->setCheckable(true);
+    headers->setChecked(preferences_.metadataExportHeaders);
+    connect(headers, &QAction::toggled, this, [this](bool enabled) {
+        preferences_.metadataExportHeaders = enabled;
+        profile_.savePreferences(preferences_);
+    });
+    menu.addSeparator();
+    const bool filesOnline = !selection.isEmpty() && editPaths.size() == selection.size();
+    menu.addAction(tr("Cut Files"), this, [this] { setFileClipboard(true); })->setEnabled(filesOnline);
+    menu.addAction(tr("Copy Files"), this, [this] { setFileClipboard(false); })->setEnabled(filesOnline);
+    if (!globalMode_ && !openingFiles_)
+        menu.addAction(tr("Paste Files"), this, &MainWindow::pasteFiles);
+    auto *rename = menu.addAction(tr("Rename File…"), this, &MainWindow::renameSelectedFile);
+    rename->setEnabled(filesOnline && selection.size() == 1);
+    menu.addAction(tr("Move to Trash…"), this, &MainWindow::trashSelectedFiles)->setEnabled(filesOnline);
+    menu.addAction(tr("Show in File Manager"), this, [this, file] { showInFileManager(file.path, this); })->setEnabled(!file.offline);
+    menu.exec(table_->viewport()->mapToGlobal(position));
+}
+
+void MainWindow::setFileClipboard(bool move)
+{
+    QStringList paths;
+    for (const auto &file : selectedFiles()) {
+        if (file.offline) {
+            statusBar()->showMessage(tr("Some selected files are offline."), 5000);
+            return;
+        }
+        paths.append(file.path);
+    }
+    if (paths.isEmpty())
+        return;
+    QApplication::clipboard()->setMimeData(fileClipboardData(paths, move));
+    statusBar()->showMessage(move ? tr("Cut %n file(s).", nullptr, paths.size()) : tr("Copied %n file(s).", nullptr, paths.size()), 4000);
+}
+
+void MainWindow::pasteFiles()
+{
+    if (globalMode_ || openingFiles_ || !QFileInfo(session_.directory).isDir()) {
+        statusBar()->showMessage(tr("Open a destination folder before pasting files."), 5000);
+        return;
+    }
+    bool move = false;
+    const auto paths = clipboardFiles(QApplication::clipboard()->mimeData(), move);
+    if (paths.isEmpty()) {
+        statusBar()->showMessage(tr("The clipboard does not contain local files."), 5000);
+        return;
+    }
+    BatchTarget target;
+    target.name = move ? tr("Paste Cut Files") : tr("Paste Copied Files");
+    target.directory = session_.directory;
+    target.operation = move ? BatchOperation::Move : BatchOperation::Copy;
+    target.clipboard = true;
+    QString error;
+    if (batch_->enqueue(target, paths, error)) {
+        batch_->show();
+        if (move)
+            QApplication::clipboard()->clear();
+        statusBar()->showMessage(tr("Pasting %n file(s)…", nullptr, paths.size()), 5000);
+    } else {
+        statusBar()->showMessage(error, 7000);
+    }
+}
+
+void MainWindow::renameSelectedFile()
+{
+    const auto selected = selectedFiles();
+    if (selected.size() != 1 || selected.constFirst().offline)
+        return;
+    const auto path = selected.constFirst().path;
+    const QFileInfo original(path);
+    const auto oldName = original.fileName();
+    if (!original.isFile())
+        return;
+    if (metadataWrite_.isRunning()) {
+        statusBar()->showMessage(tr("Wait for the metadata update before renaming this file."), 5000);
+        return;
+    }
+    QInputDialog dialog(this);
+    dialog.setWindowTitle(tr("Rename File"));
+    dialog.setLabelText(tr("New file name"));
+    dialog.setTextValue(oldName);
+    if (auto *input = dialog.findChild<QLineEdit *>()) {
+        const auto suffix = oldName.lastIndexOf(u'.');
+        input->setSelection(0, suffix > 0 ? suffix : oldName.size());
+    }
+    while (dialog.exec() == QDialog::Accepted) {
+        const auto name = dialog.textValue().trimmed();
+        if (name == oldName)
+            return;
+        if (name.isEmpty() || name == u"." || name == u".." || name.contains(u'/') || name.contains(u'\\')
+            || name.contains(QChar::Null)
+#ifdef Q_OS_WIN
+            || name.endsWith(u'.') || std::any_of(name.cbegin(), name.cend(), [](QChar letter) {
+                return letter.unicode() < 32 || QStringView(u":*?\"<>|").contains(letter);
+            })
+#endif
+            ) {
+            dialog.setLabelText(tr("Enter a valid file name without a directory."));
+            continue;
+        }
+        const auto target = original.dir().filePath(name);
+        const bool wasPlayingSource = path == playingPath_;
+        const auto position = position_;
+        const bool active = wasPlayingSource && activePlayback_;
+        const bool paused = pausedPlayback_;
+        if (active)
+            playback_->closeSource();
+        QString error;
+        if (!renameFile(path, target, error)) {
+            if (active)
+                reopenRenamedPlayback(path, position, paused);
+            dialog.setLabelText(tr("Could not rename the file. %1").arg(error));
+            continue;
+        }
+        userTagEdit_.waitForFinished();
+        const bool tagsMoved = renameUserTagPath(profile_.userTagDatabase(), path, target, error);
+        if (wasPlayingSource) {
+            if (active) {
+                reopenRenamedPlayback(target, position, paused);
+            } else {
+                playingPath_ = target;
+                waveformReady_ = false;
+                if (isVisible())
+                    loadWaveform();
+                updateTransport();
+            }
+        }
+        auto rows = files_->files();
+        const QFileInfo renamed(target);
+        for (auto &file : rows) {
+            if (file.path == path)
+                file = {target, renamed.size(), renamed.lastModified().toMSecsSinceEpoch()};
+        }
+        files_->setFiles(std::move(rows));
+        restoreSelection(target);
+        if (!openingFiles_ && !globalMode_)
+            refresh();
+        if (!preferences_.indexRoots.isEmpty())
+            indexChanges_->start();
+        if (!tagsMoved)
+            statusBar()->showMessage(tr("The file was renamed. User tags could not be moved. %1").arg(error), 10000);
+        return;
+    }
+}
+
+void MainWindow::reopenRenamedPlayback(const QString &path, qint64 position, bool paused)
+{
+    playingPath_ = path;
+    position_ = position;
+    activePlayback_ = true;
+    pausedPlayback_ = paused;
+    triggeredPlayback_ = false;
+    waveformReady_ = false;
+    files_->setPlayingPath(path);
+    playback_->audition(path, position, true, std::nullopt, paused);
+    if (isVisible())
+        loadWaveform();
+    updateTransport();
+}
+
+void MainWindow::trashSelectedFiles()
+{
+    const auto selection = selectedFiles();
+    if (selection.isEmpty() || trashFiles_.isRunning()
+        || std::any_of(selection.cbegin(), selection.cend(), [](const AudioFile &file) { return file.offline; }))
+        return;
+    if (metadataWrite_.isRunning()) {
+        statusBar()->showMessage(tr("Wait for the metadata update before moving files to Trash."), 5000);
+        return;
+    }
+    if (QMessageBox::question(this, tr("Move to Trash"), tr("Move %n selected file(s) to the system Trash?", nullptr, selection.size()),
+            QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel) != QMessageBox::Yes)
+        return;
+    if (std::any_of(selection.cbegin(), selection.cend(), [this](const AudioFile &file) { return file.path == playingPath_; })) {
+        stopPlayback();
+        playback_->closeSource();
+    }
+    trashFiles_.setFuture(QtConcurrent::run([selection] {
+        QStringList failures;
+        for (const auto &file : selection) {
+            QFile source(file.path);
+            if (!source.moveToTrash())
+                failures.append(tr("%1\n%2").arg(file.path, source.errorString()));
+        }
+        return failures;
+    }));
+}
+
+void MainWindow::findSimilarSounds(const QString &path)
+{
+    if (!globalMode_)
+        globalSearch_->setChecked(true);
+    similarSound_ = path;
+    clearSimilarity_->setToolTip(tr("Similar to %1").arg(QFileInfo(path).fileName()));
+    clearSimilarity_->show();
+    table_->sortByColumn(-1, Qt::AscendingOrder);
+    indexOffset_ = 0;
+    activeFacets_.clear();
+    const QSignalBlocker block(search_);
+    search_->clear();
+    applySearchText();
+}
+
+void MainWindow::showColumnMenu(const QPoint &position)
+{
+    auto *header = table_->horizontalHeader();
+    QMenu menu(header);
+    for (int column = FileModel::Parent; column < FileModel::ColumnCount; ++column) {
+        auto *action = menu.addAction(files_->headerData(column, Qt::Horizontal, Qt::DisplayRole).toString());
+        action->setCheckable(true);
+        action->setChecked(!table_->isColumnHidden(column));
+        connect(action, &QAction::toggled, this, [this, column](bool visible) {
+            table_->setColumnHidden(column, !visible);
+            columnSave_->start();
+            if (visible && column >= FileModel::Duration)
+                inspectFilterMetadata();
+        });
+    }
+    menu.addSeparator();
+    auto *presets = menu.addMenu(tr("Column Presets"));
+    const auto applyPreset = [this, header](int preset) {
+        for (int column = 0; column < FileModel::ColumnCount; ++column) {
+            header->moveSection(header->visualIndex(column), column);
+            const bool visible = column == FileModel::Name || column == FileModel::Parent
+                || (preset == 0 && (column == FileModel::Size || column == FileModel::Modified))
+                || (preset == 1 && (column == FileModel::Extension || column == FileModel::Path))
+                || (preset == 2 && (column == FileModel::Extension || column >= FileModel::Duration));
+            table_->setColumnHidden(column, !visible);
+        }
+        table_->sortByColumn(-1, Qt::AscendingOrder);
+        columnSave_->start();
+        if (preset == 2)
+            inspectFilterMetadata();
+    };
+    presets->addAction(tr("Folder View"), this, [applyPreset] { applyPreset(0); });
+    presets->addAction(tr("Path View"), this, [applyPreset] { applyPreset(1); });
+    presets->addAction(tr("Sound Effects View"), this, [applyPreset] { applyPreset(2); });
+    menu.exec(header->viewport()->mapToGlobal(position));
+}
+
+void MainWindow::startPresetMetadataExport(QList<AudioFile> selection, const MetadataExportPreset &preset, bool toFile)
+{
+    const auto scope = preset.fields.isEmpty() && preset.format != MetadataFormat::Template
+        ? MetadataScope::VisibleColumns : MetadataScope::Custom;
+    startMetadataExport(std::move(selection), preset.format, scope, toFile, preset.fields, preset.pattern);
+}
+
+void MainWindow::startMetadataExport(QList<AudioFile> selection, MetadataFormat format, MetadataScope scope, bool toFile,
+                                     QStringList columns, QString pattern)
+{
+    if (selection.isEmpty())
+        return;
+    if (metadataExportPending_) {
+        statusBar()->showMessage(tr("Metadata export is in progress."), 4000);
+        return;
+    }
+    QList<QList<MetadataField>> cachedFields;
+    const bool useFolderCache = !globalMode_ && preferences_.folderScanMode == FolderScanMode::Cache;
+    if (useFolderCache || std::any_of(selection.cbegin(), selection.cend(), [](const AudioFile &file) { return file.offline; })) {
+        cachedFields.reserve(selection.size());
+        for (const auto &file : std::as_const(selection)) {
+            const auto row = (useFolderCache || file.offline) ? files_->indexForPath(file.path).row() : -1;
+            cachedFields.append(row >= 0 && row < files_->metadata().size()
+                ? files_->metadata().at(row).cachedFields : QList<MetadataField>{});
+        }
+    }
+    QString destination;
+    if (toFile) {
+        const auto suffix = metadataFormatSuffix(format);
+        QFileDialog dialog(this, tr("Export Metadata"), session_.directory,
+                           QStringLiteral("%1 (*.%2)").arg(metadataFormatName(format), suffix));
+        dialog.setAcceptMode(QFileDialog::AcceptSave);
+        dialog.setDefaultSuffix(suffix);
+        dialog.selectFile(QStringLiteral("somium-metadata.%1").arg(suffix));
+        if (dialog.exec() != QDialog::Accepted)
+            return;
+        destination = dialog.selectedFiles().value(0);
+        if (destination.isEmpty())
+            return;
+    }
+    if (scope == MetadataScope::VisibleColumns) {
+        const auto *header = table_->horizontalHeader();
+        for (int visual = 0; visual < header->count(); ++visual) {
+            const auto logical = header->logicalIndex(visual);
+            if (logical >= 0 && !header->isSectionHidden(logical))
+                columns.append(FileModel::columnKey(logical));
+        }
+    }
+    statusBar()->showMessage(tr("Preparing metadata for %1 files…").arg(selection.size()));
+    metadataExportPending_ = true;
+    metadataExport_.setFuture(QtConcurrent::run(&exportPool_, &exportMetadata, std::move(selection), format, scope,
+        std::move(columns), preferences_.metadataExportHeaders, preferences_, typography_.languageTag(), destination,
+        std::move(cachedFields), std::move(pattern)));
+}
+
+void MainWindow::editEmbeddedMetadata(const QStringList &paths)
+{
+    if (metadataWrite_.isRunning() || metadataWriteProgress_) {
+        statusBar()->showMessage(tr("A metadata update is in progress."), 4000);
+        return;
+    }
+    if (paths.isEmpty())
+        return;
+    const auto format = tagWriteFormat(paths.constFirst());
+    QDialog dialog(this);
+    dialog.setWindowTitle(tr("Edit Embedded Metadata"));
+    auto *layout = new QFormLayout(&dialog);
+    auto *field = new QComboBox(&dialog);
+    for (const auto &info : writeableTags(format))
+        field->addItem(info.label, int(info.field));
+    auto *value = new QPlainTextEdit(&dialog);
+    value->setTabChangesFocus(true);
+    value->setMaximumHeight(110);
+    auto *clear = new QCheckBox(tr("Clear the selected field"), &dialog);
+    auto *backup = new QCheckBox(tr("Keep an original backup beside each file"), &dialog);
+    backup->setChecked(true);
+    auto *diagnostic = new QLabel(&dialog);
+    diagnostic->setWordWrap(true);
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel, &dialog);
+    const auto selection = paths.size() == 1 ? QFileInfo(paths.constFirst()).fileName()
+                                            : tr("%n selected file(s)", nullptr, paths.size());
+    auto *target = new QLabel(selection, &dialog);
+    target->setTextFormat(Qt::PlainText);
+    target->setWordWrap(true);
+    layout->addRow(tr("Apply to"), target);
+    layout->addRow(tr("Field"), field);
+    layout->addRow(tr("Value"), value);
+    layout->addRow(clear);
+    layout->addRow(backup);
+    layout->addRow(diagnostic);
+    layout->addRow(buttons);
+    auto *save = buttons->button(QDialogButtonBox::Save);
+    const auto syncValue = [=] {
+        value->setEnabled(!clear->isChecked());
+        save->setEnabled(clear->isChecked() || !value->toPlainText().isEmpty());
+        diagnostic->clear();
+    };
+    connect(clear, &QCheckBox::toggled, &dialog, syncValue);
+    connect(value, &QPlainTextEdit::textChanged, &dialog, syncValue);
+    connect(field, &QComboBox::currentIndexChanged, &dialog, syncValue);
+    syncValue();
+    value->setFocus();
+    TagEdits edits;
+    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    connect(buttons, &QDialogButtonBox::accepted, &dialog, [&] {
+        edits = {{static_cast<TagField>(field->currentData().toInt()), clear->isChecked() ? QString{} : value->toPlainText()}};
+        const auto error = validateTagEdits(format, edits);
+        if (error.isEmpty())
+            dialog.accept();
+        else
+            diagnostic->setText(error);
+    });
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+
+    startMetadataOperation(tr("Writing embedded metadata…"), paths.size(),
+        [journal = profile_.metadataJournal(), paths, edits, keep = backup->isChecked()](const TagWriteCallbacks &callbacks) {
+            return writeTags(journal, paths, edits, keep, callbacks);
+        });
+}
+
+void MainWindow::editUserTags(const QStringList &paths)
+{
+    if (paths.isEmpty())
+        return;
+    if (userTagEdit_.isRunning()) {
+        statusBar()->showMessage(tr("A user tag update is in progress."), 4000);
+        return;
+    }
+    QDialog dialog(this);
+    dialog.setWindowTitle(tr("Edit User Tags"));
+    auto *layout = new QFormLayout(&dialog);
+    auto *tags = new QLineEdit(&dialog);
+    tags->setPlaceholderText(tr("Separate tags with commas"));
+    auto *remove = new QCheckBox(tr("Remove these tags"), &dialog);
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel, &dialog);
+    auto *errorLabel = new QLabel(&dialog);
+    errorLabel->setTextFormat(Qt::PlainText);
+    errorLabel->setWordWrap(true);
+    auto *save = buttons->button(QDialogButtonBox::Save);
+    save->setEnabled(false);
+    layout->addRow(tr("Apply to"), new QLabel(tr("%n selected file(s)", nullptr, paths.size()), &dialog));
+    layout->addRow(tr("Tags"), tags);
+    layout->addRow(remove);
+    layout->addRow(errorLabel);
+    layout->addRow(buttons);
+    connect(tags, &QLineEdit::textChanged, &dialog, [save, errorLabel](const QString &text) {
+        save->setEnabled(!text.trimmed().isEmpty());
+        errorLabel->clear();
+    });
+    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    QStringList names;
+    connect(buttons, &QDialogButtonBox::accepted, &dialog, [&] {
+        QString error;
+        names = normalizeUserTags(tags->text().split(u','), error);
+        if (!names.isEmpty())
+            dialog.accept();
+        else
+            errorLabel->setText(error.isEmpty() ? tr("Enter at least one tag.") : error);
+    });
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+    statusBar()->showMessage(tr("Updating user tags for %n file(s)…", nullptr, paths.size()));
+    userTagEdit_.setFuture(QtConcurrent::run(
+        [database = profile_.userTagDatabase(), paths, names, removing = remove->isChecked()] {
+            QString error;
+            if (changeUserTags(database, paths, names, removing, error))
+                return QString{};
+            return error.isEmpty() ? tr("Could not update user tags.") : error;
+        }));
+}
+
+void MainWindow::finishUserTagEdit()
+{
+    const auto error = userTagEdit_.result();
+    if (!error.isEmpty()) {
+        statusBar()->showMessage(tr("Could not update user tags. %1").arg(error), 10000);
+        return;
+    }
+    if (!globalMode_ && preferences_.folderScanMode == FolderScanMode::Cache && !openingFiles_) {
+        refresh();
+    } else if (!globalMode_) {
+        searchMetadata_.cancel();
+        searchMetadata_.setFuture({});
+        filtered_->setSearchMetadata({});
+        inspectFilterMetadata();
+    }
+    metadata_->inspect(nullptr, preferences_.tagEncoding, {});
+    updateMetadata();
+    if (!preferences_.indexRoots.isEmpty())
+        rebuildIndex();
+    statusBar()->showMessage(tr("User tags updated."), 6000);
+}
+
+void MainWindow::recoverEmbeddedMetadata()
+{
+    const auto journal = profile_.metadataJournal();
+    if (!metadataWrite_.isRunning() && !metadataWriteProgress_ && QFileInfo::exists(journal))
+        metadataWrite_.setFuture(QtConcurrent::run([journal] { return recoverTagWrite(journal); }));
+}
+
+void MainWindow::startMetadataOperation(const QString &label, int count,
+                                        std::function<TagWriteResult(const TagWriteCallbacks &)> operation)
+{
+    if (metadataWrite_.isRunning() || metadataWriteProgress_) {
+        statusBar()->showMessage(tr("A metadata operation is in progress."), 4000);
+        return;
+    }
+    metadataWriteProgress_ = new QProgressDialog(label, tr("Cancel"), 0, count, this);
+    metadataWriteProgress_->setMinimumDuration(400);
+    metadataWriteProgress_->setWindowModality(Qt::NonModal);
+    metadataWriteProgress_->setValue(0);
+    cancelMetadataWrite_ = std::make_shared<std::atomic_bool>(false);
+    connect(metadataWriteProgress_, &QProgressDialog::canceled, this, [cancel = cancelMetadataWrite_] {
+        cancel->store(true);
+    });
+    connect(&metadataWrite_, &QFutureWatcher<TagWriteResult>::progressValueChanged,
+            metadataWriteProgress_, &QProgressDialog::setValue);
+    metadataWrite_.setFuture(QtConcurrent::run([operation = std::move(operation), count, cancel = cancelMetadataWrite_](
+        QPromise<TagWriteResult> &promise) {
+        promise.setProgressRange(0, count);
+        const TagWriteCallbacks callbacks{
+            [cancel] { return cancel->load(); },
+            [&promise](int completed, int) { promise.setProgressValue(completed); },
+            {},
+        };
+        promise.addResult(operation(callbacks));
+    }));
+}
+
+void MainWindow::finishMetadataWrite()
+{
+    const auto future = metadataWrite_.future();
+    if (metadataWriteProgress_) {
+        metadataWriteProgress_->deleteLater();
+        metadataWriteProgress_ = nullptr;
+    }
+    cancelMetadataWrite_.reset();
+    if (future.resultCount() == 0)
+        return;
+    const auto result = future.result();
+    if (!result.changed.isEmpty()) {
+        if (openingFiles_) {
+            const auto selected = selectedPath();
+            const QSet<QString> updated(result.changed.cbegin(), result.changed.cend());
+            auto rows = files_->files();
+            for (auto &row : rows) {
+                if (!updated.contains(row.path))
+                    continue;
+                const QFileInfo info(row.path);
+                row.size = info.size();
+                row.modifiedMs = info.lastModified().toMSecsSinceEpoch();
+            }
+            files_->setFiles(std::move(rows));
+            restoreSelection(selected);
+        } else {
+            refresh();
+        }
+        metadata_->inspect(nullptr, preferences_.tagEncoding, {});
+        updateMetadata();
+        if (!preferences_.indexRoots.isEmpty())
+            indexChanges_->start();
+    }
+    const auto summary = result.inspection ? tr("Verified %n metadata header(s).", nullptr, result.verified)
+        : tr("Updated %1 files. %2 already matched.").arg(result.changed.size()).arg(result.unchanged);
+    if (!result.errors.isEmpty()) {
+        const auto title = result.recoveryPending ? tr("Metadata recovery needs attention")
+            : result.inspection ? tr("Metadata verification found problems") : tr("Metadata write finished with errors");
+        statusBar()->showMessage(title, 10000);
+        if (isVisible()) {
+            auto *box = new QMessageBox(QMessageBox::Warning, tr("Embedded Metadata"), title, QMessageBox::Ok, this);
+            box->setInformativeText(summary);
+            box->setDetailedText(result.errors.join(QStringLiteral("\n\n")));
+            box->setAttribute(Qt::WA_DeleteOnClose);
+            box->open();
+        }
+    } else if (result.canceled) {
+        statusBar()->showMessage(tr("Metadata operation canceled. %1").arg(summary), 8000);
+    } else if (result.inspection || !result.changed.isEmpty() || result.unchanged) {
+        statusBar()->showMessage(summary, 8000);
+    }
+}
+
+void MainWindow::updateStatus()
+{
+    if (scansPaused_) {
+        statusBar()->showMessage(tr("Background scans paused"));
+        return;
+    }
+    if (globalMode_) {
+        const auto error = currentIndexState_.error.isEmpty() ? indexError_ : currentIndexState_.error;
+        if (preferences_.indexRoots.isEmpty()) {
+            statusBar()->showMessage(tr("Add a folder to search the library."));
+        } else if (!error.isEmpty() && !indexUpdating_) {
+            statusBar()->showMessage(tr("Index unavailable. %1").arg(error));
+        } else {
+            auto status = tr("%1 results · %2 indexed files").arg(files_->rowCount()).arg(currentIndexState_.files);
+            if (!similarSound_.isEmpty())
+                status += tr(" · Similar to %1").arg(QFileInfo(similarSound_).fileName());
+            if (indexUpdating_)
+                status += tr(" · Updating index");
+            if (!currentIndexState_.offlineRoots.isEmpty())
+                status += tr(" · %1 offline folders").arg(currentIndexState_.offlineRoots.size());
+            if (currentIndexState_.coverageLimited)
+                status += tr(" · Some paths use periodic refresh");
+            statusBar()->showMessage(status);
+        }
+    } else if (directoryUnavailable_) {
+        statusBar()->showMessage(tr("Folder unavailable"));
+    } else if (folderCacheMissing_) {
+        statusBar()->showMessage(tr("No folder cache. Use Refresh to read the folder."));
+    } else {
+        auto status = tr("%1 of %2 files").arg(filtered_->matchCount()).arg(files_->rowCount());
+        if (searchMetadata_.isRunning())
+            status += tr(" · Reading tags");
+        statusBar()->showMessage(status);
+    }
+}
+
+void MainWindow::persistSession()
+{
+    session_.geometry = saveGeometry();
+    session_.playbackPath = playingPath_;
+    session_.playbackPosition = position_;
+    if (!openingFiles_) {
+        session_.selectedPath = globalMode_ ? savedFolderSelection_ : selectedPath();
+        session_.cachedRows = globalMode_ ? savedFolder_.files : files_->files();
+    }
+    if (!profile_.saveSession(session_))
+        statusBar()->showMessage(tr("Could not save the session."), 4000);
+}
+
+void MainWindow::restoreSelection(const QString &path)
+{
+    const auto match = filtered_->mapFromSource(files_->indexForPath(path));
+    if (match.isValid()) {
+        table_->setCurrentIndex(match);
+        table_->scrollTo(match);
+    }
+}
+
+QString MainWindow::selectedPath() const
+{
+    const auto index = filtered_->mapToSource(table_->currentIndex());
+    return index.isValid() ? files_->files().at(index.row()).path : QString{};
+}
+
+} // namespace somium

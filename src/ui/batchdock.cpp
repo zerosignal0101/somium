@@ -1,0 +1,404 @@
+#include "ui/batchdock.h"
+
+#include "ui/preferencesdialog.h"
+
+#include <QComboBox>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QDragEnterEvent>
+#include <QFileDialog>
+#include <QFileInfo>
+#include <QFormLayout>
+#include <QLabel>
+#include <QLineEdit>
+#include <QListWidget>
+#include <QMessageBox>
+#include <QMimeData>
+#include <QPushButton>
+#include <QTimer>
+#include <QVBoxLayout>
+#include <QtConcurrentRun>
+
+#include <algorithm>
+
+namespace somium {
+namespace {
+
+class DropTargets final : public QListWidget
+{
+public:
+    explicit DropTargets(QWidget *parent) : QListWidget(parent)
+    {
+        setAcceptDrops(true);
+        setDragDropMode(DropOnly);
+        setDropIndicatorShown(false);
+    }
+
+    std::function<void(int, const QStringList &)> enqueue;
+
+protected:
+    void dragEnterEvent(QDragEnterEvent *event) override
+    {
+        if (accepts(*event))
+            copyAction(*event);
+        else
+            event->ignore();
+    }
+
+    void dragMoveEvent(QDragMoveEvent *event) override
+    {
+        if (accepts(*event) && itemAt(event->position().toPoint())) {
+            setCurrentItem(itemAt(event->position().toPoint()));
+            copyAction(*event);
+        } else {
+            event->ignore();
+        }
+    }
+
+    void dropEvent(QDropEvent *event) override
+    {
+        const auto index = row(itemAt(event->position().toPoint()));
+        if (index < 0 || !accepts(*event)) {
+            event->ignore();
+            return;
+        }
+        QStringList paths;
+        for (const auto &url : event->mimeData()->urls()) {
+            if (url.isLocalFile())
+                paths.append(url.toLocalFile());
+        }
+        copyAction(*event);
+        QTimer::singleShot(0, this, [this, index, paths] { enqueue(index, paths); });
+    }
+
+private:
+    bool accepts(const QDropEvent &event) const
+    {
+        return count() > 0 && event.possibleActions().testFlag(Qt::CopyAction) && event.mimeData()->hasUrls();
+    }
+
+    static void copyAction(QDropEvent &event)
+    {
+        event.setDropAction(Qt::CopyAction);
+        event.accept();
+    }
+};
+
+QString tr(const char *text)
+{
+    return QCoreApplication::translate("BatchDock", text);
+}
+
+std::optional<BatchTarget> targetDialog(QWidget *parent, BatchTarget target, bool add)
+{
+    QDialog dialog(parent);
+    dialog.setWindowTitle(add ? tr("Add Batch Target") : tr("Edit Batch Target"));
+    dialog.resize(465, 0);
+    auto *form = new QFormLayout(&dialog);
+    auto *name = new QLineEdit(target.name, &dialog);
+    name->setMaxLength(200);
+    form->addRow(tr("&Name"), name);
+    auto *directory = new QLineEdit(QDir::toNativeSeparators(target.directory), &dialog);
+    auto *browse = new QPushButton(tr("Browse…"), &dialog);
+    auto *folderLine = new QHBoxLayout;
+    folderLine->addWidget(directory, 1);
+    folderLine->addWidget(browse);
+    form->addRow(tr("&Destination"), folderLine);
+    QObject::connect(browse, &QPushButton::clicked, &dialog, [&, directory, name] {
+        const auto folder = QFileDialog::getExistingDirectory(&dialog, tr("Choose Batch Destination"), directory->text());
+        if (!folder.isEmpty()) {
+            directory->setText(QDir::toNativeSeparators(folder));
+            if (name->text().trimmed().isEmpty())
+                name->setText(QDir(folder).dirName());
+        }
+    });
+    auto *operation = new QComboBox(&dialog);
+    operation->addItem(tr("Copy"));
+    operation->addItem(tr("Move original to Trash after verification"));
+    operation->setCurrentIndex(static_cast<int>(target.operation));
+    form->addRow(tr("&Operation"), operation);
+    auto *format = new QComboBox(&dialog);
+    format->addItem(tr("Original file format"));
+    format->addItem(tr("Convert to WAV"));
+    format->setCurrentIndex(static_cast<int>(target.format));
+    form->addRow(tr("&Format"), format);
+    auto *preset = new QPushButton(tr("WAV Preset…"), &dialog);
+    preset->setEnabled(format->currentIndex() == int(BatchFormat::Wave));
+    form->addRow(preset);
+    QObject::connect(format, &QComboBox::currentIndexChanged, preset,
+                     [preset](int choice) { preset->setEnabled(choice == int(BatchFormat::Wave)); });
+    QObject::connect(preset, &QPushButton::clicked, &dialog, [&] {
+        if (const auto selected = editClipPreset(&dialog, target.preset))
+            target.preset = *selected;
+    });
+    auto *naming = new QLineEdit(target.naming, &dialog);
+    naming->setMaxLength(250);
+    naming->setToolTip(tr("Use {name}, {parent}, and {index}. The output’s extension is added automatically."));
+    form->addRow(tr("Naming &template"), naming);
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel, &dialog);
+    form->addRow(buttons);
+    const auto validate = [name, directory, naming, buttons] {
+        buttons->button(QDialogButtonBox::Save)->setEnabled(!name->text().trimmed().isEmpty()
+            && QDir::isAbsolutePath(QDir::fromNativeSeparators(directory->text())) && !naming->text().trimmed().isEmpty());
+    };
+    QObject::connect(name, &QLineEdit::textChanged, &dialog, validate);
+    QObject::connect(directory, &QLineEdit::textChanged, &dialog, validate);
+    QObject::connect(naming, &QLineEdit::textChanged, &dialog, validate);
+    QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    validate();
+    if (dialog.exec() != QDialog::Accepted)
+        return std::nullopt;
+    target.name = name->text().trimmed();
+    target.directory = QDir::cleanPath(QDir::fromNativeSeparators(directory->text()));
+    target.naming = naming->text().trimmed();
+    target.operation = static_cast<BatchOperation>(operation->currentIndex());
+    target.format = static_cast<BatchFormat>(format->currentIndex());
+    return target;
+}
+
+} // namespace
+
+BatchDock::BatchDock(const Profile &profile, Preferences &preferences, QWidget *parent)
+    : QDockWidget(tr("Batch Targets"), parent), profile_(profile), preferences_(preferences), journal_(profile.batchJournal())
+{
+    setObjectName(QStringLiteral("batchTargets"));
+    pool_.setMaxThreadCount(1);
+    pool_.setThreadPriority(QThread::LowPriority);
+    auto *contents = new QWidget(this);
+    auto *layout = new QVBoxLayout(contents);
+    auto *targets = new DropTargets(contents);
+    targets_ = targets;
+    targets_->setAccessibleName(tr("Batch drop targets"));
+    targets->enqueue = [this](int index, const QStringList &paths) { enqueue(index, paths); };
+    layout->addWidget(targets_);
+    auto *filters = new QHBoxLayout;
+    auto *add = new QPushButton(tr("Add…"), contents);
+    edit_ = new QPushButton(tr("Edit…"), contents);
+    remove_ = new QPushButton(tr("Remove"), contents);
+    for (auto *button : {add, edit_, remove_})
+        filters->addWidget(button);
+    layout->addLayout(filters);
+    auto *queueLabel = new QLabel(tr("&Queue"), contents);
+    jobList_ = new QListWidget(contents);
+    jobList_->setAccessibleName(tr("Batch queue"));
+    jobList_->setTextElideMode(Qt::ElideMiddle);
+    queueLabel->setBuddy(jobList_);
+    layout->addWidget(queueLabel);
+    layout->addWidget(jobList_);
+    auto *controls = new QHBoxLayout;
+    retry_ = new QPushButton(tr("Run / Retry"), contents);
+    pause_ = new QPushButton(tr("Pause"), contents);
+    clear_ = new QPushButton(tr("Clear Done"), contents);
+    for (auto *button : {retry_, pause_, clear_})
+        controls->addWidget(button);
+    layout->addLayout(controls);
+    status_ = new QLabel(contents);
+    status_->setTextFormat(Qt::PlainText);
+    status_->setWordWrap(true);
+    layout->addWidget(status_);
+    setWidget(contents);
+    setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
+    connect(add, &QPushButton::clicked, this, [this] { editTarget(true); });
+    connect(edit_, &QPushButton::clicked, this, [this] { editTarget(false); });
+    connect(targets_, &QListWidget::itemDoubleClicked, this, [this] { editTarget(false); });
+    connect(targets_, &QListWidget::currentRowChanged, this, [this] { updateActions(); });
+    connect(remove_, &QPushButton::clicked, this, [this] {
+        const auto row = targets_->currentRow();
+        if (row < 0)
+            return;
+        const auto removed = preferences_.batchTargets.takeAt(row);
+        if (!profile_.savePreferences(preferences_)) {
+            preferences_.batchTargets.insert(row, removed);
+            status_->setText(tr("Could not save Batch Targets."));
+            return;
+        }
+        rebuildTargets(row);
+    });
+    connect(jobList_, &QListWidget::currentRowChanged, this, [this](int row) {
+        if (!running_ && row >= 0 && row < jobs_.size())
+            status_->setText(jobs_.at(row).detail);
+        updateActions();
+    });
+    connect(retry_, &QPushButton::clicked, this, [this] {
+        const auto row = jobList_->currentRow();
+        run(true, row >= 0 && row < jobs_.size() ? QStringList{jobs_.at(row).id} : QStringList{});
+    });
+    connect(pause_, &QPushButton::clicked, this, [this] {
+        pendingDrop_ = false;
+        processing_ = false;
+        watcher_.cancel();
+        status_->setText(tr("Pausing batch work…"));
+        pause_->setEnabled(false);
+    });
+    connect(clear_, &QPushButton::clicked, this, [this] {
+        QString error;
+        if (clearCompletedBatchJobs(journal_, error))
+            run(false);
+        else
+            status_->setText(error);
+    });
+    connect(&watcher_, &QFutureWatcher<BatchResult>::progressTextChanged, this, [this](const QString &text) {
+        if (processing_ && !text.isEmpty())
+            status_->setText(text);
+    });
+    connect(&watcher_, &QFutureWatcher<BatchResult>::finished, this, [this] {
+        running_ = false;
+        processing_ = false;
+        const auto future = watcher_.future();
+        if (pendingDrop_) {
+            pendingDrop_ = false;
+            if (!future.isCanceled() && future.resultCount())
+                emit outputsChanged(future.result().directories);
+            run(true);
+        } else if (future.isCanceled()) {
+            run(false);
+        } else if (future.resultCount()) {
+            const auto result = future.result();
+            showJobs(result);
+            emit outputsChanged(result.directories);
+        } else {
+            updateActions();
+        }
+    });
+    rebuildTargets(0);
+    if (QFileInfo::exists(journal_))
+        QTimer::singleShot(0, this, [this] { run(false); });
+}
+
+BatchDock::~BatchDock()
+{
+    watcher_.cancel();
+    pool_.waitForDone();
+}
+
+void BatchDock::setLanguage(QString language)
+{
+    language_ = std::move(language);
+}
+
+void BatchDock::enqueue(int row, const QStringList &paths)
+{
+    if (row < 0 || row >= preferences_.batchTargets.size() || paths.isEmpty())
+        return;
+    const auto target = preferences_.batchTargets.at(row);
+    if (target.operation == BatchOperation::Move) {
+        QMessageBox confirm(QMessageBox::Question, tr("Move to Batch Target"),
+                            tr("Send to %1 and move verified originals to the system Trash?").arg(target.name),
+                            QMessageBox::Yes | QMessageBox::Cancel, this);
+        confirm.setTextFormat(Qt::PlainText);
+        confirm.setDefaultButton(QMessageBox::Cancel);
+        if (confirm.exec() != QMessageBox::Yes)
+            return;
+    }
+    QString error;
+    if (!enqueue(target, paths, error))
+        status_->setText(error);
+}
+
+bool BatchDock::enqueue(const BatchTarget &target, const QStringList &paths, QString &error)
+{
+    if (!enqueueBatch(journal_, target, paths, error))
+        return false;
+    if (running_)
+        pendingDrop_ = true;
+    else
+        run(true);
+    return true;
+}
+
+void BatchDock::editTarget(bool add)
+{
+    const auto row = targets_->currentRow();
+    if (!add && row < 0)
+        return;
+    BatchTarget initial;
+    initial.preset = preferences_.clipPreset;
+    const auto edited = targetDialog(this, add ? initial : preferences_.batchTargets.at(row), add);
+    if (!edited)
+        return;
+    const auto previous = preferences_.batchTargets;
+    if (add)
+        preferences_.batchTargets.append(*edited);
+    else
+        preferences_.batchTargets[row] = *edited;
+    if (!profile_.savePreferences(preferences_)) {
+        preferences_.batchTargets = previous;
+        status_->setText(tr("Could not save Batch Targets."));
+        return;
+    }
+    rebuildTargets(add ? preferences_.batchTargets.size() - 1 : row);
+}
+
+void BatchDock::rebuildTargets(int row)
+{
+    targets_->clear();
+    for (const auto &target : preferences_.batchTargets) {
+        auto *item = new QListWidgetItem(target.name, targets_);
+        item->setToolTip(QDir::toNativeSeparators(target.directory));
+    }
+    if (targets_->count())
+        targets_->setCurrentRow(qMin(row, targets_->count() - 1));
+    updateActions();
+}
+
+void BatchDock::updateActions()
+{
+    const bool selectedTarget = targets_->currentRow() >= 0;
+    edit_->setEnabled(selectedTarget);
+    remove_->setEnabled(selectedTarget);
+    const auto row = jobList_->currentRow();
+    const bool waiting = std::any_of(jobs_.cbegin(), jobs_.cend(), [](const BatchJob &job) {
+        return job.state == BatchState::Waiting;
+    });
+    retry_->setEnabled(!running_ && (waiting || (row >= 0 && row < jobs_.size()
+        && jobs_.at(row).state != BatchState::Finished)));
+    pause_->setEnabled(processing_);
+    clear_->setEnabled(!running_ && std::any_of(jobs_.cbegin(), jobs_.cend(), [](const BatchJob &job) {
+        return job.state == BatchState::Finished;
+    }));
+}
+
+void BatchDock::run(bool processWaiting, const QStringList &retryIds)
+{
+    if (running_)
+        return;
+    running_ = true;
+    processing_ = processWaiting || !retryIds.isEmpty();
+    if (processWaiting)
+        status_->setText(tr("Processing queued files…"));
+    updateActions();
+    watcher_.setFuture(QtConcurrent::run(&pool_, &runBatchQueue, journal_, preferences_, language_, retryIds, processWaiting));
+}
+
+void BatchDock::showJobs(const BatchResult &result)
+{
+    const auto row = jobList_->currentRow();
+    const auto selected = row >= 0 && row < jobs_.size() ? jobs_.at(row).id : QString{};
+    jobList_->clear();
+    jobs_ = result.jobs;
+    int nextRow = -1;
+    for (const auto &job : std::as_const(jobs_)) {
+        QString state;
+        switch (job.state) {
+        case BatchState::Waiting: state = tr("Waiting"); break;
+        case BatchState::Finished: state = tr("Done"); break;
+        case BatchState::Paused: state = tr("Interrupted"); break;
+        case BatchState::Failed: state = tr("Failed"); break;
+        }
+        if (job.id == selected || (nextRow < 0 && job.state != BatchState::Finished))
+            nextRow = jobList_->count();
+        auto *item = new QListWidgetItem(tr("%1 · %2 · %3/%4")
+            .arg(job.target, state).arg(job.completed).arg(job.total), jobList_);
+        item->setToolTip(job.detail);
+    }
+    status_->setText(result.error);
+    if (nextRow >= 0) {
+        jobList_->setCurrentRow(nextRow);
+        if (!result.error.isEmpty())
+            status_->setText(result.error);
+    }
+    updateActions();
+}
+
+} // namespace somium
