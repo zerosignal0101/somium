@@ -2,14 +2,28 @@ cmake_minimum_required(VERSION 3.25)
 
 project(Somium VERSION 0.1.0 LANGUAGES C CXX)
 
-find_package(Qt6 6.8 REQUIRED COMPONENTS Core)
+include(CTest)
+
+find_package(Threads REQUIRED)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Multimedia)
+include(cmake/LibEbur128.cmake)
+include(cmake/SignalsmithStretch.cmake)
 qt_standard_project_setup(REQUIRES 6.8)
 
 add_library(somium_audio_core STATIC
+    src/audio/clip.cpp
     src/audio/decoder.cpp
+    src/audio/loudness.cpp
     src/audio/midifile.cpp
+    src/audio/monitor.cpp
     src/audio/peaks.cpp
+    src/audio/playback.cpp
+    src/audio/pitchspeed.cpp
+    src/audio/recording.cpp
+    src/audio/spectrum.cpp
+    src/audio/stagedasset.cpp
     src/metadata/aiffmarkers.cpp
+    src/metadata/clipmetadata.cpp
     src/metadata/export.cpp
     src/metadata/filemetadata.cpp
     src/metadata/soundminer.cpp
@@ -19,9 +33,15 @@ add_library(somium_audio_core STATIC
 target_include_directories(somium_audio_core PUBLIC src)
 target_compile_features(somium_audio_core PUBLIC cxx_std_20)
 set_target_properties(somium_audio_core PROPERTIES CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
-target_link_libraries(somium_audio_core PUBLIC Qt6::Core)
+target_link_libraries(somium_audio_core PUBLIC Qt6::Core PRIVATE somium_ebur128 somium_stretch Threads::Threads)
 
-add_library(somium_media MODULE src/audio/ffmpegdecoder.cpp src/metadata/smed.cpp)
+add_library(somium_audio MODULE src/audio/qtoutput.cpp)
+target_include_directories(somium_audio PRIVATE src)
+target_compile_features(somium_audio PRIVATE cxx_std_20)
+set_target_properties(somium_audio PROPERTIES CXX_EXTENSIONS OFF PREFIX "")
+target_link_libraries(somium_audio PRIVATE Qt6::Multimedia)
+
+add_library(somium_media MODULE src/audio/ffmpegdecoder.cpp src/audio/ffmpegwriter.cpp src/metadata/smed.cpp)
 target_include_directories(somium_media PRIVATE src)
 target_compile_features(somium_media PRIVATE cxx_std_20)
 set_target_properties(somium_media PROPERTIES CXX_EXTENSIONS OFF PREFIX "")
@@ -50,4 +70,34 @@ if(WIN32)
 else()
     pkg_check_modules(FLUIDSYNTH REQUIRED IMPORTED_TARGET fluidsynth>=2.2)
     target_link_libraries(somium_midi PRIVATE PkgConfig::FLUIDSYNTH)
+endif()
+
+if(BUILD_TESTING)
+    add_executable(somium_audio_test tests/audio.cpp)
+    set_target_properties(somium_audio_test PROPERTIES CXX_EXTENSIONS OFF)
+    target_link_libraries(somium_audio_test PRIVATE somium_audio_core)
+    add_dependencies(somium_audio_test somium_audio somium_media somium_midi)
+
+    add_test(NAME app.audio COMMAND somium_audio_test)
+    add_test(NAME app.media.ape_tracker COMMAND somium_audio_test
+        --ape-tracker "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/pulses.ape.b64")
+    set_tests_properties(app.audio app.media.ape_tracker PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+        ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
+        TIMEOUT 20
+    )
+    find_program(FFMPEG_CLI ffmpeg)
+    if(FFMPEG_CLI)
+        add_test(NAME app.media COMMAND somium_audio_test --media "${FFMPEG_CLI}")
+        set_tests_properties(app.media PROPERTIES
+            ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
+            TIMEOUT 45
+        )
+    endif()
+endif()
+
+if(MSVC)
+    if(BUILD_TESTING)
+        target_compile_options(somium_audio_test PRIVATE /utf-8)
+    endif()
 endif()
