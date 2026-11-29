@@ -5,12 +5,13 @@ project(Somium VERSION 0.1.0 LANGUAGES C CXX)
 include(CTest)
 
 find_package(Threads REQUIRED)
-find_package(Qt6 6.8 REQUIRED COMPONENTS Multimedia)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Gui Multimedia Sql)
 include(cmake/LibEbur128.cmake)
 include(cmake/SignalsmithStretch.cmake)
 qt_standard_project_setup(REQUIRES 6.8)
 
 add_library(somium_audio_core STATIC
+    src/audio/acoustics.cpp
     src/audio/clip.cpp
     src/audio/decoder.cpp
     src/audio/loudness.cpp
@@ -88,11 +89,18 @@ if(BUILD_TESTING)
     target_link_libraries(somium_audio_test PRIVATE somium_audio_core)
     add_dependencies(somium_audio_test somium_audio somium_media somium_midi)
 
+    add_executable(somium_search_test tests/search.cpp src/library/directory.cpp src/platform/libraryvolumes.cpp src/search/libraryindex.cpp
+        src/search/query.cpp src/storage/usertags.cpp src/ui/filefiltermodel.cpp src/ui/filemodel.cpp)
+    set_target_properties(somium_search_test PROPERTIES CXX_EXTENSIONS OFF)
+    target_link_libraries(somium_search_test PRIVATE somium_audio_core Qt6::Gui Qt6::Sql)
+    add_dependencies(somium_search_test somium_media)
+
     add_test(NAME app.metadata COMMAND somium_metadata_test)
     add_test(NAME app.audio COMMAND somium_audio_test)
     add_test(NAME app.media.ape_tracker COMMAND somium_audio_test
         --ape-tracker "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/pulses.ape.b64")
-    set_tests_properties(app.audio app.media.ape_tracker app.metadata PROPERTIES
+    add_test(NAME app.search COMMAND somium_search_test)
+    set_tests_properties(app.audio app.media.ape_tracker app.metadata app.search PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
         ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
         TIMEOUT 20
@@ -116,5 +124,6 @@ if(MSVC)
     if(BUILD_TESTING)
         target_compile_options(somium_metadata_test PRIVATE /utf-8)
         target_compile_options(somium_audio_test PRIVATE /utf-8)
+        target_compile_options(somium_search_test PRIVATE /utf-8)
     endif()
 endif()
