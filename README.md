@@ -1,0 +1,101 @@
+# Somium
+
+Somium is a local desktop audio player, sample browser, and search workbench for Windows and Ubuntu.
+
+- [Technical specification](SPEC.md) defines the product behavior and milestone acceptance gates.
+- [Development plan](docs/development.md) defines the repository layout, M0 work order, and verification approach.
+
+## Build and run
+
+Use CMake 3.25+, Ninja, C and C++20 compilers, a matching Qt 6.8+ SDK with Qt Widgets, Qt SQL's SQLite driver, and Qt Multimedia (`qtmultimedia`), and FFmpeg 6.1+ development libraries with the `libopenmpt` demuxer. On Ubuntu, install `libasound2-dev` for MIDI input and `libxcb1-dev x11proto-dev` for X11 shortcuts. CMake downloads pinned libebur128 and Signalsmith Stretch dependencies. It uses an installed HarfBuzz CMake package when available or builds the pinned HarfBuzz source.
+
+On Ubuntu, install the Qt SDK's graphics development dependencies plus `pkg-config libavformat-dev libavcodec-dev libavutil-dev libswresample-dev libfluidsynth-dev libpipewire-0.3-dev libjack-jackd2-dev`. Install `ffmpeg` to run the generated format fixtures.
+
+```sh
+cmake --preset debug -DCMAKE_PREFIX_PATH="<path to Qt SDK kit>"
+cmake --build --preset debug
+ctest --preset debug
+```
+
+On Windows, use a Visual Studio Developer PowerShell and the matching MSVC Qt kit. For x64, run `vcpkg install "ffmpeg[core,avformat,avcodec,openmpt,swresample]:x64-windows" "fluidsynth:x64-windows"` and pass `"-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows` when configuring. Put the Qt kit's `bin` directory on `PATH` before running CTest or the application.
+
+Run `build/debug/somium` on Ubuntu or `.\build\debug\somium.exe` on Windows. The `release` preset writes to `build/release`. Keep the media, audio, and MIDI modules beside the executable, including the built Linux output modules.
+
+On Ubuntu, choose an audio backend in **Preferences → Playback**. **Automatic** tries native PipeWire first and uses Qt Multimedia if PipeWire cannot open a route. **ALSA (direct)** opens a PCM such as `hw:PCH,0` and defaults to the first ALSA card. Use `aplay -l` to list hardware playback devices. **JACK** uses the running server's sample rate and connects its output ports to the first available physical playback ports. You can reroute them in the JACK graph. Explicit backend selections report setup errors in the status bar.
+
+On Windows, keep `somium_wasapi.dll` and `somium_directsound.dll` beside the executable. **Automatic** tries WASAPI shared on the Windows default playback device and uses Qt Multimedia if native setup fails. **WASAPI exclusive** requests direct access to that device and prefers the source sample rate. If Windows denies access, release the device in the other application, enable exclusive access in Windows sound settings, or choose shared mode. **DirectSound** offers a stereo PCM 16-bit compatibility path to the default playback device. Set `SOMIUM_AUDIO_BACKEND` to `wasapi-shared`, `wasapi-exclusive`, or `directsound` to override the saved choice on Windows.
+
+To build **ASIO** support on Windows, obtain the SDK from Steinberg and pass `-DSOMIUM_ASIO_SDK="<path to unpacked ASIOSDK>"` when configuring. Keep `somium_asio.dll` beside the executable. Under **Preferences → Playback**, select **ASIO** and choose an installed driver. Somium plays through its first two outputs, or one output on a mono device. Set `SOMIUM_AUDIO_BACKEND=asio` to select it for one process and `SOMIUM_ASIO_DRIVER` to override the driver with its registry name.
+
+The status bar shows the active backend. **Monitor → Audio Output Details…** shows the device or ports, sample rate, channel count, and any rate conversion or fallback. `SOMIUM_AUDIO_BACKEND=qt`, `pipewire`, `alsa`, or `jack` overrides the saved choice for that process. `SOMIUM_ALSA_PCM` overrides the ALSA PCM. The CMake options `SOMIUM_PIPEWIRE` and `SOMIUM_JACK` can disable the corresponding modules.
+
+To audition `.mid` and `.midi` files, choose an `.sf2` bank on the **Playback** tab in **Preferences**. Automatic mode looks for `default-GM.sf2` beside the executable and then for the system General MIDI bank on Ubuntu. Install `timgm6mb-soundfont` on Ubuntu to supply a system bank. The metadata inspector shows track details and cue labels even before a bank is configured.
+
+Choose a folder in the tree or enter its path. **Include subfolders** lists files recursively. Press `Ctrl+F` for the local filter. Try `ext:wav -music` or `desc:"metal scrape" hz:>=96000`. **Dim Nonmatches** keeps the folder context visible. Press `Down` to audition the first match, use the arrow keys to move between matches, and press `Tab` to return to the search box. Right-click a table header to manage columns and apply a preset.
+
+Choose the folder scan mode from the status bar. **Detail** lists basic fields first, then reads and caches tags in the background. **Cache** opens the saved snapshot for the folder and recursion setting. Use **Refresh** to populate or update it. **Bullet** reads names and filesystem attributes for deep folders. Use **Refresh Selected Metadata** to inspect specific files or **Rescan Folder and Metadata** to re-read every file. The same status-bar menu can pause or throttle folder and index workers.
+
+Press `Ctrl+K` to search across indexed folders. Choose roots from **Index Folders**. The SQLite index keeps cached metadata when a root goes offline. Try `(laser | plasma) impact` or combine **Facets** for channels, format class, duration, sample rate, and description. Use **Saved Searches** to store or reopen the current query and its facets.
+
+Offline results can still be searched, inspected, and exported as metadata. When a recognized volume returns, Somium refreshes the affected results and uses its new mount path if it moved.
+
+Use **Edit User Tags** from the file menu for the current selection, then search with `tag:"Foley Kit"`. Somium also infers keywords from filenames, folders, descriptions, and duration. Enable **Analyze Acoustics for Similarity Search** in **Index Folders** to search for keywords such as `tag:bright` or use **Find Similar Sounds** from a file’s context menu.
+
+Open **Selection → Instant Mapping** to audition files or temporary slices from the keyboard or a MIDI controller. Choose a MIDI input and first note in the mapping dialog. The displayed letter keys work while the dialog is open.
+
+### Theme packs
+
+Choose **View → Theme → Import Theme Pack** to install and apply a JSON palette. Use the following fields. Colors are opaque `#RRGGBB`, with at least 4.5:1 contrast for standard and selected text.
+
+```json
+{
+  "version": 1,
+  "name": "Slate",
+  "colors": {
+    "window": "#171c23",
+    "panel": "#10141a",
+    "alternate": "#1c222a",
+    "text": "#f1f4f8",
+    "muted": "#aeb8c6",
+    "selection": "#91c5ee",
+    "selection_text": "#102331",
+    "accent": "#8ac5f7",
+    "outline": "#708299",
+    "marker": "#d0a2f0"
+  }
+}
+```
+
+Click an audio file to audition it. Supported formats include WAV, AIFF, FLAC, MP3, Ogg/Vorbis, Opus, AAC/M4A, ALAC, WavPack, APE, TTA, WMA, DSF and uncompressed DFF, and MOD, XM, IT, and S3M tracker modules. Somium can also audition the audio stream in MP4, MKV, and WebM files. **Playback → Double-click to Audition** changes the mouse behavior. The waveform supports click-to-seek, a time tooltip, and separate or merged channels. Use **Loop** to repeat the file or **Set A** and **Set B** to repeat a section. The volume control responds to the wheel and resets with a middle click. **Playback → After Track Ends** controls whether playback stops, advances, repeats the list, or shuffles.
+
+The transport’s **Monitor** menu offers mono sum, L–R difference, mid/side monitoring, per-channel polarity, headphone crossfeed, and Dim with a saved −12 or −20 dB level. Enable **Direct Multichannel** when the file and output device have matching speaker layouts. **Solo Source Channel** auditions one channel. **Show Loudness Meter** displays momentary, short-term, and integrated loudness, loudness range, maximum true peak, and stereo phase correlation. The panel measures playback after monitoring and volume. Use **Reset Meter** to start a fresh measurement.
+
+Open **Pitch / Speed** to change pitch in semitones and cents and set an independent playback speed. Scroll or middle-drag a value to adjust it. **Lock Across Files** keeps the settings when you switch files. **Apply to Exports** renders the current pitch and speed into crops, slices, and selection drag-out.
+
+Click **Record Playback** while a track is playing to capture its rendered audio. Use the arrow beside the button to choose a folder or switch between 32-bit float WAV and 24-bit FLAC. Click **Stop Recording** to save, or let playback finish. Pause holds the recording until playback resumes. The saved file includes loop repeats and the active pitch, speed, monitoring, and volume settings.
+
+Use the visualization picker to switch between Waveform, Spectrum, and Musical Spectrum. Over the waveform, scroll to zoom horizontally, middle-drag to zoom vertically, and `Shift`-drag to make a selection. Use `Shift`-right-click to clear the selection or **Selection → Restore Previous Selection** to recover its previous bounds. `Alt`-click adds temporary slices. The **Selection** menu also provides snapping, selection looping, quick crop, and slice export.
+
+To extract a selection, drag its lower-right handle or choose **Quick Crop**. **Quick Crop to Folder…** lets you choose the destination. **Export All Slices** creates one WAV per segment in the source file's folder. **Selection → WAV Export Preset…** sets the encoding (16-bit PCM, 24-bit PCM, or 32-bit float), sample rate, channel layout (source, mono, or stereo), and whether to retain supported tags and cues. The default is 24-bit PCM at the source rate and channel layout, with metadata stripped. A successful drag keeps the generated WAV in Somium’s temporary directory so the destination can read it.
+
+Open **View → Batch Targets** to pin a project folder or drive. Add a target, choose original-format copying or WAV conversion, and drag table rows or a folder tree entry onto it. Folder drops flatten supported audio files from subfolders. Use `{name}`, `{parent}`, and `{index}` in the naming template. Confirm a move to send each original to the system Trash after its output is verified. The queue survives relaunch. Select a stopped or failed job and use **Run / Retry** to resume it.
+
+Launching Somium again recalls the existing window. Pass one or more file paths to open them in the table, or pass `--toggle` to toggle a window when a tray icon is available. The **View** menu controls tray residence and opt-in startup at login. `Ctrl+Q` quits completely.
+
+Run `somium --portable` from a writable installation to keep preferences, the library index, and caches under `SomiumData` beside the executable. Use the same `--portable` argument in any launcher for that profile. In GNOME or KDE, bind a desktop custom shortcut to the executable with `--toggle` to recall it. **View → Borderless Window** switches the application frame.
+
+Before moving a profile between Windows and Ubuntu, add the corresponding library roots in **Preferences → Path Aliases**. For example, map `D:/Sounds` to `/media/Sounds`. On launch Somium remaps saved folders, including favorites, index roots, and batch presets, then reconciles the library using local paths.
+
+Use **Favorites** above the folder tree to save and reopen folders. `F5` refreshes the list, `Shift+F5` rereads selected metadata, and `Ctrl+F5` rescans the folder and its metadata. The file table supports `F2` rename, `Delete` to move to Trash, and the standard cut, copy, and paste shortcuts. Use **File → Paste Files into This Folder** when the destination is empty. Paste runs through Batch Targets with collision-safe filenames and a retryable queue.
+
+Open **File → Preferences** to configure UI and numeric fonts, weight, point size, row density, and the ordered font fallback list. Select a CJK locale for Han glyphs in the file table and metadata inspector. For browsing with Simplified Chinese glyphs, install a suitable font such as Noto Sans CJK SC and select **Simplified Chinese**.
+
+In **Preferences → Shortcuts**, select an action to change, clear, or restore its key. Changes apply when saved and are stored in the current profile. **Global recall** is optional and uses one key with Ctrl, Alt, or the system key. On Wayland, the desktop portal manages the assigned key and may ask for approval. If that portal is unavailable, bind `somium --toggle` in the desktop’s keyboard settings.
+
+Select a file and press `F4` to open **Metadata**. The inspector reads stream properties, decoder tags, WAV-family RIFF INFO, BWF, iXML, Soundminer, and ACID tags, and Apple Loop fields from AIFF. Apple Loop transients appear on the waveform with cue markers. Set a global or folder-specific fallback on the **Metadata** preferences tab for ambiguous legacy tags. Double-click a value to copy it, or press `Ctrl+C` to copy selected fields with their names. `Alt`-click a searchable value or choose **Search for This Value** in its context menu to add it to the current query.
+
+In the file list, right-click to copy the cell, copy one file's metadata, or copy or export selected rows as TSV, CSV, JSON, or Markdown. `Ctrl+A` selects the current matches. `Ctrl+Alt+C` defaults to copying the visible columns as TSV in table order.
+
+Open **Preferences → Metadata → Metadata Export Presets** to save an ordered field set or a custom template. For a field set, choose a format and enter keys such as `file_name, hz, description, full_path`. Leave the field set empty to use the visible columns. A template such as `{file_name} | {hz} Hz | {duration} s | {description}` renders once for each selected file. Missing values render as empty text. Use `{{` and `}}` for literal braces. Find the presets under **Batch Copy Metadata** and **Export Metadata…**, or select a **Quick copy** preset for `Ctrl+Alt+C`.
+
+CTest covers startup, IPC, rendering, locale-specific glyphs, metadata, decoder fixtures, waveform caching, filtering, and batch recovery. The [development plan](docs/development.md) records qualification results and open gates.
