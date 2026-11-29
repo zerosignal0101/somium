@@ -26,6 +26,7 @@
 #include <cmath>
 #include <future>
 #include <numbers>
+#include <tuple>
 #include <vector>
 
 namespace {
@@ -1141,6 +1142,14 @@ bool exerciseAlsaOutput(const QDir &root)
     }
     return true;
 }
+#elif defined(Q_OS_WIN)
+bool exerciseWindowsOutput(const QDir &root, somium::AudioBackend backend, const QString &expectedBackend)
+{
+    const auto source = root.filePath(QStringLiteral("windows-output.wav"));
+    const auto frame = littleEndian(qint16{16384}) + littleEndian(qint16{-16384});
+    return waveFile(source, 1, 16, frame.repeated(6000))
+        && exerciseTriggeredSlice(source, {.backend = backend}, expectedBackend);
+}
 #endif
 
 bool exerciseLoudness()
@@ -1755,6 +1764,26 @@ int main(int argc, char *argv[])
         if (directory.isValid() && exerciseAlsaOutput(root))
             return 0;
         qCritical("Direct ALSA output or captured PCM verification failed.");
+        return 1;
+    }
+#elif defined(Q_OS_WIN)
+    const auto windowsOutput = arguments.indexOf(QStringLiteral("--windows-output"));
+    if (windowsOutput >= 0) {
+        const auto name = arguments.value(windowsOutput + 1);
+        const auto passed = [&](somium::AudioBackend backend, const QString &label) {
+            return directory.isValid() && exerciseWindowsOutput(root, backend, label);
+        };
+        using somium::AudioBackend;
+        const auto outputs = std::array{
+            std::tuple{"wasapi-shared", AudioBackend::WasapiShared, "WASAPI shared"},
+            std::tuple{"wasapi-exclusive", AudioBackend::WasapiExclusive, "WASAPI exclusive"},
+            std::tuple{"directsound", AudioBackend::DirectSound, "DirectSound"},
+        };
+        for (const auto &[option, backend, label] : outputs) {
+            if (name == QLatin1StringView(option) && passed(backend, QString::fromLatin1(label)))
+                return 0;
+        }
+        qCritical("Windows output fixture failed. Specify wasapi-shared, wasapi-exclusive, or directsound and provide an available endpoint.");
         return 1;
     }
 #endif

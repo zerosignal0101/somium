@@ -41,9 +41,18 @@ AudioBackend backendOverride(AudioBackend setting)
     if (value.isEmpty() && (setting == AudioBackend::Qt || setting == AudioBackend::PipeWire
                             || setting == AudioBackend::Alsa || setting == AudioBackend::Jack))
         return setting;
-#else
-    if (value.isEmpty() && setting == AudioBackend::Qt)
+#elif defined(Q_OS_WIN)
+    if (value == "wasapi-shared")
+        return AudioBackend::WasapiShared;
+    if (value == "wasapi-exclusive")
+        return AudioBackend::WasapiExclusive;
+    if (value == "directsound")
+        return AudioBackend::DirectSound;
+    if (value.isEmpty() && (setting == AudioBackend::Qt || setting == AudioBackend::WasapiShared
+                            || setting == AudioBackend::WasapiExclusive || setting == AudioBackend::DirectSound))
         return setting;
+#else
+    Q_UNUSED(setting);
 #endif
     return AudioBackend::Automatic;
 }
@@ -54,6 +63,9 @@ QString outputModule(AudioBackend backend)
     case AudioBackend::Alsa: return QStringLiteral("somium_alsa");
     case AudioBackend::Jack: return QStringLiteral("somium_jack");
     case AudioBackend::PipeWire: return QStringLiteral("somium_pipewire");
+    case AudioBackend::WasapiShared:
+    case AudioBackend::WasapiExclusive: return QStringLiteral("somium_wasapi");
+    case AudioBackend::DirectSound: return QStringLiteral("somium_directsound");
     case AudioBackend::Automatic:
     case AudioBackend::Qt: return QStringLiteral("somium_audio");
     }
@@ -376,6 +388,8 @@ private:
         activeBackend_ = backend;
         if (backend == AudioBackend::Alsa)
             output_->setDevice(qEnvironmentVariable("SOMIUM_ALSA_PCM", outputSettings_.alsaPcm));
+        if (backend == AudioBackend::WasapiExclusive)
+            output_->setExclusive(true);
         output_->onRouteChanged([this, source = output_.get()](bool reopen) {
             QMetaObject::invokeMethod(this, [this, source, reopen, request = request_] {
                 if (request != request_ || output_.get() != source || !decoder_ || sinkRate_ <= 0)
@@ -431,8 +445,12 @@ private:
         sinkRate_ = 0;
         const auto requested = backendOverride(outputSettings_.backend);
         if (requested == AudioBackend::Automatic) {
-#ifdef SOMIUM_HAS_PIPEWIRE
+#if defined(Q_OS_WIN)
+            constexpr auto preferred = AudioBackend::WasapiShared;
+#elif defined(SOMIUM_HAS_PIPEWIRE)
             constexpr auto preferred = AudioBackend::PipeWire;
+#endif
+#if defined(Q_OS_WIN) || defined(SOMIUM_HAS_PIPEWIRE)
             fallbackReason_.clear();
             sinkRate_ = openBackend(preferred, mask, fallbackReason_);
 #endif

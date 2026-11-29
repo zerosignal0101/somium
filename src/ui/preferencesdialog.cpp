@@ -383,7 +383,11 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
 #if defined(Q_OS_LINUX) || defined(Q_OS_WIN)
     auto *backend = new QComboBox(playbackPage);
     backend->addItem(tr("Automatic"), static_cast<int>(AudioBackend::Automatic));
-#ifdef Q_OS_LINUX
+#ifdef Q_OS_WIN
+    backend->addItem(tr("WASAPI shared"), static_cast<int>(AudioBackend::WasapiShared));
+    backend->addItem(tr("WASAPI exclusive"), static_cast<int>(AudioBackend::WasapiExclusive));
+    backend->addItem(QStringLiteral("DirectSound"), static_cast<int>(AudioBackend::DirectSound));
+#else
 #ifdef SOMIUM_HAS_PIPEWIRE
     backend->addItem(QStringLiteral("PipeWire"), static_cast<int>(AudioBackend::PipeWire));
 #endif

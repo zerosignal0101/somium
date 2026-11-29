@@ -131,7 +131,7 @@ constexpr std::array waveformSnapNames{"off", "zero_crossing", "transient"};
 constexpr std::array monitorDimNames{"-12", "-20"};
 constexpr std::array recordingFormatNames{"wav", "flac"};
 constexpr std::array folderScanNames{"detail", "cache", "bullet"};
-constexpr std::array audioBackendNames{"auto", "qt", "pipewire", "alsa", "jack"};
+constexpr std::array audioBackendNames{"auto", "qt", "pipewire", "alsa", "jack", "wasapi_shared", "wasapi_exclusive", "directsound"};
 constexpr std::array metadataFormatNames{"text", "tsv", "csv", "json", "markdown", "summary", "paths", "names", "template"};
 
 template <typename Enum, std::size_t count>
