@@ -95,12 +95,19 @@ if(BUILD_TESTING)
     target_link_libraries(somium_search_test PRIVATE somium_audio_core Qt6::Gui Qt6::Sql)
     add_dependencies(somium_search_test somium_media)
 
+    add_executable(somium_batch_test tests/batch.cpp src/library/batchqueue.cpp src/library/directory.cpp
+        src/platform/libraryvolumes.cpp src/search/query.cpp src/storage/profile.cpp src/storage/usertags.cpp)
+    set_target_properties(somium_batch_test PROPERTIES CXX_EXTENSIONS OFF)
+    target_link_libraries(somium_batch_test PRIVATE somium_audio_core Qt6::Sql)
+    add_dependencies(somium_batch_test somium_media)
+
     add_test(NAME app.metadata COMMAND somium_metadata_test)
     add_test(NAME app.audio COMMAND somium_audio_test)
     add_test(NAME app.media.ape_tracker COMMAND somium_audio_test
         --ape-tracker "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/pulses.ape.b64")
     add_test(NAME app.search COMMAND somium_search_test)
-    set_tests_properties(app.audio app.media.ape_tracker app.metadata app.search PROPERTIES
+    add_test(NAME app.batch COMMAND somium_batch_test)
+    set_tests_properties(app.audio app.media.ape_tracker app.metadata app.search app.batch PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
         ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
         TIMEOUT 20
