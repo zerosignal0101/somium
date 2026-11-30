@@ -472,11 +472,61 @@ void WaveformView::paintEvent(QPaintEvent *)
     const auto laneHeight = (height() - 18.0) / lanes;
     for (int lane = 0; lane < lanes; ++lane)
         horizontal(18 + laneHeight * (lane + 0.5), palette().mid());
-    for (int tick = 0; tick <= 20; ++tick) {
-        const qreal left = std::floor(bounds.left() + (bounds.width() - 1) * tick / 20);
-        const qreal top = std::floor(toDevice.map(QPointF(0, tick % 5 == 0 ? 6 : 12)).y());
-        const qreal bottom = std::floor(toDevice.map(QPointF(0, 18)).y());
-        painter.fillRect(fromDevice.mapRect(QRectF(left, top, 1, bottom - top)), palette().mid());
+
+    const auto plot = toDevice.mapRect(QRectF(0, 18, width(), height() - 18));
+    const int columns = qMax(1, qRound(plot.width()));
+    const auto renderRange = view_.valid() ? view_ : FrameRange{0, qMax<qint64>(1, duration_)};
+    const auto frameFraction = [&](qint64 frame) {
+        return double(frame - renderRange.first) / renderRange.length();
+    };
+    const auto frameAtTime = [&](qint64 milliseconds) {
+        if (sampleRate_ <= 0)
+            return milliseconds;
+        const auto frame = (milliseconds / 1000.0L) * sampleRate_;
+        return frame >= frames_ ? frames_ : static_cast<qint64>(std::round(frame));
+    };
+    const auto frameX = [&](qint64 frame) {
+        return std::floor(plot.left() + (columns - 1) * frameFraction(frame));
+    };
+
+    // The ruler grid shares the annotation grid, so every label sits on its mark.
+    const double visibleSeconds = sampleRate_ > 0
+        ? double(renderRange.length()) / sampleRate_
+        : double(renderRange.length()) / 1000.0;
+    const double startSeconds = sampleRate_ > 0 ? double(renderRange.first) / sampleRate_ : 0;
+    double labelStep = 0;
+    if ((duration_ > 0 || view_.valid()) && visibleSeconds > 0) {
+        static constexpr double steps[] = {0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600,
+                                           900, 1800, 3600, 7200, 14400, 43200, 86400};
+        const double target = visibleSeconds * 88.0 / qMax(1, width());
+        labelStep = steps[sizeof(steps) / sizeof(steps[0]) - 1];
+        for (double candidate : steps) {
+            if (candidate >= target) {
+                labelStep = candidate;
+                break;
+            }
+        }
+    }
+    if (labelStep > 0) {
+        const double minorStep = labelStep / 5;
+        const int firstTick = int(std::floor(startSeconds / minorStep));
+        const int lastTick = int(std::ceil((startSeconds + visibleSeconds) / minorStep));
+        for (int index = firstTick; index <= lastTick; ++index) {
+            const double seconds = index * minorStep;
+            if (seconds < startSeconds - 1e-9 || seconds > startSeconds + visibleSeconds + 1e-9)
+                continue;
+            const auto left = frameX(frameAtTime(qint64(std::llround(seconds * 1000.0))));
+            const auto top = std::floor(toDevice.map(QPointF(0, index % 5 == 0 ? 6 : 12)).y());
+            const auto bottom = std::floor(toDevice.map(QPointF(0, 18)).y());
+            painter.fillRect(fromDevice.mapRect(QRectF(left, top, 1, bottom - top)), palette().mid());
+        }
+    } else {
+        for (int tick = 0; tick <= 20; ++tick) {
+            const qreal left = std::floor(bounds.left() + (bounds.width() - 1) * tick / 20);
+            const qreal top = std::floor(toDevice.map(QPointF(0, tick % 5 == 0 ? 6 : 12)).y());
+            const qreal bottom = std::floor(toDevice.map(QPointF(0, 18)).y());
+            painter.fillRect(fromDevice.mapRect(QRectF(left, top, 1, bottom - top)), palette().mid());
+        }
     }
 
     // A −6 dBFS guide (half scale) gives the drawn amplitude a reference.
@@ -495,18 +545,6 @@ void WaveformView::paintEvent(QPaintEvent *)
         }
     }
 
-    const auto plot = toDevice.mapRect(QRectF(0, 18, width(), height() - 18));
-    const int columns = qMax(1, qRound(plot.width()));
-    const auto renderRange = view_.valid() ? view_ : FrameRange{0, qMax<qint64>(1, duration_)};
-    const auto frameFraction = [&](qint64 frame) {
-        return double(frame - renderRange.first) / renderRange.length();
-    };
-    const auto frameAtTime = [&](qint64 milliseconds) {
-        if (sampleRate_ <= 0)
-            return milliseconds;
-        const auto frame = (milliseconds / 1000.0L) * sampleRate_;
-        return frame >= frames_ ? frames_ : static_cast<qint64>(std::round(frame));
-    };
     const auto shadeRange = [&](FrameRange region, const QColor &shade) {
         const auto first = qMax(region.first, renderRange.first);
         const auto end = qMin(region.end, renderRange.end);
@@ -618,22 +656,8 @@ void WaveformView::paintEvent(QPaintEvent *)
         }
 
         // Sparse time labels: enough to read the span, never one per tick.
-        const double visibleSeconds = sampleRate_ > 0
-            ? double(renderRange.length()) / sampleRate_
-            : double(renderRange.length()) / 1000.0;
-        if (visibleSeconds > 0) {
-            const double startSeconds = sampleRate_ > 0 ? double(renderRange.first) / sampleRate_ : 0;
-            static constexpr double steps[] = {0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600,
-                                               900, 1800, 3600, 7200, 14400, 43200, 86400};
-            const double target = visibleSeconds * 88.0 / qMax(1, width());
-            double step = steps[sizeof(steps) / sizeof(steps[0]) - 1];
-            for (double candidate : steps) {
-                if (candidate >= target) {
-                    step = candidate;
-                    break;
-                }
-            }
-            const bool tenths = step < 1;
+        if (labelStep > 0) {
+            const bool tenths = labelStep < 1;
             auto labelFont = font();
             labelFont.setPointSizeF(qMax(6.0, labelFont.pointSizeF() - 2.0));
             auto labelColor = palette().text().color();
@@ -641,15 +665,15 @@ void WaveformView::paintEvent(QPaintEvent *)
             painter.setFont(labelFont);
             painter.setPen(labelColor);
             const QFontMetricsF metrics(labelFont);
-            const int firstIndex = int(std::ceil(startSeconds / step));
-            const int lastIndex = int(std::floor((startSeconds + visibleSeconds) / step));
+            const int firstIndex = int(std::ceil(startSeconds / labelStep));
+            const int lastIndex = int(std::floor((startSeconds + visibleSeconds) / labelStep));
             for (int index = firstIndex; index <= lastIndex; ++index) {
-                const double seconds = index * step;
-                const auto frame = frameAtTime(qint64(std::llround(seconds * 1000.0)));
-                const auto x = std::floor(plot.left() + (columns - 1) * frameFraction(frame));
+                const double seconds = index * labelStep;
+                const auto deviceX = frameX(frameAtTime(qint64(std::llround(seconds * 1000.0))));
+                const auto x = fromDevice.map(QPointF(deviceX, 0)).x();
                 const auto text = clockText(seconds, tenths);
                 const auto textWidth = metrics.horizontalAdvance(text);
-                const bool onLeft = x + 4 + textWidth > plot.right();
+                const bool onLeft = x + 4 + textWidth > width();
                 const QRectF box(onLeft ? x - 4 - textWidth : x + 4, 0, textWidth, 16);
                 painter.drawText(box, Qt::AlignLeft | Qt::AlignVCenter, text);
             }
