@@ -1,6 +1,7 @@
 #include "ui/waveformview.h"
 
 #include <QApplication>
+#include <QFontMetricsF>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QToolTip>
@@ -11,6 +12,20 @@
 
 namespace somium {
 namespace {
+
+QString clockText(double seconds, bool tenths)
+{
+    const qint64 totalMs = std::llround(seconds * 1000.0);
+    const qint64 hours = totalMs / 3600000;
+    const qint64 minutes = (totalMs / 60000) % 60;
+    const qint64 secs = (totalMs / 1000) % 60;
+    QString text = hours > 0
+        ? QStringLiteral("%1:%2:%3").arg(hours).arg(minutes, 2, 10, QLatin1Char('0')).arg(secs, 2, 10, QLatin1Char('0'))
+        : QStringLiteral("%1:%2").arg(minutes).arg(secs, 2, 10, QLatin1Char('0'));
+    if (tenths)
+        text += QStringLiteral(".%1").arg((totalMs % 1000) / 100);
+    return text;
+}
 
 qint64 roundedFrame(double fraction, qint64 frames)
 {
@@ -464,6 +479,22 @@ void WaveformView::paintEvent(QPaintEvent *)
         painter.fillRect(fromDevice.mapRect(QRectF(left, top, 1, bottom - top)), palette().mid());
     }
 
+    // A −6 dBFS guide (half scale) gives the drawn amplitude a reference.
+    constexpr double referenceAmplitude = 0.5;
+    if (duration_ > 0 || view_.valid()) {
+        QPen guidePen(palette().mid().color());
+        guidePen.setStyle(Qt::DashLine);
+        guidePen.setCosmetic(true);
+        painter.setPen(guidePen);
+        for (int lane = 0; lane < lanes; ++lane) {
+            const auto center = 18 + laneHeight * (lane + 0.5);
+            for (double polarity : {-1.0, 1.0}) {
+                const auto y = center + polarity * referenceAmplitude * laneHeight * 0.48;
+                painter.drawLine(QPointF(0, y), QPointF(width(), y));
+            }
+        }
+    }
+
     const auto plot = toDevice.mapRect(QRectF(0, 18, width(), height() - 18));
     const int columns = qMax(1, qRound(plot.width()));
     const auto renderRange = view_.valid() ? view_ : FrameRange{0, qMax<qint64>(1, duration_)};
@@ -526,6 +557,17 @@ void WaveformView::paintEvent(QPaintEvent *)
             }
         }
     }
+    if (lanes == 1 && (duration_ > 0 || view_.valid())) {
+        auto tagColor = palette().text().color();
+        tagColor.setAlpha(190);
+        painter.setPen(tagColor);
+        auto tagFont = font();
+        tagFont.setPointSizeF(qMax(6.0, tagFont.pointSizeF() - 2.5));
+        painter.setFont(tagFont);
+        const auto upper = 18 + laneHeight * 0.5 - referenceAmplitude * laneHeight * 0.48;
+        painter.drawText(QRectF(4, upper - 15, 60, 13), Qt::AlignLeft | Qt::AlignBottom, tr("−6 dB"));
+        painter.setFont(font());
+    }
     if (duration_ > 0 || view_.valid()) {
         auto guide = palette().highlight().color();
         guide.setAlpha(145);
@@ -573,6 +615,45 @@ void WaveformView::paintEvent(QPaintEvent *)
             painter.setPen(palette().highlightedText().color());
             for (int offset : {3, 6, 9})
                 painter.drawLine(handle.bottomRight() - QPointF(3, offset), handle.bottomRight() - QPointF(offset, 3));
+        }
+
+        // Sparse time labels: enough to read the span, never one per tick.
+        const double visibleSeconds = sampleRate_ > 0
+            ? double(renderRange.length()) / sampleRate_
+            : double(renderRange.length()) / 1000.0;
+        if (visibleSeconds > 0) {
+            const double startSeconds = sampleRate_ > 0 ? double(renderRange.first) / sampleRate_ : 0;
+            static constexpr double steps[] = {0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600,
+                                               900, 1800, 3600, 7200, 14400, 43200, 86400};
+            const double target = visibleSeconds * 88.0 / qMax(1, width());
+            double step = steps[sizeof(steps) / sizeof(steps[0]) - 1];
+            for (double candidate : steps) {
+                if (candidate >= target) {
+                    step = candidate;
+                    break;
+                }
+            }
+            const bool tenths = step < 1;
+            auto labelFont = font();
+            labelFont.setPointSizeF(qMax(6.0, labelFont.pointSizeF() - 2.0));
+            auto labelColor = palette().text().color();
+            labelColor.setAlpha(170);
+            painter.setFont(labelFont);
+            painter.setPen(labelColor);
+            const QFontMetricsF metrics(labelFont);
+            const int firstIndex = int(std::ceil(startSeconds / step));
+            const int lastIndex = int(std::floor((startSeconds + visibleSeconds) / step));
+            for (int index = firstIndex; index <= lastIndex; ++index) {
+                const double seconds = index * step;
+                const auto frame = frameAtTime(qint64(std::llround(seconds * 1000.0)));
+                const auto x = std::floor(plot.left() + (columns - 1) * frameFraction(frame));
+                const auto text = clockText(seconds, tenths);
+                const auto textWidth = metrics.horizontalAdvance(text);
+                const bool onLeft = x + 4 + textWidth > plot.right();
+                const QRectF box(onLeft ? x - 4 - textWidth : x + 4, 0, textWidth, 16);
+                painter.drawText(box, Qt::AlignLeft | Qt::AlignVCenter, text);
+            }
+            painter.setFont(font());
         }
     }
 }
