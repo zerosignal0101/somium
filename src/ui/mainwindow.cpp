@@ -20,6 +20,7 @@
 #include "ui/theme.h"
 #include "ui/waveformview.h"
 
+#include <QAbstractSpinBox>
 #include <QAction>
 #include <QActionGroup>
 #include <QApplication>
@@ -967,12 +968,16 @@ void MainWindow::buildUi()
 
     auto *playMenu = menuBar()->addMenu(tr("&Playback"));
     auto *playAction = new QAction(tr("Play or Pause"), this);
-    playAction->setShortcutContext(Qt::WidgetWithChildrenShortcut);
+    // Transport keys stay available while a transport control has focus. Text
+    // editors accept the shortcut override themselves, so Space still types in
+    // the search and metadata fields.
+    playAction->setShortcutContext(Qt::WindowShortcut);
     playAction->setAutoRepeat(false);
     table_->addAction(playAction);
     playMenu->addAction(playAction);
     bindShortcut(QStringLiteral("play_pause"), playAction, {QKeySequence(Qt::Key_Space)});
     connect(playAction, &QAction::triggered, this, &MainWindow::togglePlayback);
+    playPauseAction_ = playAction;
     auto *stopAction = playMenu->addAction(tr("Stop Playback"), this, &MainWindow::stopPlayback);
     bindShortcut(QStringLiteral("stop_playback"), stopAction);
     auto *doubleClick = playMenu->addAction(tr("Double-click to Audition"));
@@ -1183,6 +1188,8 @@ void MainWindow::buildTransport(QVBoxLayout *layout, QWidget *content)
     volume_->setAccessibleName(tr("Playback volume"));
     volume_->setValue(preferences_.volumeDb);
     volume_->installEventFilter(this);
+    if (auto *edit = volume_->findChild<QLineEdit *>(QString(), Qt::FindDirectChildrenOnly))
+        edit->installEventFilter(this);
     playback_->setGain(preferences_.volumeDb);
     meter_ = new QProgressBar(content);
     meter_->setRange(0, 100);
@@ -1541,6 +1548,8 @@ void MainWindow::buildPitchControls(QHBoxLayout *controls, QVBoxLayout *layout, 
         spin->setAccessibleName(name);
         spin->setToolTip(tr("Scroll or middle-drag to adjust."));
         spin->installEventFilter(this);
+        if (auto *edit = spin->findChild<QLineEdit *>(QString(), Qt::FindDirectChildrenOnly))
+            edit->installEventFilter(this);
         options->addWidget(label);
         options->addWidget(spin);
         return spin;
@@ -1673,6 +1682,22 @@ void MainWindow::changeEvent(QEvent *event)
 
 bool MainWindow::eventFilter(QObject *object, QEvent *event)
 {
+    if (event->type() == QEvent::ShortcutOverride && playPauseAction_) {
+        // A spin box forwards keys to an internal line edit that claims Space as
+        // text input even though its validator rejects it. Release the key so the
+        // window-level play/pause shortcut still fires from these controls.
+        auto *key = static_cast<QKeyEvent *>(event);
+        const auto shortcuts = playPauseAction_->shortcuts();
+        const bool spacePlays = key->key() == Qt::Key_Space && key->modifiers() == Qt::NoModifier
+            && std::any_of(shortcuts.cbegin(), shortcuts.cend(), [](const QKeySequence &sequence) {
+                   return sequence.count() == 1 && sequence[0].key() == Qt::Key_Space
+                       && sequence[0].keyboardModifiers() == Qt::NoModifier;
+               });
+        if (spacePlays && qobject_cast<QAbstractSpinBox *>(object->parent())) {
+            event->ignore();
+            return true;
+        }
+    }
     if (table_ && object == table_->viewport() && (event->type() == QEvent::DragEnter
         || event->type() == QEvent::DragMove || event->type() == QEvent::Drop)) {
         auto *drop = static_cast<QDropEvent *>(event);

@@ -222,6 +222,7 @@ private:
     QLabel *clip_;
     QProgressBar *meter_;
     QPushButton *playPause_;
+    QAction *playPauseAction_ = nullptr;
     QSpinBox *volume_ = nullptr;
     QAction *recordPlayback_ = nullptr;
     bool recording_ = false;
