@@ -144,7 +144,11 @@ struct WaveReader
         QStringList path;
         QList<WaveTag> parsed;
         QStringList trackNames;
+        QStringList locationTypes;
+        QStringList locationTimes;
+        QStringList takeTypes;
         QString currentTrack;
+        QString rootVersion;
         while (!xml.atEnd() && parsed.size() < maxTags) {
             const auto token = xml.readNext();
             if (token == QXmlStreamReader::DTD)
@@ -163,6 +167,9 @@ struct WaveReader
                 return;
             if (path.isEmpty() && name != u"BWFXML")
                 return;
+            if (path.isEmpty()) {
+                rootVersion = xml.attributes().value(QLatin1String("IXML_VERSION")).toString().trimmed();
+            }
             const char *label = nullptr;
             if (path.size() == 1) {
                 if (name == u"PROJECT") label = "Project";
@@ -170,6 +177,10 @@ struct WaveReader
                 else if (name == u"TAKE") label = "Take";
                 else if (name == u"TAPE") label = "Tape";
                 else if (name == u"NOTE") label = "Note";
+                else if (name == u"IXML_VERSION") label = "iXML Version";
+                else if (name == u"BWF_UID") label = "BWF UID";
+                else if (name == u"FAMILY_UID") label = "Family UID";
+                else if (name == u"UBITS") label = "User Bits";
             } else if (path.size() == 2 && path.last() == u"SPEED") {
                 if (name == u"MASTER_SPEED") label = "Master Speed";
                 else if (name == u"TIMECODE_RATE") label = "Timecode Rate";
@@ -178,20 +189,46 @@ struct WaveReader
                 currentTrack = xml.readElementText().trimmed();
                 continue;
             }
+            if (!label) {
+                if (name == u"LOCATION_TYPE") label = "Location Type";
+                else if (name == u"LOCATION_TIME") label = "Location Time";
+                else if (name == u"TAKE_TYPE") label = "Take Type";
+            }
             if (label) {
                 auto value = xml.readElementText().trimmed();
-                if (!value.isEmpty())
-                    parsed.append({label, std::move(value), false});
+                if (!value.isEmpty()) {
+                    if (name == u"LOCATION_TYPE")
+                        locationTypes.append(std::move(value));
+                    else if (name == u"LOCATION_TIME")
+                        locationTimes.append(std::move(value));
+                    else if (name == u"TAKE_TYPE")
+                        takeTypes.append(std::move(value));
+                    else
+                        parsed.append({label, std::move(value), false});
+                }
             } else {
                 path.append(name);
             }
         }
         if (xml.hasError())
             return;
+        if (!rootVersion.isEmpty()
+            && std::none_of(parsed.cbegin(), parsed.cend(), [](const WaveTag &field) {
+                   return QLatin1String(field.label) == QLatin1String("iXML Version");
+               }))
+            parsed.append({"iXML Version", std::move(rootVersion), false});
         for (auto &field : parsed)
             addText(field.label, std::move(field.text));
         if (!trackNames.isEmpty())
             addText("Track List", trackNames.join(u'\n'));
+        const auto addJoined = [this](const char *label, QStringList values) {
+            values.removeDuplicates();
+            if (!values.isEmpty())
+                addText(label, values.join(QStringLiteral(", ")));
+        };
+        addJoined("Location Type", std::move(locationTypes));
+        addJoined("Location Time", std::move(locationTimes));
+        addJoined("Take Type", std::move(takeTypes));
     }
 
     void cues(qint64 size)

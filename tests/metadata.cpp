@@ -2,6 +2,7 @@
 #include "audio/recording.h"
 #include "metadata/aiffmarkers.h"
 #include "metadata/export.h"
+#include "metadata/filemetadata.h"
 #include "metadata/tagencoding.h"
 #include "metadata/wavemetadata.h"
 #include "metadata/writeback.h"
@@ -184,9 +185,14 @@ bool exerciseProfessionalWaveTags(const QDir &root)
     const auto point = littleEndian(quint32{1}) + littleEndian(quint32{7}) + littleEndian(quint32{0})
         + QByteArrayLiteral("data") + littleEndian(quint64{0}) + littleEndian(quint32{240});
     const auto label = littleEndian(quint32{7}) + QStringLiteral("切片").toUtf8() + '\0';
-    const auto xml = QStringLiteral("<BWFXML><PROJECT>Film</PROJECT><SCENE>42A</SCENE><TAKE>4</TAKE>"
+    const auto xml = QStringLiteral("<BWFXML><IXML_VERSION>2.0</IXML_VERSION>"
+        "<PROJECT>Film</PROJECT><SCENE>42A</SCENE><TAKE>4</TAKE>"
+        "<BWF_UID>urn:uuid:6b3c</BWF_UID><FAMILY_UID>family-7</FAMILY_UID><UBITS>0A0B0C0D</UBITS>"
+        "<LOCATION_TYPE>Exterior</LOCATION_TYPE><LOCATION_TIME>10:31:00</LOCATION_TIME>"
+        "<TAKE_TYPE>Wild track</TAKE_TYPE>"
         "<SPEED><TIMECODE_RATE>24000/1001</TIMECODE_RATE></SPEED>"
-        "<TRACK_LIST><TRACK><NAME>左</NAME></TRACK><TRACK><NAME>右</NAME></TRACK></TRACK_LIST></BWFXML>").toUtf8();
+        "<TRACK_LIST><TRACK><NAME>左</NAME><LOCATION_TYPE>Interior</LOCATION_TYPE></TRACK>"
+        "<TRACK><NAME>右</NAME></TRACK></TRACK_LIST></BWFXML>").toUtf8();
     const auto body = QByteArrayLiteral("WAVE")
         + chunk("fmt ", QByteArray::fromHex("0100010080bb00000077010002001000"))
         + chunk("LIST", QByteArrayLiteral("adtl") + chunk("labl", label))
@@ -206,8 +212,50 @@ bool exerciseProfessionalWaveTags(const QDir &root)
         && tags.value(QStringLiteral("Scene")) == u"42A" && tags.value(QStringLiteral("Take")) == u"4"
         && tags.value(QStringLiteral("Timecode Rate")) == u"24000/1001"
         && tags.value(QStringLiteral("Track List")) == u"左\n右"
+        && tags.value(QStringLiteral("iXML Version")) == u"2.0"
+        && tags.value(QStringLiteral("BWF UID")) == u"urn:uuid:6b3c"
+        && tags.value(QStringLiteral("Family UID")) == u"family-7"
+        && tags.value(QStringLiteral("User Bits")) == u"0A0B0C0D"
+        && tags.value(QStringLiteral("Location Type")) == u"Exterior, Interior"
+        && tags.value(QStringLiteral("Location Time")) == u"10:31:00"
+        && tags.value(QStringLiteral("Take Type")) == u"Wild track"
         && tags.value(QStringLiteral("Time Reference")) == u"281474976710674"
         && tags.value(QStringLiteral("UMID")).size() == 64 && tags.value(QStringLiteral("UMID")).startsWith(u"06");
+}
+
+bool exerciseReplayGain()
+{
+    using namespace somium;
+    MediaProperties properties;
+    properties.tags = {
+        {QStringLiteral("replaygain_track_gain"), QStringLiteral("ReplayGain Track Gain"), QStringLiteral("-7.23 dB")},
+        {QStringLiteral("replaygain_track_peak"), QStringLiteral("ReplayGain Track Peak"), QStringLiteral("0.988525")},
+        {QStringLiteral("replaygain_album_gain"), QStringLiteral("ReplayGain Album Gain"), QStringLiteral("+1.50 dB")},
+        {QStringLiteral("replaygain_album_peak"), QStringLiteral("ReplayGain Album Peak"), QStringLiteral("1.2")},
+        {QStringLiteral("replaygain_reference_loudness"), QStringLiteral("ReplayGain Reference"),
+         QStringLiteral("89.0 dB")},
+        {QStringLiteral("r128_track_gain"), QStringLiteral("R128 Track Gain"), QStringLiteral("-2000")},
+        {QStringLiteral("r128_album_gain"), QStringLiteral("R128 Album Gain"), QStringLiteral("-1536")},
+    };
+    const auto fields = streamMetadata(properties);
+    const auto field = [&fields](QStringView key) -> const MetadataField * {
+        const auto match = std::find_if(fields.cbegin(), fields.cend(), [key](const MetadataField &value) {
+            return value.key == key.toString();
+        });
+        return match == fields.cend() ? nullptr : &*match;
+    };
+    const auto trackGain = field(u"replaygain_track_gain");
+    const auto trackPeak = field(u"replaygain_track_peak");
+    const auto albumGain = field(u"replaygain_album_gain");
+    const auto reference = field(u"replaygain_reference_loudness");
+    const auto r128Gain = field(u"r128_track_gain");
+    const auto r128Album = field(u"r128_album_gain");
+    return trackGain && trackPeak && albumGain && reference && r128Gain && r128Album
+        && trackGain->value.toDouble() == -7.23 && trackPeak->value.toDouble() == 0.988525
+        && albumGain->value.toDouble() == 1.5 && reference->value.toDouble() == 89.0
+        && r128Gain->value.toDouble() == -7.8125 && r128Album->value.toDouble() == -6.0
+        && metadataText(*trackGain, false).contains(u"dB") && metadataText(*trackPeak, false) == u"0.988525"
+        && metadataText(*r128Gain, false).contains(u"-7.81");
 }
 
 bool exerciseAppleLoop(const QDir &root)
@@ -840,7 +888,8 @@ int main(int argc, char *argv[])
     const QTemporaryDir directory;
     if (!directory.isValid() || !exerciseWaveTags(QDir(directory.path()))
         || !exerciseProfessionalWaveTags(QDir(directory.path())) || !exerciseAcidLoop(QDir(directory.path()))
-        || !exerciseAppleLoop(QDir(directory.path())) || !exerciseSoundminer(QDir(directory.path()))) {
+        || !exerciseAppleLoop(QDir(directory.path())) || !exerciseSoundminer(QDir(directory.path()))
+        || !exerciseReplayGain()) {
         qCritical("WAV metadata fixture failed.");
         return 1;
     }

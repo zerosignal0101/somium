@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <limits>
 
 namespace somium {
 namespace {
@@ -21,6 +22,56 @@ namespace {
 QString tr(const char *source)
 {
     return QCoreApplication::translate("FileMetadata", source);
+}
+
+double leadingNumber(QStringView text)
+{
+    qsizetype index = 0;
+    while (index < text.size() && text.at(index).isSpace())
+        ++index;
+    const auto start = index;
+    while (index < text.size()) {
+        const auto character = text.at(index);
+        if (!character.isDigit() && character != u'+' && character != u'-' && character != u'.'
+            && character != u'e' && character != u'E')
+            break;
+        ++index;
+    }
+    bool ok = false;
+    const auto value = text.sliced(start, index - start).toDouble(&ok);
+    return ok ? value : std::numeric_limits<double>::quiet_NaN();
+}
+
+void normalizeReplayGain(MetadataField &field)
+{
+    if (field.value.metaType().id() != QMetaType::QString)
+        return;
+    const auto &key = field.key;
+    const bool replayGain = key.startsWith(QLatin1String("replaygain_"));
+    const bool r128 = key.startsWith(QLatin1String("r128_"));
+    if (!replayGain && !r128)
+        return;
+    const auto text = field.value.toString();
+    if (r128) {
+        if (!key.endsWith(QLatin1String("_gain")))
+            return;
+        bool ok = false;
+        const auto raw = text.trimmed().toInt(&ok);
+        if (ok)
+            field.value = raw / 256.0;
+        return;
+    }
+    if (!key.endsWith(QLatin1String("_gain")) && !key.endsWith(QLatin1String("_peak"))
+        && !key.endsWith(QLatin1String("_loudness")))
+        return;
+    const auto number = leadingNumber(text);
+    if (!std::isnan(number))
+        field.value = number;
+}
+
+bool isReplayGainKey(const QString &key)
+{
+    return key.startsWith(QLatin1String("replaygain_")) || key.startsWith(QLatin1String("r128_"));
 }
 
 QString waveLayout(const WaveMetadata &wave)
@@ -229,6 +280,8 @@ QList<MetadataField> streamMetadata(const MediaProperties &properties)
             field.value.clear();
     }
     fields += properties.tags;
+    for (auto &field : fields)
+        normalizeReplayGain(field);
     return fields;
 }
 
@@ -250,6 +303,14 @@ QString metadataText(const MetadataField &field, bool localized)
     if (key == QStringLiteral("duration")) {
         const auto seconds = value.toLongLong() / 1000.0;
         return localized ? tr("%1 s").arg(QLocale().toString(seconds, 'f', 3)) : QString::number(seconds, 'f', 3);
+    }
+    if (isReplayGainKey(key) && value.metaType().id() == QMetaType::Double) {
+        const auto number = value.toDouble();
+        if (key.endsWith(QLatin1String("_gain")) || key.endsWith(QLatin1String("_loudness")))
+            return tr("%1 dB").arg(localized ? QLocale().toString(number, 'f', 2)
+                                             : QString::number(number, 'f', 2));
+        if (key.endsWith(QLatin1String("_peak")))
+            return localized ? QLocale().toString(number, 'f', 6) : QString::number(number, 'f', 6);
     }
     if (!localized)
         return value.toString();

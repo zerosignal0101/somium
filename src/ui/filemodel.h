@@ -26,6 +26,9 @@ public:
         Publisher, Copyright, Manufacturer, Designer, ArchivalLocation, Commissioned,
         IntegratedLoudness, LoudnessRange, MaxTruePeak, MaxMomentaryLoudness, MaxShortTermLoudness,
         Markers, MidiFormat, MidiTracks, MidiTrackDetails,
+        IxmlVersion, BwfUid, FamilyUid, Ubits, LocationType, LocationTime, TakeType,
+        ReplayGainTrackGain, ReplayGainTrackPeak, ReplayGainAlbumGain, ReplayGainAlbumPeak,
+        ReplayGainReferenceLoudness, R128TrackGain, R128AlbumGain,
         ColumnCount
     };
     enum { sortRole = Qt::UserRole + 3, categoryRole, topologyRole, offlineRole };
