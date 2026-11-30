@@ -9,7 +9,25 @@ namespace somium {
 class FileModel final : public QAbstractTableModel
 {
 public:
-    enum Column { Name, Parent, Size, Modified, Extension, Path, Duration, SampleRate, Channels, Description, ColumnCount };
+    enum Column {
+        Name, Parent, Size, Modified, Extension, Path, Duration, SampleRate, Channels, Description,
+        Title, Subtitle, OriginalTitle,
+        Artist, AlbumArtist, Composer, Lyricist, Engineer,
+        Album, OriginalAlbum, Library,
+        Genre, Category, Subcategory, Keywords, Subject, FxName, Source,
+        TrackNumber, DiscNumber, BeatCount,
+        Comment, Software,
+        Codec, BitDepth, ChannelLayout, Bitrate, Lossless,
+        Bpm, MusicalKey, Scale, RootNote, TimeSignature, LoopType,
+        Date, Year,
+        Originator, OriginatorReference, OriginationDate, OriginationTime, TimeReference, BwfVersion,
+        Umid, CodingHistory, Project, Scene, Take, Tape, IxmlNote, MasterSpeed, TimecodeRate, TimecodeFlag,
+        Microphone,
+        Publisher, Copyright, Manufacturer, Designer, ArchivalLocation, Commissioned,
+        IntegratedLoudness, LoudnessRange, MaxTruePeak, MaxMomentaryLoudness, MaxShortTermLoudness,
+        Markers, MidiFormat, MidiTracks, MidiTrackDetails,
+        ColumnCount
+    };
     enum { sortRole = Qt::UserRole + 3, categoryRole, topologyRole, offlineRole };
 
     explicit FileModel(QObject *parent = nullptr);

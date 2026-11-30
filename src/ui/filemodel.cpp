@@ -1,5 +1,7 @@
 #include "ui/filemodel.h"
 
+#include "metadata/filemetadata.h"
+
 #include <QDateTime>
 #include <QColor>
 #include <QFont>
@@ -7,6 +9,99 @@
 #include <QLocale>
 
 namespace somium {
+namespace {
+
+struct ExtraColumn
+{
+    FileModel::Column column;
+    const char *key;
+    const char *label;
+    bool numeric;
+};
+
+constexpr ExtraColumn extraColumns[] = {
+    {FileModel::Title, "title", QT_TRANSLATE_NOOP("FileModel", "Title"), false},
+    {FileModel::Subtitle, "subtitle", QT_TRANSLATE_NOOP("FileModel", "Subtitle"), false},
+    {FileModel::OriginalTitle, "original_title", QT_TRANSLATE_NOOP("FileModel", "Original Title"), false},
+    {FileModel::Artist, "artist", QT_TRANSLATE_NOOP("FileModel", "Artist"), false},
+    {FileModel::AlbumArtist, "album_artist", QT_TRANSLATE_NOOP("FileModel", "Album Artist"), false},
+    {FileModel::Composer, "composer", QT_TRANSLATE_NOOP("FileModel", "Composer"), false},
+    {FileModel::Lyricist, "lyricist", QT_TRANSLATE_NOOP("FileModel", "Lyricist"), false},
+    {FileModel::Engineer, "engineer", QT_TRANSLATE_NOOP("FileModel", "Engineer"), false},
+    {FileModel::Album, "album", QT_TRANSLATE_NOOP("FileModel", "Album"), false},
+    {FileModel::OriginalAlbum, "original_album", QT_TRANSLATE_NOOP("FileModel", "Original Album"), false},
+    {FileModel::Library, "library", QT_TRANSLATE_NOOP("FileModel", "Library"), false},
+    {FileModel::Genre, "genre", QT_TRANSLATE_NOOP("FileModel", "Genre"), false},
+    {FileModel::Category, "category", QT_TRANSLATE_NOOP("FileModel", "Category"), false},
+    {FileModel::Subcategory, "subcategory", QT_TRANSLATE_NOOP("FileModel", "Subcategory"), false},
+    {FileModel::Keywords, "keywords", QT_TRANSLATE_NOOP("FileModel", "Keywords"), false},
+    {FileModel::Subject, "subject", QT_TRANSLATE_NOOP("FileModel", "Subject"), false},
+    {FileModel::FxName, "fxname", QT_TRANSLATE_NOOP("FileModel", "Effect Name"), false},
+    {FileModel::Source, "source", QT_TRANSLATE_NOOP("FileModel", "Source"), false},
+    {FileModel::TrackNumber, "track", QT_TRANSLATE_NOOP("FileModel", "Track Number"), false},
+    {FileModel::DiscNumber, "disc", QT_TRANSLATE_NOOP("FileModel", "Disc Number"), false},
+    {FileModel::BeatCount, "beat_count", QT_TRANSLATE_NOOP("FileModel", "Beat Count"), true},
+    {FileModel::Comment, "comment", QT_TRANSLATE_NOOP("FileModel", "Comment"), false},
+    {FileModel::Software, "encoder", QT_TRANSLATE_NOOP("FileModel", "Software"), false},
+    {FileModel::Codec, "codec", QT_TRANSLATE_NOOP("FileModel", "Codec"), false},
+    {FileModel::BitDepth, "bits", QT_TRANSLATE_NOOP("FileModel", "Bit Depth"), true},
+    {FileModel::ChannelLayout, "layout", QT_TRANSLATE_NOOP("FileModel", "Channel Layout"), false},
+    {FileModel::Bitrate, "bitrate", QT_TRANSLATE_NOOP("FileModel", "Average Bitrate"), true},
+    {FileModel::Lossless, "lossless", QT_TRANSLATE_NOOP("FileModel", "Lossless"), true},
+    {FileModel::Bpm, "bpm", QT_TRANSLATE_NOOP("FileModel", "BPM"), true},
+    {FileModel::MusicalKey, "key", QT_TRANSLATE_NOOP("FileModel", "Musical Key"), false},
+    {FileModel::Scale, "scale", QT_TRANSLATE_NOOP("FileModel", "Scale"), false},
+    {FileModel::RootNote, "root_note", QT_TRANSLATE_NOOP("FileModel", "Root Note"), false},
+    {FileModel::TimeSignature, "time_signature", QT_TRANSLATE_NOOP("FileModel", "Time Signature"), false},
+    {FileModel::LoopType, "loop_type", QT_TRANSLATE_NOOP("FileModel", "Loop Type"), false},
+    {FileModel::Date, "date", QT_TRANSLATE_NOOP("FileModel", "Date"), false},
+    {FileModel::Year, "year", QT_TRANSLATE_NOOP("FileModel", "Year"), false},
+    {FileModel::Originator, "originator", QT_TRANSLATE_NOOP("FileModel", "Originator"), false},
+    {FileModel::OriginatorReference, "originator_reference", QT_TRANSLATE_NOOP("FileModel", "Originator Reference"), false},
+    {FileModel::OriginationDate, "origination_date", QT_TRANSLATE_NOOP("FileModel", "Origination Date"), false},
+    {FileModel::OriginationTime, "origination_time", QT_TRANSLATE_NOOP("FileModel", "Origination Time"), false},
+    {FileModel::TimeReference, "time_reference", QT_TRANSLATE_NOOP("FileModel", "Time Reference"), true},
+    {FileModel::BwfVersion, "bwf_version", QT_TRANSLATE_NOOP("FileModel", "BWF Version"), true},
+    {FileModel::Umid, "umid", QT_TRANSLATE_NOOP("FileModel", "UMID"), false},
+    {FileModel::CodingHistory, "coding_history", QT_TRANSLATE_NOOP("FileModel", "Coding History"), false},
+    {FileModel::Project, "project", QT_TRANSLATE_NOOP("FileModel", "Project"), false},
+    {FileModel::Scene, "scene", QT_TRANSLATE_NOOP("FileModel", "Scene"), false},
+    {FileModel::Take, "take", QT_TRANSLATE_NOOP("FileModel", "Take"), false},
+    {FileModel::Tape, "tape", QT_TRANSLATE_NOOP("FileModel", "Tape"), false},
+    {FileModel::IxmlNote, "note", QT_TRANSLATE_NOOP("FileModel", "iXML Note"), false},
+    {FileModel::MasterSpeed, "master_speed", QT_TRANSLATE_NOOP("FileModel", "Master Speed"), true},
+    {FileModel::TimecodeRate, "timecode_rate", QT_TRANSLATE_NOOP("FileModel", "Timecode Rate"), true},
+    {FileModel::TimecodeFlag, "timecode_flag", QT_TRANSLATE_NOOP("FileModel", "Timecode Flag"), false},
+    {FileModel::Microphone, "microphone", QT_TRANSLATE_NOOP("FileModel", "Microphone"), false},
+    {FileModel::Publisher, "publisher", QT_TRANSLATE_NOOP("FileModel", "Publisher"), false},
+    {FileModel::Copyright, "copyright", QT_TRANSLATE_NOOP("FileModel", "Copyright"), false},
+    {FileModel::Manufacturer, "manufacturer", QT_TRANSLATE_NOOP("FileModel", "Manufacturer"), false},
+    {FileModel::Designer, "designer", QT_TRANSLATE_NOOP("FileModel", "Designer"), false},
+    {FileModel::ArchivalLocation, "archival_location", QT_TRANSLATE_NOOP("FileModel", "Archival Location"), false},
+    {FileModel::Commissioned, "commissioned", QT_TRANSLATE_NOOP("FileModel", "Commissioned"), false},
+    {FileModel::IntegratedLoudness, "integrated_loudness", QT_TRANSLATE_NOOP("FileModel", "Integrated Loudness"), true},
+    {FileModel::LoudnessRange, "loudness_range", QT_TRANSLATE_NOOP("FileModel", "Loudness Range"), true},
+    {FileModel::MaxTruePeak, "maximum_true_peak", QT_TRANSLATE_NOOP("FileModel", "Maximum True Peak"), true},
+    {FileModel::MaxMomentaryLoudness, "maximum_momentary_loudness",
+     QT_TRANSLATE_NOOP("FileModel", "Maximum Momentary Loudness"), true},
+    {FileModel::MaxShortTermLoudness, "maximum_short_term_loudness",
+     QT_TRANSLATE_NOOP("FileModel", "Maximum Short-Term Loudness"), true},
+    {FileModel::Markers, "markers", QT_TRANSLATE_NOOP("FileModel", "Markers"), false},
+    {FileModel::MidiFormat, "midi_format", QT_TRANSLATE_NOOP("FileModel", "MIDI Format"), false},
+    {FileModel::MidiTracks, "midi_tracks", QT_TRANSLATE_NOOP("FileModel", "MIDI Tracks"), true},
+    {FileModel::MidiTrackDetails, "midi_track_details", QT_TRANSLATE_NOOP("FileModel", "MIDI Track Details"), false},
+};
+
+const ExtraColumn *extraColumn(int column)
+{
+    for (const auto &entry : extraColumns) {
+        if (static_cast<int>(entry.column) == column)
+            return &entry;
+    }
+    return nullptr;
+}
+
+} // namespace
 
 FileModel::FileModel(QObject *parent)
     : QAbstractTableModel(parent)
@@ -116,8 +211,18 @@ QVariant FileModel::data(const QModelIndex &index, int role) const
     case Description:
         return metadata ? metadata->description : QString{};
     default:
-        return {};
+        break;
     }
+
+    const auto *extra = extraColumn(index.column());
+    if (!extra || !metadata)
+        return {};
+    for (const auto &field : metadata->cachedFields) {
+        if (field.key != QLatin1String(extra->key))
+            continue;
+        return role == sortRole ? field.value : metadataText(field, true);
+    }
+    return {};
 }
 
 QVariant FileModel::headerData(int section, Qt::Orientation orientation, int role) const
@@ -147,8 +252,10 @@ QVariant FileModel::headerData(int section, Qt::Orientation orientation, int rol
     case Description:
         return tr("Description");
     default:
-        return {};
+        break;
     }
+    const auto *extra = extraColumn(section);
+    return extra ? tr(extra->label) : QString{};
 }
 
 QString FileModel::columnKey(int column)
@@ -164,13 +271,18 @@ QString FileModel::columnKey(int column)
     case SampleRate: return QStringLiteral("hz");
     case Channels: return QStringLiteral("ch");
     case Description: return QStringLiteral("description");
-    default: return {};
+    default: break;
     }
+    const auto *extra = extraColumn(column);
+    return extra ? QString::fromLatin1(extra->key) : QString{};
 }
 
 bool FileModel::isNumericColumn(int column)
 {
-    return column == Size || column == Modified || column == Duration || column == SampleRate || column == Channels;
+    if (column == Size || column == Modified || column == Duration || column == SampleRate || column == Channels)
+        return true;
+    const auto *extra = extraColumn(column);
+    return extra && extra->numeric;
 }
 
 void FileModel::setFiles(QList<AudioFile> files, QList<SearchFile> searchRows)

@@ -79,6 +79,8 @@
 #include <QWindow>
 #include <QtConcurrentRun>
 
+#include <array>
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -671,16 +673,24 @@ void MainWindow::buildUi()
     columns->setSectionResizeMode(QHeaderView::Interactive);
     columns->setSectionsMovable(true);
     columns->setSortIndicator(-1, Qt::AscendingOrder);
-    table_->setColumnWidth(FileModel::Name, 295);
+    table_->setColumnWidth(FileModel::Name, 230);
     table_->setColumnWidth(FileModel::Parent, 145);
-    table_->setColumnWidth(FileModel::Size, 90);
-    table_->setColumnWidth(FileModel::Modified, 145);
+    table_->setColumnWidth(FileModel::Size, 80);
+    table_->setColumnWidth(FileModel::Modified, 130);
     table_->setColumnWidth(FileModel::Path, 335);
-    table_->setColumnWidth(FileModel::Duration, 96);
+    table_->setColumnWidth(FileModel::Duration, 90);
     table_->setColumnWidth(FileModel::SampleRate, 120);
     table_->setColumnWidth(FileModel::Description, 280);
+    table_->setColumnWidth(FileModel::Title, 140);
+    table_->setColumnWidth(FileModel::Artist, 110);
     for (int column = FileModel::Extension; column < FileModel::ColumnCount; ++column)
         table_->setColumnHidden(column, true);
+    const std::array defaultColumns{FileModel::Name, FileModel::Size, FileModel::Duration,
+                                    FileModel::Title, FileModel::Artist, FileModel::Modified};
+    for (int column : defaultColumns)
+        table_->setColumnHidden(column, false);
+    for (int position = 0; position < int(defaultColumns.size()); ++position)
+        columns->moveSection(columns->visualIndex(defaultColumns[position]), position);
     table_->setSortingEnabled(true);
     if (!preferences_.fileColumns.isEmpty()) {
         columns->restoreState(preferences_.fileColumns);
@@ -3305,8 +3315,8 @@ void MainWindow::showColumnMenu(const QPoint &position)
 {
     auto *header = table_->horizontalHeader();
     QMenu menu(header);
-    for (int column = FileModel::Parent; column < FileModel::ColumnCount; ++column) {
-        auto *action = menu.addAction(files_->headerData(column, Qt::Horizontal, Qt::DisplayRole).toString());
+    const auto addColumnAction = [this](QMenu *target, int column) {
+        auto *action = target->addAction(files_->headerData(column, Qt::Horizontal, Qt::DisplayRole).toString());
         action->setCheckable(true);
         action->setChecked(!table_->isColumnHidden(column));
         connect(action, &QAction::toggled, this, [this, column](bool visible) {
@@ -3315,17 +3325,66 @@ void MainWindow::showColumnMenu(const QPoint &position)
             if (visible && column >= FileModel::Duration)
                 inspectFilterMetadata();
         });
+    };
+    const std::array groups{
+        std::pair{tr("Standard"), QList<int>{FileModel::Name, FileModel::Description, FileModel::Comment,
+                                             FileModel::Software}},
+        std::pair{tr("Number"), QList<int>{FileModel::TrackNumber, FileModel::DiscNumber, FileModel::BeatCount}},
+        std::pair{tr("Title"), QList<int>{FileModel::Title, FileModel::Subtitle, FileModel::OriginalTitle}},
+        std::pair{tr("Artist"), QList<int>{FileModel::Artist, FileModel::AlbumArtist, FileModel::Composer,
+                                           FileModel::Lyricist, FileModel::Engineer}},
+        std::pair{tr("Album"), QList<int>{FileModel::Album, FileModel::OriginalAlbum, FileModel::Library}},
+        std::pair{tr("Category"), QList<int>{FileModel::Genre, FileModel::Category, FileModel::Subcategory,
+                                             FileModel::Keywords, FileModel::Subject, FileModel::FxName,
+                                             FileModel::Source}},
+        std::pair{tr("File"), QList<int>{FileModel::Size, FileModel::Extension}},
+        std::pair{tr("Path"), QList<int>{FileModel::Parent, FileModel::Path}},
+        std::pair{tr("Audio Attributes"), QList<int>{FileModel::Duration, FileModel::SampleRate, FileModel::Channels,
+                                                     FileModel::BitDepth, FileModel::Codec, FileModel::ChannelLayout,
+                                                     FileModel::Bitrate, FileModel::Lossless, FileModel::LoopType}},
+        std::pair{tr("Music Attributes"), QList<int>{FileModel::Bpm, FileModel::MusicalKey, FileModel::Scale,
+                                                     FileModel::RootNote, FileModel::TimeSignature}},
+        std::pair{tr("Date and Time"), QList<int>{FileModel::Date, FileModel::Year, FileModel::Modified}},
+        std::pair{tr("BWF/iXML/CART"), QList<int>{FileModel::Originator, FileModel::OriginatorReference,
+                                                  FileModel::OriginationDate, FileModel::OriginationTime,
+                                                  FileModel::TimeReference, FileModel::BwfVersion, FileModel::Umid,
+                                                  FileModel::CodingHistory, FileModel::Project, FileModel::Scene,
+                                                  FileModel::Take, FileModel::Tape, FileModel::IxmlNote,
+                                                  FileModel::MasterSpeed, FileModel::TimecodeRate,
+                                                  FileModel::TimecodeFlag}},
+        std::pair{tr("Recording"), QList<int>{FileModel::Microphone}},
+        std::pair{tr("Origin"), QList<int>{FileModel::Publisher, FileModel::Copyright, FileModel::Manufacturer,
+                                           FileModel::Designer, FileModel::ArchivalLocation, FileModel::Commissioned}},
+        std::pair{tr("Statistics"), QList<int>{FileModel::IntegratedLoudness, FileModel::LoudnessRange,
+                                               FileModel::MaxTruePeak, FileModel::MaxMomentaryLoudness,
+                                               FileModel::MaxShortTermLoudness}},
+        std::pair{tr("Expert"), QList<int>{FileModel::Markers, FileModel::MidiFormat, FileModel::MidiTracks,
+                                           FileModel::MidiTrackDetails}},
+    };
+    for (const auto &[title, columns] : groups) {
+        auto *submenu = menu.addMenu(title);
+        for (int column : columns)
+            addColumnAction(submenu, column);
     }
     menu.addSeparator();
     auto *presets = menu.addMenu(tr("Column Presets"));
     const auto applyPreset = [this, header](int preset) {
+        const std::array defaultColumns{FileModel::Name, FileModel::Size, FileModel::Duration,
+                                        FileModel::Title, FileModel::Artist, FileModel::Modified};
         for (int column = 0; column < FileModel::ColumnCount; ++column) {
             header->moveSection(header->visualIndex(column), column);
-            const bool visible = column == FileModel::Name || column == FileModel::Parent
-                || (preset == 0 && (column == FileModel::Size || column == FileModel::Modified))
-                || (preset == 1 && (column == FileModel::Extension || column == FileModel::Path))
-                || (preset == 2 && (column == FileModel::Extension || column >= FileModel::Duration));
+            const bool visible = preset == 0
+                ? std::find(defaultColumns.cbegin(), defaultColumns.cend(), column) != defaultColumns.cend()
+                : column == FileModel::Name || column == FileModel::Parent
+                    || (preset == 1 && (column == FileModel::Extension || column == FileModel::Path))
+                    || (preset == 2 && (column == FileModel::Extension || column == FileModel::Duration
+                                        || column == FileModel::SampleRate || column == FileModel::Channels
+                                        || column == FileModel::Description));
             table_->setColumnHidden(column, !visible);
+        }
+        if (preset == 0) {
+            for (int position = 0; position < int(defaultColumns.size()); ++position)
+                header->moveSection(header->visualIndex(defaultColumns[position]), position);
         }
         table_->sortByColumn(-1, Qt::AscendingOrder);
         columnSave_->start();

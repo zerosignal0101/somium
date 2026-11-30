@@ -135,8 +135,12 @@ bool FileFilterModel::lessThan(const QModelIndex &left, const QModelIndex &right
 {
     const auto first = left.data(sortRole());
     const auto second = right.data(sortRole());
-    if (FileModel::isNumericColumn(left.column()))
+    if (FileModel::isNumericColumn(left.column())) {
+        if (first.metaType().id() == QMetaType::Double || second.metaType().id() == QMetaType::Double
+            || first.metaType().id() == QMetaType::Float || second.metaType().id() == QMetaType::Float)
+            return first.toDouble() < second.toDouble();
         return first.toLongLong() < second.toLongLong();
+    }
     return collator_.compare(first.toString(), second.toString()) < 0;
 }
 
