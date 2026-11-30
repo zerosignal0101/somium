@@ -321,6 +321,7 @@ signals:
     void opened(quint64 request, int rate, int channels, int bits, qint64 duration, qint64 frames);
     void outputRoutingChanged(quint64 request, int channels, const QString &description, const QString &backend);
     void progress(quint64 request, qint64 position, float peak, bool clipped);
+    void channelPeaks(quint64 request, const QList<float> &peaks);
     void spectrumChanged(quint64 request, const SpectrumFrame &spectrum);
     void loudnessChanged(quint64 request, const LoudnessFrame &loudness);
     void started(quint64 request);
@@ -500,6 +501,7 @@ private:
         submitted_ = 0;
         ticks_ = 0;
         meterPeak_ = 0;
+        channelPeak_ = QList<float>(stream_.channels, 0.0f);
         reportedFirst_ = false;
         paused_ = paused;
         buffer_.resize(sourceBlock * stream_.channels);
@@ -633,6 +635,10 @@ private:
         }
         const auto *samples = buffer_.data() + (frame - readFirst_) * stream_.channels;
         const auto fade = selectionGain(frame);
+        if (channelPeak_.size() != stream_.channels)
+            channelPeak_ = QList<float>(stream_.channels, 0.0f);
+        for (int channel = 0; channel < stream_.channels; ++channel)
+            channelPeak_[channel] = qMax(channelPeak_[channel], std::abs(samples[channel] * fade * gain_));
         const int solo = monitorSettings_.soloChannel < stream_.channels ? monitorSettings_.soloChannel : -1;
         if (mixChannels_ > 2) {
             for (int channel = 0; channel < mixChannels_; ++channel)
@@ -846,6 +852,8 @@ private:
         if (++ticks_ >= 5) {
             ticks_ = 0;
             emit progress(request_, millisecondsAt(playheadFrame(), stream_.rate), meterPeak_, meterPeak_ > 1.0f);
+            emit channelPeaks(request_, channelPeak_);
+            std::fill(channelPeak_.begin(), channelPeak_.end(), 0.0f);
             meterPeak_ = 0;
         }
     }
@@ -898,6 +906,7 @@ private:
     int ticks_ = 0;
     float gain_ = 1;
     float meterPeak_ = 0;
+    QList<float> channelPeak_;
     bool loop_ = false;
     bool selectionLoop_ = false;
     bool oneShot_ = false;
@@ -949,6 +958,7 @@ PlaybackWorker *Playback::worker()
         connect(worker_, &PlaybackWorker::opened, this, &Playback::opened);
         connect(worker_, &PlaybackWorker::outputRoutingChanged, this, &Playback::outputRoutingChanged);
         connect(worker_, &PlaybackWorker::progress, this, &Playback::progress);
+        connect(worker_, &PlaybackWorker::channelPeaks, this, &Playback::channelPeaks);
         connect(worker_, &PlaybackWorker::spectrumChanged, this, &Playback::spectrumChanged);
         connect(worker_, &PlaybackWorker::loudnessChanged, this, &Playback::loudnessChanged);
         connect(worker_, &PlaybackWorker::started, this, &Playback::started);

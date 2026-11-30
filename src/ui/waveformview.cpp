@@ -342,6 +342,10 @@ void WaveformView::mousePressEvent(QMouseEvent *event)
 
 void WaveformView::mouseMoveEvent(QMouseEvent *event)
 {
+    if (event->position().x() != hoverX_) {
+        hoverX_ = event->position().x();
+        update();
+    }
     if (gesture_ == Gesture::ClipDrag) {
         if (!clipDragRequested_ && (event->position() - clipDragStart_).manhattanLength() >= QApplication::startDragDistance()) {
             clipDragRequested_ = true;
@@ -424,6 +428,15 @@ void WaveformView::wheelEvent(QWheelEvent *event)
     const auto first = qBound<qint64>(0, frameAt(event->position().x()) - roundedFrame(fraction, length), frames_ - length);
     changeView({first, first + length});
     event->accept();
+}
+
+void WaveformView::leaveEvent(QEvent *event)
+{
+    if (hoverX_ >= 0) {
+        hoverX_ = -1;
+        update();
+    }
+    QWidget::leaveEvent(event);
 }
 
 void WaveformView::paintEvent(QPaintEvent *)
@@ -538,6 +551,16 @@ void WaveformView::paintEvent(QPaintEvent *)
             auto shade = palette().highlight().color();
             shade.setAlpha(75);
             shadeRange(selection, shade);
+        }
+        if (gesture_ == Gesture::None && hoverX_ >= 0 && hoverX_ <= width()) {
+            auto hover = palette().highlight().color();
+            hover.setAlpha(150);
+            QPen pen(hover);
+            pen.setStyle(Qt::DashLine);
+            pen.setCosmetic(true);
+            painter.setPen(pen);
+            painter.drawLine(QPointF(hoverX_, 18), QPointF(hoverX_, height()));
+            painter.fillRect(QRectF(hoverX_ - 3, 0, 7, 3), hover);
         }
         const auto playbackFrame = frameAtTime(position_);
         if (playbackFrame >= renderRange.first && playbackFrame <= renderRange.end) {

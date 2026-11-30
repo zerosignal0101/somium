@@ -11,6 +11,7 @@
 #include "platform/filemanager.h"
 #include "storage/usertags.h"
 #include "ui/batchdock.h"
+#include "ui/channelmeter.h"
 #include "ui/filefiltermodel.h"
 #include "ui/filemodel.h"
 #include "ui/metadatadock.h"
@@ -59,6 +60,7 @@
 #include <QSet>
 #include <QShortcut>
 #include <QSignalBlocker>
+#include <QSlider>
 #include <QSpinBox>
 #include <QSplitter>
 #include <QStackedWidget>
@@ -151,6 +153,38 @@ protected:
 private:
     std::optional<qreal> dragStart_;
     int initialValue_ = 0;
+};
+
+class GainSlider final : public QSlider
+{
+public:
+    explicit GainSlider(QWidget *parent) : QSlider(Qt::Horizontal, parent)
+    {
+        setRange(-60, 12);
+        setSingleStep(1);
+        setPageStep(3);
+        setToolTip(tr("Playback gain from −60 to +12 dB. Right-click to enter a value."));
+    }
+
+protected:
+    void mousePressEvent(QMouseEvent *event) override
+    {
+        if (event->button() == Qt::RightButton) {
+            bool accepted = false;
+            const int gain = QInputDialog::getInt(this, tr("Playback Gain"), tr("Gain (dB):"),
+                                                  value(), -60, 12, 1, &accepted);
+            if (accepted)
+                setValue(gain);
+            event->accept();
+            return;
+        }
+        if (event->button() == Qt::MiddleButton) {
+            setValue(0);
+            event->accept();
+            return;
+        }
+        QSlider::mousePressEvent(event);
+    }
 };
 
 template <typename View>
@@ -468,7 +502,6 @@ MainWindow::~MainWindow()
     markers_.cancel();
     playback_->disconnect(this);
     table_->viewport()->removeEventFilter(this);
-    volume_->removeEventFilter(this);
     metadata_->disconnect(this);
     table_->selectionModel()->disconnect(this);
 }
@@ -1107,7 +1140,7 @@ void MainWindow::buildTransport(QVBoxLayout *layout, QWidget *content)
         if (!playingPath_.isEmpty())
             startMetadataExport({{playingPath_, -1, 0}}, MetadataFormat::Summary, MetadataScope::FullFile, false);
     });
-    format_->hide();
+    format_->setText(tr("—"));
     layout->addWidget(format_);
     visualization_ = new QStackedWidget(content);
     visualization_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
@@ -1151,7 +1184,14 @@ void MainWindow::buildTransport(QVBoxLayout *layout, QWidget *content)
         applyVisualization();
         profile_.savePreferences(preferences_);
     });
-    layout->addWidget(visualization_);
+    auto *visualizationRow = new QHBoxLayout;
+    visualizationRow->setContentsMargins(0, 0, 0, 0);
+    visualizationRow->setSpacing(4);
+    visualizationRow->addWidget(visualization_, 1);
+    channelMeter_ = new ChannelMeter(content);
+    channelMeter_->setChannels(2);
+    visualizationRow->addWidget(channelMeter_);
+    layout->addLayout(visualizationRow);
     detailTimer_ = new QTimer(this);
     detailTimer_->setSingleShot(true);
     detailTimer_->setInterval(35);
@@ -1182,20 +1222,7 @@ void MainWindow::buildTransport(QVBoxLayout *layout, QWidget *content)
     auto *pointA = new QPushButton(tr("Set A"), content);
     auto *pointB = new QPushButton(tr("Set B"), content);
     auto *clearRegion = new QPushButton(tr("Clear Loop Region"), content);
-    volume_ = new QSpinBox(content);
-    volume_->setRange(-60, 0);
-    volume_->setSuffix(tr(" dB"));
-    volume_->setAccessibleName(tr("Playback volume"));
-    volume_->setValue(preferences_.volumeDb);
-    volume_->installEventFilter(this);
-    if (auto *edit = volume_->findChild<QLineEdit *>(QString(), Qt::FindDirectChildrenOnly))
-        edit->installEventFilter(this);
     playback_->setGain(preferences_.volumeDb);
-    meter_ = new QProgressBar(content);
-    meter_->setRange(0, 100);
-    meter_->setTextVisible(false);
-    meter_->setAccessibleName(tr("Peak level"));
-    meter_->setFixedWidth(120);
     clip_ = new QLabel(tr("Clipping"), content);
     clip_->hide();
     controls->addWidget(playPause_);
@@ -1204,13 +1231,30 @@ void MainWindow::buildTransport(QVBoxLayout *layout, QWidget *content)
     controls->addWidget(pointA);
     controls->addWidget(pointB);
     controls->addWidget(clearRegion);
-    controls->addWidget(volume_);
     layout->addLayout(controls);
     buildMonitorControls(controls, layout, content);
     buildPitchControls(controls, layout, content);
     buildRecordingControls(controls, content);
     controls->addStretch(1);
-    controls->addWidget(meter_);
+    auto *gain = new QWidget(content);
+    auto *gainLayout = new QHBoxLayout(gain);
+    gainLayout->setContentsMargins(0, 0, 0, 0);
+    gainLayout->setSpacing(6);
+    gainSlider_ = new GainSlider(gain);
+    gainSlider_->setAccessibleName(tr("Playback gain"));
+    gainSlider_->setMinimumWidth(150);
+    gainLabel_ = new QLabel(gain);
+    gainLabel_->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    gainLabel_->setMinimumWidth(58);
+    const auto showGain = [this](int gain) {
+        gainLabel_->setText(gain > 0 ? tr("+%1 dB").arg(gain) : tr("%1 dB").arg(gain));
+    };
+    gainSlider_->setValue(preferences_.volumeDb);
+    showGain(preferences_.volumeDb);
+    gainLayout->addWidget(gainSlider_, 1);
+    gainLayout->addWidget(gainLabel_);
+    gain->setMinimumWidth(214);
+    controls->addWidget(gain);
     controls->addWidget(clip_);
 
     connect(playPause_, &QPushButton::clicked, this, &MainWindow::togglePlayback);
@@ -1241,10 +1285,11 @@ void MainWindow::buildTransport(QVBoxLayout *layout, QWidget *content)
         playback_->setLoopRegion(0, 0);
         waveform_->setLoopRegion(0, 0);
     });
-    connect(volume_, &QSpinBox::valueChanged, this, [this](int gain) {
+    connect(gainSlider_, &QSlider::valueChanged, this, [this, showGain](int gain) {
         volumeDirty_ = true;
         preferences_.volumeDb = gain;
         playback_->setGain(gain);
+        showGain(gain);
     });
     connect(&peaks_, &QFutureWatcher<WaveformPeaks>::resultReadyAt, this, [this](int index) {
         const auto result = peaks_.resultAt(index);
@@ -1267,13 +1312,13 @@ void MainWindow::buildTransport(QVBoxLayout *layout, QWidget *content)
             return;
         duration_ = duration;
         waveform_->setTimeline(rate, frames);
+        channelMeter_->setChannels(channels);
         if (position_ > duration_)
             position_ = 0;
         auto summary = tr("%1 Hz · %2 ch").arg(rate).arg(channels);
         if (bits > 0)
             summary += tr(" · %1 bit").arg(bits);
         format_->setText(summary);
-        format_->show();
         updateTransport();
     });
     connect(playback_, &Playback::started, this, [this](quint64 request) {
@@ -1285,14 +1330,17 @@ void MainWindow::buildTransport(QVBoxLayout *layout, QWidget *content)
         }
         files_->setPlayingPath(playingPath_);
     });
-    connect(playback_, &Playback::progress, this, [this](quint64 request, qint64 position, float peak, bool clipped) {
+    connect(playback_, &Playback::progress, this, [this](quint64 request, qint64 position, float, bool clipped) {
         if (request != playback_->request())
             return;
         position_ = position;
-        meter_->setValue(qRound(qMin(peak, 1.0f) * 100));
         if (clipped && isVisible())
             clip_->show();
         updateTransport();
+    });
+    connect(playback_, &Playback::channelPeaks, this, [this](quint64 request, const QList<float> &peaks) {
+        if (request == playback_->request())
+            channelMeter_->setLevels(peaks);
     });
     connect(playback_, &Playback::spectrumChanged, this, [this](quint64 request, const SpectrumFrame &spectrum) {
         if (request == playback_->request() && visualization_->currentWidget() == spectrum_ && isVisible() && !isMinimized())
@@ -1304,6 +1352,7 @@ void MainWindow::buildTransport(QVBoxLayout *layout, QWidget *content)
             activePlayback_ = false;
             pausedPlayback_ = false;
             files_->setPlayingPath({});
+            channelMeter_->reset();
             updateTransport();
             if (!triggered)
                 advancePlayback();
@@ -1317,6 +1366,7 @@ void MainWindow::buildTransport(QVBoxLayout *layout, QWidget *content)
             activePlayback_ = false;
             pausedPlayback_ = false;
             files_->setPlayingPath({});
+            channelMeter_->reset();
             updateTransport();
             statusBar()->showMessage(message, 6000);
             if (!isVisible())
@@ -1741,17 +1791,6 @@ bool MainWindow::eventFilter(QObject *object, QEvent *event)
         if (event->type() == QEvent::MouseButtonRelease)
             QTimer::singleShot(0, this, [this] { mouseAuditions_ = false; });
     }
-    if (object == volume_ && event->type() == QEvent::Wheel) {
-        const auto *wheel = static_cast<QWheelEvent *>(event);
-        if (wheel->angleDelta().y())
-            volume_->setValue(volume_->value() + (wheel->angleDelta().y() > 0 ? 1 : -1));
-        return true;
-    }
-    if (object == volume_ && event->type() == QEvent::MouseButtonPress
-        && static_cast<QMouseEvent *>(event)->button() == Qt::MiddleButton) {
-        volume_->setValue(0);
-        return true;
-    }
     if ((object == pitchSemitones_ || object == pitchCents_ || object == speedPercent_) && event->type() == QEvent::Wheel) {
         const auto *wheel = static_cast<QWheelEvent *>(event);
         auto *spin = static_cast<QSpinBox *>(object);
@@ -1797,11 +1836,12 @@ void MainWindow::audition(const QString &path, bool restart, std::optional<Frame
             clipExport_.cancel();
         duration_ = 0;
         loopStart_ = -1;
-        format_->hide();
+        format_->setText(tr("—"));
         files_->setPlayingPath({});
         waveform_->resetTimeline();
         waveform_->setLoopRegion(0, 0);
         waveformReady_ = false;
+        channelMeter_->reset();
     }
     playingPath_ = path;
     triggeredPlayback_ = triggerRange.has_value();
@@ -1825,6 +1865,8 @@ void MainWindow::togglePlayback()
     if (activePlayback_) {
         pausedPlayback_ = !pausedPlayback_;
         playback_->setPaused(pausedPlayback_);
+        if (pausedPlayback_)
+            channelMeter_->reset();
     } else {
         const auto selected = selectedPath();
         const auto path = selected.isEmpty() ? playingPath_ : selected;
@@ -1843,7 +1885,7 @@ void MainWindow::stopPlayback()
     pausedPlayback_ = false;
     files_->setPlayingPath({});
     position_ = 0;
-    meter_->setValue(0);
+    channelMeter_->reset();
     clip_->hide();
     updateTransport();
 }
@@ -2135,7 +2177,7 @@ void MainWindow::applyTypography()
         widget->setFont(typography_.uiFont());
     timecode_->setFont(typography_.numericFont());
     format_->setFont(typography_.numericFont());
-    volume_->setFont(typography_.numericFont());
+    gainLabel_->setFont(typography_.numericFont());
     for (auto *spin : {pitchSemitones_, pitchCents_, speedPercent_})
         spin->setFont(typography_.numericFont());
     const int rowHeight = QFontMetrics(table_->font()).height() + typography_.rowPadding();

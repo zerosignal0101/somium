@@ -39,6 +39,7 @@ class QProgressBar;
 class QProgressDialog;
 class QPoint;
 class QPushButton;
+class QSlider;
 class QSpinBox;
 class QStackedWidget;
 class QVBoxLayout;
@@ -46,6 +47,7 @@ class QVBoxLayout;
 namespace somium {
 
 class BatchDock;
+class ChannelMeter;
 class FileModel;
 class FileFilterModel;
 class MetadataDock;
@@ -220,10 +222,11 @@ private:
     QLabel *timecode_;
     QLabel *format_;
     QLabel *clip_;
-    QProgressBar *meter_;
+    ChannelMeter *channelMeter_ = nullptr;
     QPushButton *playPause_;
     QAction *playPauseAction_ = nullptr;
-    QSpinBox *volume_ = nullptr;
+    QSlider *gainSlider_ = nullptr;
+    QLabel *gainLabel_ = nullptr;
     QAction *recordPlayback_ = nullptr;
     bool recording_ = false;
     bool recordingFinishing_ = false;

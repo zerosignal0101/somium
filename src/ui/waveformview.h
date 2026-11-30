@@ -50,6 +50,7 @@ protected:
     void mouseMoveEvent(QMouseEvent *event) override;
     void mouseReleaseEvent(QMouseEvent *event) override;
     void wheelEvent(QWheelEvent *event) override;
+    void leaveEvent(QEvent *event) override;
 
 private:
     enum class Gesture { None, Selection, VerticalZoom, ClipDrag };
@@ -79,6 +80,7 @@ private:
     qreal verticalZoom_ = 1;
     qreal initialVerticalZoom_ = 1;
     qreal dragY_ = 0;
+    qreal hoverX_ = -1;
     QPointF clipDragStart_;
     quint64 clipDragRequest_ = 0;
     quint64 editRevision_ = 0;

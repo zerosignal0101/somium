@@ -8,6 +8,7 @@
 #include "audio/recording.h"
 #include "audio/spectrum.h"
 
+#include <QList>
 #include <QObject>
 #include <QThread>
 
@@ -49,6 +50,7 @@ signals:
     void opened(quint64 request, int rate, int channels, int bits, qint64 duration, qint64 frames);
     void outputRoutingChanged(quint64 request, int channels, const QString &description, const QString &backend);
     void progress(quint64 request, qint64 position, float peak, bool clipped);
+    void channelPeaks(quint64 request, const QList<float> &peaks);
     void spectrumChanged(quint64 request, const SpectrumFrame &spectrum);
     void loudnessChanged(quint64 request, const LoudnessFrame &loudness);
     void started(quint64 request);

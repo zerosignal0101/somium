@@ -301,7 +301,7 @@ Preferences Profile::loadPreferences() const
             preferences.batchTargets.append(std::move(target));
     }
     preferences.loopPlayback = object.value(QStringLiteral("loop_playback")).toBool();
-    preferences.volumeDb = qBound(-60, object.value(QStringLiteral("volume_db")).toInt(), 0);
+    preferences.volumeDb = qBound(-60, object.value(QStringLiteral("volume_db")).toInt(), 12);
     preferences.monitorDim = readChoice(object.value(QStringLiteral("monitor_dim_db")), monitorDimNames,
                                         MonitorDim::Minus12);
     preferences.recordingDirectory = absolutePath(object.value(QStringLiteral("recording_folder")), aliases);
