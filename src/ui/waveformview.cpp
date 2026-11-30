@@ -35,6 +35,9 @@ WaveformView::WaveformView(QWidget *parent)
     setMinimumHeight(112);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     setAccessibleName(tr("Waveform"));
+    // Seeking is a playback action: take keyboard focus away from search,
+    // path, and gain fields so transport shortcuts apply afterwards.
+    setFocusPolicy(Qt::ClickFocus);
     setMouseTracking(true);
 }
 
