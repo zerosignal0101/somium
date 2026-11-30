@@ -159,7 +159,15 @@ target_compile_features(somium_media PRIVATE cxx_std_20)
 set_target_properties(somium_media PROPERTIES CXX_EXTENSIONS OFF PREFIX "")
 target_link_libraries(somium_media PRIVATE somium_audio_core)
 if(WIN32)
-    find_package(FFMPEG REQUIRED COMPONENTS avformat avcodec avutil swresample)
+    # Qt ships FindFFmpeg.cmake, which takes precedence over vcpkg's FindFFMPEG.cmake on
+    # case-insensitive filesystems. Qt's module names components in uppercase and only
+    # maps those names to imported targets, so request them in that form. Fall back to
+    # the vcpkg module when Qt's is not on the module path, as in case-sensitive
+    # cross-builds.
+    find_package(FFmpeg QUIET COMPONENTS AVCODEC AVFORMAT AVUTIL SWRESAMPLE)
+    if(NOT FFmpeg_FOUND)
+        find_package(FFMPEG REQUIRED COMPONENTS avformat avcodec avutil swresample)
+    endif()
     target_include_directories(somium_media SYSTEM PRIVATE ${FFMPEG_INCLUDE_DIRS})
     target_link_directories(somium_media PRIVATE ${FFMPEG_LIBRARY_DIRS})
     target_link_libraries(somium_media PRIVATE ${FFMPEG_LIBRARIES})
