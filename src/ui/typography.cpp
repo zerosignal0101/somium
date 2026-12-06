@@ -103,8 +103,20 @@ bool equalDigitAdvances(const QFont &font)
 void enableTabularFigures(QFont &font)
 {
     font.setFeature("tnum", 1);
+    font.setFeature("zero", 1);
     font.setFeature("liga", 0);
     font.setKerning(false);
+}
+
+QString firstInstalledFamily(std::initializer_list<const char *> candidates)
+{
+    const auto installed = QFontDatabase::families();
+    for (const char *candidate : candidates) {
+        const auto name = QString::fromLatin1(candidate);
+        if (installed.contains(name, Qt::CaseInsensitive))
+            return name;
+    }
+    return {};
 }
 
 } // namespace
@@ -119,12 +131,17 @@ void Typography::apply(const TypographyPreferences &preferences)
     preferences_ = preferences;
     language_ = somium::languageTag(preferences.cjkLanguage);
     uiFont_ = systemFont_;
-    if (!preferences.family.isEmpty())
+    if (!preferences.family.isEmpty()) {
         uiFont_.setFamily(preferences.family);
+    } else if (const auto preferred = firstInstalledFamily({"Inter"}); !preferred.isEmpty()) {
+        uiFont_.setFamily(preferred);
+    }
     if (preferences.pointSize > 0)
         uiFont_.setPointSizeF(preferences.pointSize);
     if (preferences.weight > 0)
         uiFont_.setWeight(static_cast<QFont::Weight>(preferences.weight));
+    else
+        uiFont_.setWeight(QFont::Normal);
 
     if (!preferences.fallbackFamilies.isEmpty()) {
         auto families = uiFont_.families();
@@ -150,20 +167,38 @@ const QFont &Typography::uiFont() const
 const QFont &Typography::numericFont() const
 {
     if (!numericFont_) {
-        QFont candidate = uiFont_;
-        if (!preferences_.numericFamily.isEmpty())
+        const auto applySizing = [this](QFont &target) {
+            if (uiFont_.pointSizeF() > 0)
+                target.setPointSizeF(uiFont_.pointSizeF());
+            else if (uiFont_.pixelSize() > 0)
+                target.setPixelSize(uiFont_.pixelSize());
+            target.setWeight(uiFont_.weight());
+            enableTabularFigures(target);
+        };
+        if (!preferences_.numericFamily.isEmpty()) {
+            QFont candidate = uiFont_;
             candidate.setFamily(preferences_.numericFamily);
+            applySizing(candidate);
+            if (equalDigitAdvances(candidate)) {
+                numericFont_ = candidate;
+                return *numericFont_;
+            }
+        } else if (const auto preferred = firstInstalledFamily({"JetBrains Mono", "IBM Plex Mono"}); !preferred.isEmpty()) {
+            QFont candidate = uiFont_;
+            candidate.setFamily(preferred);
+            applySizing(candidate);
+            if (equalDigitAdvances(candidate)) {
+                numericFont_ = candidate;
+                return *numericFont_;
+            }
+        }
+        QFont candidate = uiFont_;
         enableTabularFigures(candidate);
         if (equalDigitAdvances(candidate)) {
             numericFont_ = candidate;
         } else {
             QFont mono = QFontDatabase::systemFont(QFontDatabase::FixedFont);
-            if (uiFont_.pointSizeF() > 0)
-                mono.setPointSizeF(uiFont_.pointSizeF());
-            else if (uiFont_.pixelSize() > 0)
-                mono.setPixelSize(uiFont_.pixelSize());
-            mono.setWeight(uiFont_.weight());
-            enableTabularFigures(mono);
+            applySizing(mono);
             numericFont_ = mono;
         }
     }
@@ -173,11 +208,32 @@ const QFont &Typography::numericFont() const
 int Typography::rowPadding() const
 {
     switch (preferences_.density) {
-    case Density::Compact: return 3;
+    case Density::Compact: return 4;
     case Density::Standard: return 8;
     case Density::Comfortable: return 14;
     }
     return 8;
+}
+
+int Typography::rowHeight(const QFont &font) const
+{
+    int minimum = 28;
+    switch (preferences_.density) {
+    case Density::Compact: minimum = 24; break;
+    case Density::Standard: minimum = 28; break;
+    case Density::Comfortable: minimum = 34; break;
+    }
+    return qMax(minimum, QFontMetrics(font).height() + rowPadding());
+}
+
+int Typography::cellPadding() const
+{
+    switch (preferences_.density) {
+    case Density::Compact: return 8;
+    case Density::Standard: return 10;
+    case Density::Comfortable: return 12;
+    }
+    return 10;
 }
 
 QString Typography::languageTag() const

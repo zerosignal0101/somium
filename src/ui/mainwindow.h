@@ -10,6 +10,7 @@
 #include "search/libraryindex.h"
 #include "storage/profile.h"
 #include "ui/preferencesdialog.h"
+#include "ui/theme.h"
 #include "ui/typography.h"
 
 #include <QFutureWatcher>
@@ -159,6 +160,7 @@ private:
     QList<ShortcutBinding> shortcutBindings_;
     QList<QAction *> shortcutActions_;
     GlobalShortcut globalShortcut_;
+    ThemePack theme_;
     Typography typography_;
     QThreadPool scanPool_;
     QFutureWatcher<DirectoryListing> scan_;

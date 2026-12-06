@@ -24,6 +24,8 @@ public:
     const QFont &uiFont() const;
     const QFont &numericFont() const;
     int rowPadding() const;
+    int rowHeight(const QFont &font) const;
+    int cellPadding() const;
     QString languageTag() const;
     QList<QGlyphRun> glyphRuns(const QTextLayout &layout) const;
     static bool hasLocalizedGlyphs(QStringView text);

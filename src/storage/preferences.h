@@ -109,7 +109,7 @@ struct Preferences
     bool keepInTray = true;
     bool escapeHides = false;
     TypographyPreferences typography;
-    QString themeId = QStringLiteral("light");
+    QString themeId = QStringLiteral("dark");
     bool borderlessWindow = false;
     QHash<QString, QString> shortcuts;
     QString recallShortcut;

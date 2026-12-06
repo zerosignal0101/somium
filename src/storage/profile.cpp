@@ -265,7 +265,7 @@ Preferences Profile::loadPreferences() const
     const auto &aliases = preferences.pathAliases;
     preferences.keepInTray = object.value(QStringLiteral("keep_in_tray")).toBool(true);
     preferences.escapeHides = object.value(QStringLiteral("escape_hides")).toBool(false);
-    preferences.themeId = object.value(QStringLiteral("theme")).toString(QStringLiteral("light"));
+    preferences.themeId = object.value(QStringLiteral("theme")).toString(QStringLiteral("dark"));
     preferences.borderlessWindow = object.value(QStringLiteral("borderless_window")).toBool();
     const auto shortcuts = object.value(QStringLiteral("shortcuts")).toObject();
     for (auto entry = shortcuts.begin(); entry != shortcuts.end(); ++entry) {

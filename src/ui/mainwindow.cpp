@@ -2190,7 +2190,7 @@ void MainWindow::applyTypography()
     gainLabel_->setFont(typography_.numericFont());
     for (auto *spin : {pitchSemitones_, pitchCents_, speedPercent_})
         spin->setFont(typography_.numericFont());
-    const int rowHeight = QFontMetrics(table_->font()).height() + typography_.rowPadding();
+    const int rowHeight = typography_.rowHeight(table_->font());
     table_->verticalHeader()->setMinimumSectionSize(rowHeight);
     table_->verticalHeader()->setDefaultSectionSize(rowHeight);
     table_->viewport()->update();
@@ -2202,8 +2202,10 @@ void MainWindow::applyTheme()
     QString error;
     auto theme = loadTheme(profile_.themeDirectory(), preferences_.themeId, error);
     if (theme.name.isEmpty())
-        theme = loadTheme(profile_.themeDirectory(), QStringLiteral("light"), error);
-    qApp->setPalette(theme.palette);
+        theme = loadTheme(profile_.themeDirectory(), QStringLiteral("dark"), error);
+    theme_ = std::move(theme);
+    qApp->setPalette(theme_.palette);
+    qApp->setStyleSheet(themeStyleSheet(theme_));
 }
 
 void MainWindow::setBorderlessWindow(bool enabled)

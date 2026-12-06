@@ -169,8 +169,22 @@ bool exerciseGlyphs(const QString &fixtureFamily)
         if (std::abs(digitLine.cursorToX(index + 1) - digitLine.cursorToX(index) - advance) > 0.02)
             return false;
     }
-    return typography.uiFont().pointSizeF() == settings.pointSize && numeric.featureValue("tnum") == 1
-        && advance > 0;
+    if (typography.uiFont().pointSizeF() != settings.pointSize || numeric.featureValue("tnum") != 1
+        || numeric.featureValue("zero") != 1 || advance <= 0)
+        return false;
+    QFont smallFont = typography.uiFont();
+    smallFont.setPointSizeF(9.0);
+    settings.density = Density::Compact;
+    typography.apply(settings);
+    if (typography.cellPadding() != 8 || typography.rowHeight(smallFont) < 24)
+        return false;
+    settings.density = Density::Standard;
+    typography.apply(settings);
+    if (typography.cellPadding() != 10 || typography.rowHeight(smallFont) < 28)
+        return false;
+    settings.density = Density::Comfortable;
+    typography.apply(settings);
+    return typography.cellPadding() == 12 && typography.rowHeight(smallFont) >= 34;
 }
 
 } // namespace

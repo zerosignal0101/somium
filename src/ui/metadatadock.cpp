@@ -105,7 +105,7 @@ bool MetadataDock::eventFilter(QObject *object, QEvent *event)
 
 void MetadataDock::applyTypography()
 {
-    const int height = QFontMetrics(table_->font()).height() + typography_.rowPadding();
+    const int height = typography_.rowHeight(table_->font());
     table_->verticalHeader()->setMinimumSectionSize(height);
     table_->verticalHeader()->setDefaultSectionSize(height);
     table_->viewport()->update();

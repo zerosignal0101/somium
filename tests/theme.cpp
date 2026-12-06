@@ -50,8 +50,25 @@ int main(int argc, char *argv[])
     const QDir directory(temporary.path());
     const auto themes = directory.filePath(u"themes"_s);
     QString error;
-    if (!temporary.isValid() || !checkPalette(loadTheme(themes, u"light"_s, error).palette)
-        || !checkPalette(loadTheme(themes, u"dark"_s, error).palette))
+    const auto light = loadTheme(themes, u"light"_s, error);
+    const auto dark = loadTheme(themes, u"dark"_s, error);
+    if (!temporary.isValid() || !checkPalette(light.palette) || !checkPalette(dark.palette))
+        return 1;
+    if (dark.tokens.bgCanvas != QColor(0x0E1116) || dark.tokens.bgPrimary != QColor(0x14171C)
+        || dark.tokens.textPrimary != QColor(0xE6EAF0) || dark.tokens.accentAudio != QColor(0x2CC9A8)
+        || dark.tokens.accentPrimary != QColor(0x3898EC)
+        || contrast(dark.tokens.textPrimary, dark.tokens.bgPrimary) < 12.0
+        || contrast(dark.tokens.textSecondary, dark.tokens.bgPrimary) < 7.0)
+        return 1;
+    if (light.tokens.bgCanvas != QColor(0xEAEFF5) || light.tokens.bgPrimary != QColor(0xFFFFFF)
+        || light.tokens.textPrimary != QColor(0x151920) || light.tokens.accentAudio != QColor(0x0E8A70)
+        || light.tokens.accentPrimary != QColor(0x1668DC)
+        || contrast(light.tokens.textPrimary, light.tokens.bgPrimary) < 12.0
+        || contrast(light.tokens.textSecondary, light.tokens.bgPrimary) < 7.0)
+        return 1;
+    const auto darkCss = themeStyleSheet(dark);
+    if (darkCss.isEmpty() || darkCss.contains(u"gradient"_s, Qt::CaseInsensitive)
+        || !darkCss.contains(u"#14171c"_s, Qt::CaseInsensitive))
         return 1;
     const auto source = directory.filePath(u"custom.json"_s);
     auto bytes = QByteArrayLiteral(R"({
