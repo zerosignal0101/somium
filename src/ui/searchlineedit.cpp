@@ -12,6 +12,7 @@
 #include <QTextCharFormat>
 #include <QTextLayout>
 #include <QTimer>
+#include <QToolButton>
 
 #include <algorithm>
 
@@ -165,6 +166,16 @@ void SearchLineEdit::paintEvent(QPaintEvent *event)
     QRect content = style()->subElementRect(QStyle::SE_LineEditContents, &panel, this);
     const QMargins margins = textMargins();
     content = content.adjusted(margins.left() + 2, margins.top(), -(margins.right() + 2), -margins.bottom());
+    // Respect leading/trailing action buttons (search icon, clear button) so text never overlaps them.
+    for (auto *button : findChildren<QToolButton *>(QString(), Qt::FindDirectChildrenOnly)) {
+        if (!button->isVisible())
+            continue;
+        const QRect g = button->geometry();
+        if (g.center().x() < width() / 2)
+            content.setLeft(qMax(content.left(), g.right() + 4));
+        else
+            content.setRight(qMin(content.right(), g.left() - 4));
+    }
     if (content.width() <= 0 || content.height() <= 0)
         return;
 
@@ -191,12 +202,10 @@ void SearchLineEdit::paintEvent(QPaintEvent *event)
 
     const qreal cursorAdvance = line.cursorToX(cursorPosition());
     const QRect cRect = cursorRect();
-    qreal originX = content.left();
-    if (line.naturalTextWidth() > content.width()) {
-        originX = cRect.left() - cursorAdvance;
-        const qreal minX = content.right() - line.naturalTextWidth() - 1.0;
-        originX = qBound(minX, originX, qreal(content.left()));
-    }
+    // Align originX directly with QLineEdit's internal layout so mouse hit-testing & selection stay pixel-exact.
+    qreal originX = cRect.center().x() - cursorAdvance;
+    if (line.naturalTextWidth() <= content.width())
+        originX = qMax(originX, qreal(content.left()));
     const qreal originY = content.top() + (content.height() - line.height()) / 2.0;
 
     painter.save();

@@ -719,10 +719,13 @@ QPushButton[clipBadge="true"][clipped="true"] {
     color: @clipText;
     border-color: @meterClip;
 }
+QToolButton[popupMode="2"] {
+    padding-right: 18px;
+}
 QToolButton::menu-indicator {
     subcontrol-origin: padding;
     subcontrol-position: center right;
-    right: 4px;
+    right: 5px;
 }
 
 QCheckBox {
