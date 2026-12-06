@@ -1,4 +1,5 @@
 #include "app/trace.h"
+#include "platform/fileassociation.h"
 #include "platform/instance.h"
 #include "storage/profile.h"
 #include "ui/icons.h"
@@ -15,6 +16,10 @@
 int main(int argc, char *argv[])
 {
     using namespace somium;
+
+    // Set the taskbar identity before any window exists so shortcuts, pinned
+    // buttons and the running window agree on one icon and one grouping key.
+    setAppUserModelId();
 
     QApplication application(argc, argv);
     application.setApplicationName(QStringLiteral("Somium"));
@@ -96,6 +101,14 @@ int main(int argc, char *argv[])
     if (role == Instance::Result::Failed) {
         qCritical("Somium could not establish or contact the primary instance.");
         return EXIT_FAILURE;
+    }
+
+    // Per-type file icons and the Default Apps entry live in HKEY_CURRENT_USER,
+    // so isolated profiles (tests, portable runs) leave the user's shell alone.
+    if (!parser.isSet(profileDir) && !parser.isSet(portable)) {
+        QString error;
+        if (!registerFileTypes(&error))
+            qWarning("%s", qUtf8Printable(error));
     }
 
     auto preferences = profile.loadPreferences();

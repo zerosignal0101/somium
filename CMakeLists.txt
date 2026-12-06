@@ -62,6 +62,7 @@ qt_add_executable(somium WIN32
     src/library/directory.cpp
     src/library/batchqueue.cpp
     src/platform/autostart.cpp
+    src/platform/fileassociation.cpp
     src/platform/filemanager.cpp
     src/platform/globalshortcut.cpp
     src/platform/instance.cpp
@@ -91,6 +92,33 @@ target_compile_features(somium PRIVATE cxx_std_20)
 set_target_properties(somium PROPERTIES CXX_EXTENSIONS OFF)
 target_link_libraries(somium PRIVATE somium_audio_core Qt6::Concurrent Qt6::Network Qt6::Sql Qt6::Widgets harfbuzz::harfbuzz)
 if(WIN32)
+    # The resource script needs the project root on its include path for the
+    # shared icon ids and the icon files themselves. windres does not record
+    # the ICON files as dependencies, so list them explicitly.
+    set(SOMIUM_ICON_NAMES
+        somium.ico
+        fileicons/audio.ico
+        fileicons/mp3.ico
+        fileicons/flac.ico
+        fileicons/wav.ico
+        fileicons/ogg.ico
+        fileicons/opus.ico
+        fileicons/m4a.ico
+        fileicons/aac.ico
+        fileicons/wma.ico
+        fileicons/ape.ico
+        fileicons/aiff.ico
+        fileicons/midi.ico
+        fileicons/dsd.ico
+    )
+    set(SOMIUM_ICON_FILES "")
+    foreach(icon IN LISTS SOMIUM_ICON_NAMES)
+        list(APPEND SOMIUM_ICON_FILES "${CMAKE_CURRENT_SOURCE_DIR}/assets/${icon}")
+    endforeach()
+    set_source_files_properties(assets/somium.rc PROPERTIES
+        COMPILE_FLAGS "-I\"${CMAKE_CURRENT_SOURCE_DIR}\""
+        OBJECT_DEPENDS "${SOMIUM_ICON_FILES}")
+    target_sources(somium PRIVATE assets/somium.rc)
     target_link_libraries(somium PRIVATE user32 shell32 ole32 winmm)
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_sources(somium PRIVATE src/platform/shortcutportal.cpp)
