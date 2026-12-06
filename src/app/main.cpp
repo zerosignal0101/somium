@@ -13,6 +13,41 @@
 
 #include <cstdlib>
 
+#ifdef Q_OS_WIN
+#include <qt_windows.h>
+#endif
+
+namespace {
+
+#ifdef Q_OS_WIN
+// Qt's Windows raster engine builds a ClearType subpixel glyph cache while the
+// system has ClearType enabled, no matter how the desktop is scaled. At 125%
+// and above those one-pixel colour fringes sit between physical pixels, so
+// text reads as fringed and ragged, while Windows' own UI uses grayscale at
+// the same scales. Qt's FreeType engine rasterises grayscale instead. The
+// engine is chosen when the platform plugin starts, so switch before the
+// QApplication exists.
+//
+// The process is still DPI-unaware at this point, so a raw DPI query is
+// virtualised to 96. Query it under a temporary per-monitor awareness context
+// and restore the previous one; QApplication installs its own later.
+int systemDpi()
+{
+    const auto user32 = GetModuleHandleW(L"user32.dll");
+    const auto setContext = reinterpret_cast<DPI_AWARENESS_CONTEXT (WINAPI *)(DPI_AWARENESS_CONTEXT)>(
+        GetProcAddress(user32, "SetThreadDpiAwarenessContext"));
+    const auto getDpi = reinterpret_cast<UINT (WINAPI *)()>(GetProcAddress(user32, "GetDpiForSystem"));
+    if (!setContext || !getDpi)
+        return 96;
+    const auto previous = setContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    const int dpi = int(getDpi());
+    setContext(previous);
+    return dpi;
+}
+#endif
+
+} // namespace
+
 int main(int argc, char *argv[])
 {
     using namespace somium;
@@ -20,6 +55,13 @@ int main(int argc, char *argv[])
     // Set the taskbar identity before any window exists so shortcuts, pinned
     // buttons and the running window agree on one icon and one grouping key.
     setAppUserModelId();
+
+#ifdef Q_OS_WIN
+    // Keep a platform the user or the test harness selected on purpose, and
+    // only change rasterisation once the desktop is scaled.
+    if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM") && systemDpi() > 96)
+        qputenv("QT_QPA_PLATFORM", "windows:fontengine=freetype");
+#endif
 
     QApplication application(argc, argv);
     application.setApplicationName(QStringLiteral("Somium"));
