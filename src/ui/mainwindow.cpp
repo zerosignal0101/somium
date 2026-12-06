@@ -802,6 +802,19 @@ void MainWindow::buildUi()
             switchDirectory(path);
     });
     connect(folderModel_, &QFileSystemModel::directoryLoaded, this, &MainWindow::restoreFolderTree);
+    // A path resolves one level at a time, so each level can finish only after
+    // its rows arrive. Coalesce the retries: a loading directory inserts rows
+    // in bursts and a walk per row would be quadratic.
+    connect(folderModel_, &QFileSystemModel::rowsInserted, this,
+            [this](const QModelIndex &parent) {
+                if (!folderTreePathLoading_ || parent != folderTreeWaitParent_ || folderTreeRetryPending_)
+                    return;
+                folderTreeRetryPending_ = true;
+                QTimer::singleShot(50, this, [this] {
+                    folderTreeRetryPending_ = false;
+                    restoreFolderTree();
+                });
+            }, Qt::QueuedConnection);
     folderTree_->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(folderTree_, &QTreeView::customContextMenuRequested, this, [this](const QPoint &point) {
         const auto index = folderTree_->indexAt(point);
@@ -3094,11 +3107,66 @@ void MainWindow::switchDirectory(const QString &directory)
 
 void MainWindow::restoreFolderTree()
 {
-    const auto item = folderModel_->index(session_.directory);
-    if (!item.isValid() || folderTree_->currentIndex() == item)
+    QModelIndex waitParent;
+    const auto item = folderIndexForPath(session_.directory, &waitParent);
+    if (!item.isValid()) {
+        folderTreePathLoading_ = true;
+        folderTreeWaitParent_ = waitParent;
+        return;
+    }
+    folderTreePathLoading_ = false;
+    if (folderTree_->currentIndex() == item)
         return;
     folderTree_->setCurrentIndex(item);
     folderTree_->scrollTo(item, QAbstractItemView::EnsureVisible);
+}
+
+// QFileSystemModel::index(const QString &) builds the path nodes itself and
+// mangles drive-qualified paths ("D:/Music" becomes "D://Music"); the shell
+// lookup behind the folder icon rejects that form, so those rows stay blank.
+// Walk the rows the model already listed instead, fetching one level at a time.
+QModelIndex MainWindow::folderIndexForPath(const QString &path, QModelIndex *waitParent)
+{
+    *waitParent = {};
+    const auto cleaned = QDir::cleanPath(path);
+    if (cleaned.isEmpty())
+        return {};
+
+    const auto normalized = [](QString value) {
+        value = QDir::cleanPath(value);
+        while (value.size() > 1 && value.endsWith(u'/'))
+            value.chop(1);
+        return value;
+    };
+
+    QString prefix = cleaned.startsWith(u"//") ? QStringLiteral("//") : QString();
+    QModelIndex parent;
+    const auto parts = cleaned.split(u'/', Qt::SkipEmptyParts);
+    for (const auto &part : parts) {
+        if (!prefix.isEmpty() && !prefix.endsWith(u'/'))
+            prefix += u'/';
+        prefix += part;
+        const auto wanted = normalized(prefix);
+
+        QModelIndex match;
+        const int rows = folderModel_->rowCount(parent);
+        for (int row = 0; row < rows; ++row) {
+            const auto candidate = folderModel_->index(row, 0, parent);
+            if (QString::compare(normalized(folderModel_->filePath(candidate)), wanted,
+                                 Qt::CaseInsensitive) == 0) {
+                match = candidate;
+                break;
+            }
+        }
+        if (!match.isValid()) {
+            if (folderModel_->canFetchMore(parent))
+                folderModel_->fetchMore(parent);
+            *waitParent = parent;
+            return {};
+        }
+        parent = match;
+    }
+    return parent;
 }
 
 void MainWindow::refresh()
