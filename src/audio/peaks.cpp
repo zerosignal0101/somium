@@ -22,7 +22,31 @@ namespace {
 constexpr int maxBins = 4096;
 constexpr int maxChannels = 64;
 constexpr qint64 cacheBudget = 128 * 1024 * 1024;
-constexpr quint32 cacheVersion = 0x534f4d03;
+constexpr quint32 cacheVersion = 0x534f4d04;
+
+struct RmsAccumulator
+{
+    std::vector<double> sumSquares;
+    std::vector<qint64> counts;
+
+    explicit RmsAccumulator(qsizetype binSlots = 0)
+        : sumSquares(static_cast<std::size_t>(qMax<qsizetype>(0, binSlots)), 0.0),
+          counts(static_cast<std::size_t>(qMax<qsizetype>(0, binSlots)), 0)
+    {
+    }
+};
+
+void finalizeRms(WaveformPeaks &waveform, const RmsAccumulator &acc)
+{
+    const auto limit = qMin<qsizetype>(waveform.ranges.size(), static_cast<qsizetype>(acc.counts.size()));
+    for (qsizetype index = 0; index < limit; ++index) {
+        const auto count = acc.counts[static_cast<std::size_t>(index)];
+        if (count > 0 && std::isfinite(waveform.ranges[index].low))
+            waveform.ranges[index].rms = static_cast<float>(std::sqrt(acc.sumSquares[static_cast<std::size_t>(index)] / count));
+        else
+            waveform.ranges[index].rms = 0.0f;
+    }
+}
 
 QByteArray revision(const QFileInfo &file)
 {
@@ -54,12 +78,13 @@ WaveformPeaks load(const QString &path)
     if (version != cacheVersion || waveform.channels < 1 || waveform.channels > maxChannels
         || waveform.bins < 1 || waveform.bins > maxBins || waveform.duration < 0
         || waveform.sampleRate < 1 || !waveform.frames.valid() || waveform.framesPerBin < 0
-        || file.bytesAvailable() != waveform.channels * waveform.bins * 2 * qsizetype(sizeof(float)))
+        || file.bytesAvailable() != waveform.channels * waveform.bins * 3 * qsizetype(sizeof(float)))
         return {};
     waveform.ranges.resize(waveform.channels * waveform.bins);
     for (auto &range : waveform.ranges) {
-        stream >> range.low >> range.high;
-        if (!std::isfinite(range.low) || !std::isfinite(range.high) || range.low > range.high)
+        stream >> range.low >> range.high >> range.rms;
+        if (!std::isfinite(range.low) || !std::isfinite(range.high) || !std::isfinite(range.rms)
+            || range.low > range.high || range.rms < 0.0f)
             return {};
     }
     if (stream.status() != QDataStream::Ok)
@@ -85,7 +110,7 @@ void save(const QDir &directory, const QString &path, const WaveformPeaks &wavef
     stream << cacheVersion << waveform.channels << waveform.bins << waveform.duration << waveform.sampleRate
            << waveform.frames.end << waveform.framesPerBin;
     for (const auto &range : waveform.ranges)
-        stream << range.low << range.high;
+        stream << range.low << range.high << range.rms;
     if (stream.status() != QDataStream::Ok || !file.commit())
         return;
 
@@ -100,7 +125,7 @@ void save(const QDir &directory, const QString &path, const WaveformPeaks &wavef
     }
 }
 
-void addSamples(WaveformPeaks &waveform, const AudioStream &info, qint64 first, int count,
+void addSamples(WaveformPeaks &waveform, RmsAccumulator &acc, const AudioStream &info, qint64 first, int count,
                 std::span<const float> samples, qint64 &binWidth)
 {
     for (int frame = 0; frame < count; ++frame) {
@@ -109,28 +134,39 @@ void addSamples(WaveformPeaks &waveform, const AudioStream &info, qint64 first, 
             const auto middle = waveform.bins / 2;
             for (int bin = 0; bin < middle; ++bin) {
                 for (int channel = 0; channel < waveform.channels; ++channel) {
-                    auto &target = waveform.ranges[bin * waveform.channels + channel];
-                    const auto &left = waveform.ranges[(2 * bin) * waveform.channels + channel];
-                    const auto &right = waveform.ranges[(2 * bin + 1) * waveform.channels + channel];
-                    target = {qMin(left.low, right.low), qMax(left.high, right.high)};
+                    const auto dst = bin * waveform.channels + channel;
+                    const auto leftIdx = (2 * bin) * waveform.channels + channel;
+                    const auto rightIdx = (2 * bin + 1) * waveform.channels + channel;
+                    const auto &left = waveform.ranges[leftIdx];
+                    const auto &right = waveform.ranges[rightIdx];
+                    waveform.ranges[dst] = {qMin(left.low, right.low), qMax(left.high, right.high), 0.0f};
+                    acc.sumSquares[static_cast<std::size_t>(dst)] =
+                        acc.sumSquares[static_cast<std::size_t>(leftIdx)] + acc.sumSquares[static_cast<std::size_t>(rightIdx)];
+                    acc.counts[static_cast<std::size_t>(dst)] =
+                        acc.counts[static_cast<std::size_t>(leftIdx)] + acc.counts[static_cast<std::size_t>(rightIdx)];
                 }
             }
             std::fill(waveform.ranges.begin() + middle * waveform.channels, waveform.ranges.end(), Peak{});
+            std::fill(acc.sumSquares.begin() + middle * waveform.channels, acc.sumSquares.end(), 0.0);
+            std::fill(acc.counts.begin() + middle * waveform.channels, acc.counts.end(), 0);
             binWidth *= 2;
         }
         const int bin = binWidth > 0 ? static_cast<int>(position / binWidth)
             : qMin(waveform.bins - 1, static_cast<int>((position - waveform.frames.first)
                  * (double(waveform.bins) / waveform.frames.length())));
         for (int channel = 0; channel < waveform.channels; ++channel) {
-            auto &peak = waveform.ranges[bin * waveform.channels + channel];
+            const auto slot = bin * waveform.channels + channel;
+            auto &peak = waveform.ranges[slot];
             const auto sample = samples[frame * info.channels + channel];
             peak.low = qMin(peak.low, sample);
             peak.high = qMax(peak.high, sample);
+            acc.sumSquares[static_cast<std::size_t>(slot)] += double(sample) * double(sample);
+            acc.counts[static_cast<std::size_t>(slot)] += 1;
         }
     }
 }
 
-qint64 addRange(QPromise<WaveformPeaks> &promise, AudioDecoder &decoder, WaveformPeaks &waveform,
+qint64 addRange(QPromise<WaveformPeaks> &promise, AudioDecoder &decoder, WaveformPeaks &waveform, RmsAccumulator &acc,
                 const AudioStream &info, qint64 first, qint64 end, std::span<float> samples, qint64 &binWidth)
 {
     while (first < end && !promise.isCanceled()) {
@@ -138,7 +174,7 @@ qint64 addRange(QPromise<WaveformPeaks> &promise, AudioDecoder &decoder, Wavefor
         const auto read = decoder.read(first, samples.first(count * info.channels));
         if (read <= 0)
             return read < 0 ? -1 : first;
-        addSamples(waveform, info, first, read, samples, binWidth);
+        addSamples(waveform, acc, info, first, read, samples, binWidth);
         first += read;
     }
     return promise.isCanceled() ? -1 : first;
@@ -229,6 +265,7 @@ void extractPeaks(QPromise<WaveformPeaks> &promise, const QString &path, const Q
     const int bins = info.exactFrames ? static_cast<int>(qMin<qint64>(maxBins, info.frames)) : maxBins;
     WaveformPeaks waveform{QList<Peak>(bins * info.channels), info.channels, bins, info.durationMs(),
                            info.rate, {0, info.frames}};
+    RmsAccumulator waveformRms(bins * info.channels);
     std::vector<float> samples(4096 * info.channels);
     qint64 binWidth = info.exactFrames ? 0 : 1 + (info.frames - 1) / maxBins;
     const bool sparsePreview = info.frames > qint64(info.rate) * 20 && decoder->supportsSparsePreview();
@@ -237,12 +274,15 @@ void extractPeaks(QPromise<WaveformPeaks> &promise, const QString &path, const Q
         constexpr int previewBins = 512;
         WaveformPeaks preview{QList<Peak>(previewBins * info.channels), info.channels, previewBins, info.durationMs(),
                              info.rate, {0, info.frames}};
+        RmsAccumulator previewRms(previewBins * info.channels);
         for (int bin = 0; bin < previewBins; ++bin) {
             const auto first = (info.frames / previewBins) * bin + (info.frames % previewBins) * bin / previewBins;
-            if (addRange(promise, *decoder, preview, info, first, first + 512, samples, binWidth) != first + 512)
+            if (addRange(promise, *decoder, preview, previewRms, info, first, first + 512, samples, binWidth) != first + 512)
                 break;
-            if (bin == previewBins - 1)
+            if (bin == previewBins - 1) {
+                finalizeRms(preview, previewRms);
                 promise.addResult(std::move(preview));
+            }
         }
     }
 
@@ -251,13 +291,15 @@ void extractPeaks(QPromise<WaveformPeaks> &promise, const QString &path, const Q
     qint64 offset = 0;
     while (offset < limit) {
         const auto end = offset + qMin(updateEvery, limit - offset);
-        offset = addRange(promise, *decoder, waveform, info, offset, end, samples, binWidth);
+        offset = addRange(promise, *decoder, waveform, waveformRms, info, offset, end, samples, binWidth);
         if (offset < 0)
             return;
         if (offset < end)
             break;
-        if (info.exactFrames && !sparsePreview && end < info.frames)
+        if (info.exactFrames && !sparsePreview && end < info.frames) {
+            finalizeRms(waveform, waveformRms);
             promise.addResult(waveform);
+        }
     }
     if (offset == 0)
         return;
@@ -268,9 +310,10 @@ void extractPeaks(QPromise<WaveformPeaks> &promise, const QString &path, const Q
     waveform.duration = decoder->stream().durationMs();
     waveform.frames.end = offset;
     waveform.framesPerBin = binWidth;
+    finalizeRms(waveform, waveformRms);
     for (auto &range : waveform.ranges) {
         if (!std::isfinite(range.low))
-            range = {0, 0};
+            range = {0, 0, 0};
     }
     promise.addResult(waveform);
     if (!promise.isCanceled() && revision(QFileInfo(path)) == stamp)
@@ -293,11 +336,14 @@ void extractDetailPeaks(QPromise<WaveformPeaks> &promise, const QString &path, F
 
     const int bins = static_cast<int>(qMin<qint64>(maxBins, range.length()));
     WaveformPeaks detail{QList<Peak>(bins * info.channels), info.channels, bins, info.durationMs(), info.rate, range};
+    RmsAccumulator detailRms(bins * info.channels);
     std::vector<float> samples(4096 * info.channels);
     qint64 binWidth = 0;
-    const auto finish = addRange(promise, *decoder, detail, info, range.first, range.end, samples, binWidth);
-    if (finish == range.end)
+    const auto finish = addRange(promise, *decoder, detail, detailRms, info, range.first, range.end, samples, binWidth);
+    if (finish == range.end) {
+        finalizeRms(detail, detailRms);
         promise.addResult(std::move(detail));
+    }
 }
 
 void snapWaveformPoints(QPromise<QList<qint64>> &promise, const QString &path, QList<qint64> points, WaveformSnap mode)

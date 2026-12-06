@@ -294,6 +294,7 @@ MainWindow::MainWindow(const Profile &profile, Session session, Preferences pref
     qApp->setStyle(QStringLiteral("Fusion"));
     applyTheme();
     buildUi();
+    applyTheme();
     if (preferences_.borderlessWindow)
         setBorderlessWindow(true);
     connect(files_, &QAbstractItemModel::modelReset, this, [this] {
@@ -2209,6 +2210,12 @@ void MainWindow::applyTheme()
     theme_ = std::move(theme);
     qApp->setPalette(theme_.palette);
     qApp->setStyleSheet(themeStyleSheet(theme_));
+    if (waveform_)
+        waveform_->setTheme(theme_.tokens);
+    if (spectrum_)
+        spectrum_->setTheme(theme_.tokens);
+    if (channelMeter_)
+        channelMeter_->setTheme(theme_.tokens);
     updateTrayIcon();
 }
 

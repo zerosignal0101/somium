@@ -50,6 +50,12 @@ SpectrumView::SpectrumView(QWidget *parent)
     setAccessibleName(tr("Frequency spectrum"));
 }
 
+void SpectrumView::setTheme(const ThemeTokens &tokens)
+{
+    theme_ = tokens;
+    update();
+}
+
 void SpectrumView::setSpectrum(SpectrumFrame spectrum)
 {
     if (spectrum.power.isEmpty() && spectrum_.power.isEmpty())
@@ -80,7 +86,13 @@ double SpectrumView::upperFrequency() const
 void SpectrumView::paintEvent(QPaintEvent *)
 {
     QPainter painter(this);
-    painter.fillRect(rect(), palette().base());
+    const QColor canvas = theme_ ? theme_->bgCanvas : palette().base().color();
+    const QColor guide = theme_ ? theme_->waveGrid : palette().mid().color();
+    const QColor labelColor = theme_ ? theme_->textMuted : palette().text().color();
+    const QColor barFill = theme_ ? theme_->wavePeak : palette().color(QPalette::Accent);
+    const QColor crestColor = theme_ ? theme_->waveRms : barFill;
+
+    painter.fillRect(rect(), canvas);
     const auto bounds = plot();
     const double lower = musical_ ? lowerNoteBoundary(lowNote) : 20.0;
     const auto upper = upperFrequency();
@@ -107,9 +119,7 @@ void SpectrumView::paintEvent(QPaintEvent *)
         painter.fillRect(inverse.mapRect(QRectF(std::floor(x), top, 1, bottom - top)), color);
     };
 
-    auto guide = palette().mid().color();
-    guide.setAlpha(110);
-    painter.setPen(palette().text().color());
+    painter.setPen(labelColor);
     for (int db = 0; db >= floorDb; db -= 24) {
         const auto y = std::floor(yFor(db));
         painter.fillRect(inverse.mapRect(QRectF(left, y, right - left, 1)), guide);
@@ -133,7 +143,6 @@ void SpectrumView::paintEvent(QPaintEvent *)
         labelEnd = textX + textWidth;
     };
 
-    const auto highlight = palette().color(QPalette::Accent);
     if (musical_) {
         for (int note = lowNote; note <= highNote; ++note) {
             const auto startHz = lowerNoteBoundary(note);
@@ -146,8 +155,11 @@ void SpectrumView::paintEvent(QPaintEvent *)
             const auto power = spectrum_.peakPower(startHz, lowerNoteBoundary(note + 1));
             const auto startY = std::floor(yFor(toDb(power)));
             const auto gap = last - first > 2 ? 1 : 0;
-            if (startY < bottom && last > first)
-                painter.fillRect(inverse.mapRect(QRectF(first, startY, last - first - gap, bottom - startY)), highlight);
+            if (startY < bottom && last > first) {
+                const qreal barW = last - first - gap;
+                painter.fillRect(inverse.mapRect(QRectF(first, startY, barW, bottom - startY)), barFill);
+                painter.fillRect(inverse.mapRect(QRectF(first, startY, barW, qMin<qreal>(2.0, bottom - startY))), crestColor);
+            }
         }
     } else {
         constexpr std::array frequencies = {20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000};
@@ -159,8 +171,10 @@ void SpectrumView::paintEvent(QPaintEvent *)
             const auto highHz = lower * std::pow(ratio, double(column + 1) / columns);
             const auto power = spectrum_.peakPower(lowHz, highHz);
             const auto startY = std::floor(yFor(toDb(power)));
-            if (startY < bottom)
-                painter.fillRect(inverse.mapRect(QRectF(left + column, startY, 1, bottom - startY)), highlight);
+            if (startY < bottom) {
+                painter.fillRect(inverse.mapRect(QRectF(left + column, startY, 1, bottom - startY)), barFill);
+                painter.fillRect(inverse.mapRect(QRectF(left + column, startY, 1, qMin<qreal>(2.0, bottom - startY))), crestColor);
+            }
         }
     }
 }

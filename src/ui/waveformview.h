@@ -2,8 +2,11 @@
 
 #include "audio/peaks.h"
 #include "metadata/wavemetadata.h"
+#include "ui/theme.h"
 
 #include <QWidget>
+
+#include <optional>
 
 namespace somium {
 
@@ -13,6 +16,7 @@ class WaveformView final : public QWidget
 
 public:
     explicit WaveformView(QWidget *parent = nullptr);
+    void setTheme(const ThemeTokens &tokens);
     void setPeaks(WaveformPeaks peaks);
     void setDetailPeaks(WaveformPeaks peaks);
     void setTimeline(int sampleRate, qint64 frames);
@@ -63,6 +67,7 @@ private:
 
     WaveformPeaks peaks_;
     WaveformPeaks detail_;
+    std::optional<ThemeTokens> theme_;
     QList<AudioMarker> markers_;
     QList<FrameRange> selectionHistory_;
     QList<qint64> slices_;

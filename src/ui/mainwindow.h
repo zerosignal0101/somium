@@ -213,14 +213,14 @@ private:
     QToolButton *favorites_;
     QCheckBox *recursive_;
     QTableView *table_ = nullptr;
-    BatchDock *batch_;
-    MetadataDock *metadata_;
+    BatchDock *batch_ = nullptr;
+    MetadataDock *metadata_ = nullptr;
     Playback *playback_;
     MidiInput *midi_ = nullptr;
     bool triggeredPlayback_ = false;
-    WaveformView *waveform_;
+    WaveformView *waveform_ = nullptr;
     SpectrumView *spectrum_ = nullptr;
-    QStackedWidget *visualization_;
+    QStackedWidget *visualization_ = nullptr;
     QLabel *track_;
     QLabel *timecode_;
     QLabel *format_;

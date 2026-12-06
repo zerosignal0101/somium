@@ -14,6 +14,7 @@ struct Peak
 {
     float low = std::numeric_limits<float>::infinity();
     float high = -std::numeric_limits<float>::infinity();
+    float rms = 0.0f;
 };
 
 struct WaveformPeaks

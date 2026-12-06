@@ -56,6 +56,12 @@ WaveformView::WaveformView(QWidget *parent)
     setMouseTracking(true);
 }
 
+void WaveformView::setTheme(const ThemeTokens &tokens)
+{
+    theme_ = tokens;
+    update();
+}
+
 void WaveformView::setPeaks(WaveformPeaks peaks)
 {
     peaks_ = std::move(peaks);
@@ -362,6 +368,7 @@ void WaveformView::mouseMoveEvent(QMouseEvent *event)
         update();
     }
     if (gesture_ == Gesture::ClipDrag) {
+        setCursor(Qt::ClosedHandCursor);
         if (!clipDragRequested_ && (event->position() - clipDragStart_).manhattanLength() >= QApplication::startDragDistance()) {
             clipDragRequested_ = true;
             emit clipDragRequested(++clipDragRequest_, selection_);
@@ -370,12 +377,14 @@ void WaveformView::mouseMoveEvent(QMouseEvent *event)
         return;
     }
     if (gesture_ == Gesture::Selection) {
+        setCursor(Qt::IBeamCursor);
         dragSelection_ = between(anchor_, frameAt(event->position().x()));
         update();
         event->accept();
         return;
     }
     if (gesture_ == Gesture::VerticalZoom) {
+        setCursor(Qt::SizeVerCursor);
         verticalZoom_ = qBound(1.0, initialVerticalZoom_ * std::exp2((dragY_ - event->position().y()) / 48), 64.0);
         update();
         event->accept();
@@ -383,9 +392,11 @@ void WaveformView::mouseMoveEvent(QMouseEvent *event)
     }
     if (duration_ > 0 || sampleRate_ > 0) {
         if (selectionHandle().contains(event->position())) {
+            setCursor(Qt::OpenHandCursor);
             QToolTip::showText(event->globalPosition().toPoint(), tr("Drag selection as a WAV clip"), this);
             return;
         }
+        setCursor(event->position().y() >= 18 ? Qt::CrossCursor : Qt::ArrowCursor);
         const auto time = timeAt(event->position().x());
         auto text = tr("%1 s").arg(time, 0, 'f', 3);
         if (sampleRate_ > 0 && event->position().y() >= 18)
@@ -447,6 +458,7 @@ void WaveformView::wheelEvent(QWheelEvent *event)
 
 void WaveformView::leaveEvent(QEvent *event)
 {
+    unsetCursor();
     if (hoverX_ >= 0) {
         hoverX_ = -1;
         update();
@@ -457,7 +469,31 @@ void WaveformView::leaveEvent(QEvent *event)
 void WaveformView::paintEvent(QPaintEvent *)
 {
     QPainter painter(this);
-    painter.fillRect(rect(), palette().base());
+    const QColor canvasColor = theme_ ? theme_->bgCanvas : palette().base().color();
+    const QColor gridColor = theme_ ? theme_->waveGrid : palette().mid().color();
+    const QColor peakColor = theme_ ? theme_->wavePeak : palette().color(QPalette::Accent);
+    const QColor rmsColor = theme_ ? theme_->waveRms : peakColor.lighter(120);
+    const QColor playheadColor = theme_ ? theme_->wavePlayhead : palette().text().color();
+    const QColor markerColor = theme_ ? theme_->waveMarker : [&] {
+        auto c = palette().highlight().color();
+        c.setAlpha(145);
+        return c;
+    }();
+    const QColor sliceColor = theme_ ? theme_->waveSlice : palette().linkVisited().color();
+    const QColor selectionFill = theme_ ? theme_->waveSelectionFill : [&] {
+        auto c = palette().highlight().color();
+        c.setAlpha(75);
+        return c;
+    }();
+    const QColor selectionEdge = theme_ ? theme_->waveSelectionEdge : palette().highlight().color();
+    const QColor handleColor = theme_ ? theme_->waveDragHandle : palette().highlight().color();
+    const QColor labelColor = theme_ ? theme_->textMuted : [&] {
+        auto c = palette().text().color();
+        c.setAlpha(175);
+        return c;
+    }();
+
+    painter.fillRect(rect(), canvasColor);
 
     const auto toDevice = painter.deviceTransform();
     const auto fromDevice = toDevice.inverted();
@@ -467,11 +503,11 @@ void WaveformView::paintEvent(QPaintEvent *)
         painter.fillRect(fromDevice.mapRect(QRectF(bounds.left(), top, bounds.width(), 1)), brush);
     };
 
-    horizontal(18, palette().mid());
+    horizontal(18, gridColor);
     const int lanes = separate_ && peaks_.channels > 1 ? peaks_.channels : 1;
     const auto laneHeight = (height() - 18.0) / lanes;
     for (int lane = 0; lane < lanes; ++lane)
-        horizontal(18 + laneHeight * (lane + 0.5), palette().mid());
+        horizontal(18 + laneHeight * (lane + 0.5), gridColor);
 
     const auto plot = toDevice.mapRect(QRectF(0, 18, width(), height() - 18));
     const int columns = qMax(1, qRound(plot.width()));
@@ -518,21 +554,21 @@ void WaveformView::paintEvent(QPaintEvent *)
             const auto left = frameX(frameAtTime(qint64(std::llround(seconds * 1000.0))));
             const auto top = std::floor(toDevice.map(QPointF(0, index % 5 == 0 ? 6 : 12)).y());
             const auto bottom = std::floor(toDevice.map(QPointF(0, 18)).y());
-            painter.fillRect(fromDevice.mapRect(QRectF(left, top, 1, bottom - top)), palette().mid());
+            painter.fillRect(fromDevice.mapRect(QRectF(left, top, 1, bottom - top)), gridColor);
         }
     } else {
         for (int tick = 0; tick <= 20; ++tick) {
             const qreal left = std::floor(bounds.left() + (bounds.width() - 1) * tick / 20);
             const qreal top = std::floor(toDevice.map(QPointF(0, tick % 5 == 0 ? 6 : 12)).y());
             const qreal bottom = std::floor(toDevice.map(QPointF(0, 18)).y());
-            painter.fillRect(fromDevice.mapRect(QRectF(left, top, 1, bottom - top)), palette().mid());
+            painter.fillRect(fromDevice.mapRect(QRectF(left, top, 1, bottom - top)), gridColor);
         }
     }
 
     // A −6 dBFS guide (half scale) gives the drawn amplitude a reference.
     constexpr double referenceAmplitude = 0.5;
     if (duration_ > 0 || view_.valid()) {
-        QPen guidePen(palette().mid().color());
+        QPen guidePen(gridColor);
         guidePen.setStyle(Qt::DashLine);
         guidePen.setCosmetic(true);
         painter.setPen(guidePen);
@@ -545,7 +581,7 @@ void WaveformView::paintEvent(QPaintEvent *)
         }
     }
 
-    const auto shadeRange = [&](FrameRange region, const QColor &shade) {
+    const auto shadeRange = [&](FrameRange region, const QColor &shade, const QColor &edge = {}) {
         const auto first = qMax(region.first, renderRange.first);
         const auto end = qMin(region.end, renderRange.end);
         if (end <= first)
@@ -553,15 +589,22 @@ void WaveformView::paintEvent(QPaintEvent *)
         const auto left = std::floor(plot.left() + plot.width() * frameFraction(first));
         const auto right = qMin(plot.right(), std::ceil(plot.left() + plot.width() * frameFraction(end)));
         painter.fillRect(fromDevice.mapRect(QRectF(left, plot.top(), right - left, plot.height())), shade);
+        if (edge.isValid()) {
+            if (region.first >= renderRange.first && region.first <= renderRange.end)
+                painter.fillRect(fromDevice.mapRect(QRectF(left, plot.top(), 1, plot.height())), edge);
+            if (region.end >= renderRange.first && region.end <= renderRange.end)
+                painter.fillRect(fromDevice.mapRect(QRectF(qMax(left, right - 1), plot.top(), 1, plot.height())), edge);
+        }
     };
     if (loopFrames_.valid() || regionEnd_ > regionStart_) {
-        auto shade = palette().highlight().color();
-        shade.setAlpha(45);
-        shadeRange(loopFrames_.valid() ? loopFrames_ : FrameRange{frameAtTime(regionStart_), frameAtTime(regionEnd_)}, shade);
+        auto loopShade = theme_ ? theme_->accentAudio : palette().highlight().color();
+        loopShade.setAlpha(theme_ && theme_->dark ? 34 : 28);
+        auto loopEdge = theme_ ? theme_->accentAudio : QColor{};
+        shadeRange(loopFrames_.valid() ? loopFrames_ : FrameRange{frameAtTime(regionStart_), frameAtTime(regionEnd_)},
+                   loopShade, loopEdge);
     }
     const auto &peaks = detail_.bins > 0 ? detail_ : peaks_;
     if (peaks.bins > 0) {
-        const auto waveBrush = palette().brush(QPalette::Accent);
         const auto binsRange = peaks.frames.valid() ? peaks.frames : renderRange;
         const auto binsPerFrame = peaks.framesPerBin > 0 ? 1.0 / peaks.framesPerBin
             : double(peaks.bins) / binsRange.length();
@@ -573,6 +616,8 @@ void WaveformView::paintEvent(QPaintEvent *)
             const auto end = static_cast<int>(qBound(double(first + 1), std::ceil(binAt(column + 1)), double(peaks.bins)));
             for (int lane = 0; lane < lanes; ++lane) {
                 Peak result;
+                double rmsSumSq = 0.0;
+                int rmsCount = 0;
                 const int firstChannel = lanes > 1 ? lane : 0;
                 const int lastChannel = lanes > 1 ? qMin(lane + 1, peaks.channels) : peaks.channels;
                 for (int bin = first; bin < end; ++bin) {
@@ -580,6 +625,10 @@ void WaveformView::paintEvent(QPaintEvent *)
                         const auto &range = peaks.ranges.at(bin * peaks.channels + channel);
                         result.low = qMin(result.low, range.low);
                         result.high = qMax(result.high, range.high);
+                        if (range.rms > 0.0f) {
+                            rmsSumSq += double(range.rms) * double(range.rms);
+                            ++rmsCount;
+                        }
                     }
                 }
                 if (!std::isfinite(result.low))
@@ -589,52 +638,69 @@ void WaveformView::paintEvent(QPaintEvent *)
                     const auto amplitude = qBound(-1.0, sample * verticalZoom_, 1.0);
                     return std::floor(toDevice.map(QPointF(0, center - amplitude * laneHeight * 0.48)).y());
                 };
+                const auto colX = std::floor(plot.left()) + column;
                 const auto top = y(result.high);
-                painter.fillRect(fromDevice.mapRect(QRectF(std::floor(plot.left()) + column, top, 1,
-                                                           qMax(1.0, y(result.low) - top + 1))), waveBrush);
+                const auto bottomY = y(result.low);
+                painter.fillRect(fromDevice.mapRect(QRectF(colX, top, 1, qMax(1.0, bottomY - top + 1))), peakColor);
+
+                if (rmsCount > 0) {
+                    const float rms = static_cast<float>(std::sqrt(rmsSumSq / rmsCount));
+                    const float rmsHi = qMin(result.high, rms);
+                    const float rmsLo = qMax(result.low, -rms);
+                    if (rmsHi >= rmsLo) {
+                        const auto rTop = y(rmsHi);
+                        const auto rBottom = y(rmsLo);
+                        painter.fillRect(fromDevice.mapRect(QRectF(colX, rTop, 1, qMax(1.0, rBottom - rTop + 1))), rmsColor);
+                    }
+                }
             }
         }
     }
     if (lanes == 1 && (duration_ > 0 || view_.valid())) {
-        auto tagColor = palette().text().color();
-        tagColor.setAlpha(190);
-        painter.setPen(tagColor);
+        painter.setPen(labelColor);
         auto tagFont = font();
         tagFont.setPointSizeF(qMax(6.0, tagFont.pointSizeF() - 2.5));
+        tagFont.setFeature("tnum", 1);
         painter.setFont(tagFont);
         const auto upper = 18 + laneHeight * 0.5 - referenceAmplitude * laneHeight * 0.48;
         painter.drawText(QRectF(4, upper - 15, 60, 13), Qt::AlignLeft | Qt::AlignBottom, tr("−6 dB"));
         painter.setFont(font());
     }
     if (duration_ > 0 || view_.valid()) {
-        auto guide = palette().highlight().color();
-        guide.setAlpha(145);
-        const auto drawMarker = [&](qint64 frame, QColor color) {
+        const auto drawMarker = [&](qint64 frame, const QColor &color, bool dashed) {
             if (frame < renderRange.first || frame > renderRange.end)
                 return;
             const auto x = std::floor(plot.left() + (columns - 1) * frameFraction(frame));
-            painter.fillRect(fromDevice.mapRect(QRectF(x, plot.top(), 1, plot.height())), color);
+            if (dashed) {
+                QColor spine = color;
+                spine.setAlpha(qMax(65, color.alpha() / 3));
+                painter.fillRect(fromDevice.mapRect(QRectF(x, plot.top(), 1, plot.height())), spine);
+                const qreal dashLen = qMax(2.0, std::round(3.0 * toDevice.m22()));
+                const qreal gapLen = qMax(2.0, std::round(2.0 * toDevice.m22()));
+                for (qreal yPos = plot.top(); yPos < plot.bottom(); yPos += dashLen + gapLen) {
+                    const qreal h = qMin(dashLen, plot.bottom() - yPos);
+                    painter.fillRect(fromDevice.mapRect(QRectF(x, yPos, 1, h)), color);
+                }
+            } else {
+                painter.fillRect(fromDevice.mapRect(QRectF(x, plot.top(), 1, plot.height())), color);
+            }
             const auto top = std::floor(toDevice.map(QPointF(0, 4)).y());
-            const auto height = std::floor(toDevice.map(QPointF(0, 11)).y()) - top;
+            const auto flagSize = std::floor(toDevice.map(QPointF(0, 10)).y()) - top;
             painter.fillRect(fromDevice.mapRect(QRectF(x, top, 1, plot.top() - top)), color);
-            painter.fillRect(fromDevice.mapRect(QRectF(x, top, qMax(1.0, qMin(7.0, plot.right() - x)), height)), color);
+            painter.fillRect(fromDevice.mapRect(QRectF(x, top, qMax(1.0, qMin(flagSize, plot.right() - x)), flagSize)), color);
         };
         for (const auto &marker : std::as_const(markers_)) {
             if (marker.positionMs <= duration_)
-                drawMarker(frameAtTime(marker.positionMs), guide);
+                drawMarker(frameAtTime(marker.positionMs), markerColor, true);
         }
-        const auto sliceColor = palette().linkVisited().color();
         for (const auto slice : std::as_const(slices_))
-            drawMarker(slice, sliceColor);
+            drawMarker(slice, sliceColor, false);
         const auto selection = gesture_ == Gesture::Selection ? dragSelection_ : selection_;
-        if (selection.valid()) {
-            auto shade = palette().highlight().color();
-            shade.setAlpha(75);
-            shadeRange(selection, shade);
-        }
+        if (selection.valid())
+            shadeRange(selection, selectionFill, selectionEdge);
         if (gesture_ == Gesture::None && hoverX_ >= 0 && hoverX_ <= width()) {
-            auto hover = palette().highlight().color();
-            hover.setAlpha(150);
+            auto hover = selectionEdge;
+            hover.setAlpha(140);
             QPen pen(hover);
             pen.setStyle(Qt::DashLine);
             pen.setCosmetic(true);
@@ -645,14 +711,26 @@ void WaveformView::paintEvent(QPaintEvent *)
         const auto playbackFrame = frameAtTime(position_);
         if (playbackFrame >= renderRange.first && playbackFrame <= renderRange.end) {
             const auto left = std::floor(plot.left() + (columns - 1) * frameFraction(playbackFrame));
-            painter.fillRect(fromDevice.mapRect(QRectF(left, plot.top(), 1, plot.height())), palette().text());
+            const qreal playheadW = toDevice.m11() >= 1.5 ? 2.0 : 1.0;
+            painter.fillRect(fromDevice.mapRect(QRectF(left, plot.top(), playheadW, plot.height())), playheadColor);
         }
         const auto handle = gesture_ == Gesture::Selection ? QRectF{} : selectionHandle();
         if (!handle.isEmpty()) {
-            painter.fillRect(handle, palette().highlight());
-            painter.setPen(palette().highlightedText().color());
-            for (int offset : {3, 6, 9})
-                painter.drawLine(handle.bottomRight() - QPointF(3, offset), handle.bottomRight() - QPointF(offset, 3));
+            painter.fillRect(handle, handleColor);
+            const QColor glyphColor = QColor(0xFF, 0xFF, 0xFF);
+            // 3x2 six-dot grip matrix on bottom-left + outward drag arrow on top-right
+            for (int col = 0; col < 3; ++col) {
+                for (int row = 0; row < 2; ++row) {
+                    painter.fillRect(QRectF(handle.left() + 2.0 + col * 3.0, handle.bottom() - 6.0 + row * 3.0, 1.5, 1.5),
+                                     glyphColor);
+                }
+            }
+            QPen arrowPen(glyphColor, 1.25, Qt::SolidLine, Qt::FlatCap, Qt::MiterJoin);
+            painter.setPen(arrowPen);
+            const QPointF tip(handle.right() - 2.5, handle.top() + 2.5);
+            painter.drawLine(QPointF(handle.right() - 6.5, handle.top() + 6.5), tip);
+            painter.drawLine(QPointF(tip.x() - 3.0, tip.y()), tip);
+            painter.drawLine(QPointF(tip.x(), tip.y() + 3.0), tip);
         }
 
         // Sparse time labels: enough to read the span, never one per tick.
@@ -660,8 +738,8 @@ void WaveformView::paintEvent(QPaintEvent *)
             const bool tenths = labelStep < 1;
             auto labelFont = font();
             labelFont.setPointSizeF(qMax(6.0, labelFont.pointSizeF() - 2.0));
-            auto labelColor = palette().text().color();
-            labelColor.setAlpha(170);
+            labelFont.setFeature("tnum", 1);
+            labelFont.setFeature("zero", 1);
             painter.setFont(labelFont);
             painter.setPen(labelColor);
             const QFontMetricsF metrics(labelFont);
