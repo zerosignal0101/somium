@@ -4,6 +4,8 @@
 #include <QPainterPath>
 #include <QPixmap>
 #include <QPolygonF>
+#include <QIconEngine>
+#include <QHash>
 
 #include <algorithm>
 #include <array>
@@ -444,6 +446,61 @@ QPixmap renderUiIcon(UiIcon kind, const QColor &color, int size, qreal dpr, bool
     return pixmap;
 }
 
+// QIcon normally stores a fixed set of raster sizes and smooth-scales when the
+// widget asks for something else, which turns a 14 px glyph into a soft 16 px
+// one on high-DPI screens. UI glyphs are vector drawings, so render them at the
+// exact pixel size Qt requests instead.
+class UiIconEngine final : public QIconEngine
+{
+public:
+    UiIconEngine(UiIcon kind, QColor color, bool filled)
+        : kind_(kind), color_(color), filled_(filled)
+    {
+    }
+
+    QIconEngine *clone() const override { return new UiIconEngine(*this); }
+
+    QPixmap scaledPixmap(const QSize &size, QIcon::Mode mode, QIcon::State state, qreal scale) override
+    {
+        Q_UNUSED(mode)
+        Q_UNUSED(state)
+        const int logical = qMax(1, size.width());
+        const int px = qMax(1, qRound(logical * scale));
+        auto it = cache_.constFind(px);
+        if (it == cache_.constEnd())
+            it = cache_.insert(px, renderUiIcon(kind_, color_, px, 1.0, filled_));
+        QPixmap pixmap = it.value();
+        pixmap.setDevicePixelRatio(qreal(px) / logical);
+        return pixmap;
+    }
+
+    QPixmap pixmap(const QSize &size, QIcon::Mode mode, QIcon::State state) override
+    {
+        return scaledPixmap(size, mode, state, 1.0);
+    }
+
+    void paint(QPainter *painter, const QRect &rect, QIcon::Mode mode, QIcon::State state) override
+    {
+        if (rect.isEmpty())
+            return;
+        const qreal dpr = painter->device() ? painter->device()->devicePixelRatio() : 1.0;
+        painter->drawPixmap(rect, scaledPixmap(rect.size(), mode, state, dpr));
+    }
+
+    QSize actualSize(const QSize &size, QIcon::Mode mode, QIcon::State state) override
+    {
+        Q_UNUSED(mode)
+        Q_UNUSED(state)
+        return size;
+    }
+
+private:
+    UiIcon kind_;
+    QColor color_;
+    bool filled_;
+    mutable QHash<int, QPixmap> cache_;
+};
+
 } // namespace
 
 QIcon appIcon()
@@ -469,10 +526,8 @@ QIcon trayIcon(TrayIconState state, bool darkSurface)
 
 QIcon uiIcon(UiIcon kind, const QColor &color, int size, bool filled)
 {
-    QIcon icon;
-    icon.addPixmap(renderUiIcon(kind, color, size, 1.0, filled));
-    icon.addPixmap(renderUiIcon(kind, color, size, 2.0, filled));
-    return icon;
+    Q_UNUSED(size)
+    return QIcon(new UiIconEngine(kind, color, filled));
 }
 
 } // namespace somium

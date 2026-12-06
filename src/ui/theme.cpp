@@ -641,6 +641,16 @@ QLineEdit:disabled, QPlainTextEdit:disabled {
     color: @textDimmed;
     background-color: @bgSecondary;
 }
+/* The action buttons QLineEdit creates for leading/trailing icons are plain
+   hit targets. The generic QToolButton padding/min-height applies to them too
+   and inflates them past the text height, which offsets the icon; strip it. */
+QLineEdit QToolButton {
+    background: transparent;
+    border: none;
+    padding: 0px;
+    min-width: 0px;
+    min-height: 0px;
+}
 
 QPushButton, QToolButton {
     background-color: @bgElevated;
