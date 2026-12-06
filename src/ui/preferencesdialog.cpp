@@ -7,6 +7,7 @@
 #include "audio/asiodrivers.h"
 #endif
 
+#include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QCoreApplication>
@@ -17,12 +18,14 @@
 #include <QFontDatabase>
 #include <QFormLayout>
 #include <QGuiApplication>
+#include <QHash>
 #include <QHeaderView>
 #include <QKeySequenceEdit>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QLocale>
+#include <QPalette>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QSet>
@@ -33,6 +36,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numeric>
 
 namespace somium {
 namespace {
@@ -268,6 +272,9 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
     QDialog dialog(parent);
     dialog.setWindowTitle(tr("Somium Preferences"));
     dialog.setFont(parent->font());
+    // The shortcut table and the path aliases both need room to be scannable;
+    // the tab widget grows with the largest page.
+    dialog.resize(820, 620);
     auto *layout = new QVBoxLayout(&dialog);
     auto *tabs = new QTabWidget(&dialog);
     layout->addWidget(tabs);
@@ -466,36 +473,99 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
     tabs->addTab(playbackPage, tr("Playback"));
 
     auto *shortcutPage = new QWidget(tabs);
-    auto *shortcutSettings = new QFormLayout(shortcutPage);
-    auto *commands = new QComboBox(shortcutPage);
-    for (const auto &binding : bindings)
-        commands->addItem(binding.label);
-    auto *sequence = new QKeySequenceEdit(shortcutPage);
-    sequence->setMaximumSequenceLength(1);
-    sequence->setClearButtonEnabled(true);
-    auto *defaults = new QLabel(shortcutPage);
-    defaults->setTextFormat(Qt::PlainText);
+    auto *shortcutLayout = new QVBoxLayout(shortcutPage);
+    auto *shortcutFilter = new QLineEdit(shortcutPage);
+    shortcutFilter->setPlaceholderText(tr("Search commands or shortcuts"));
+    shortcutFilter->setClearButtonEnabled(true);
+    shortcutFilter->setAccessibleName(tr("Search shortcuts"));
+    shortcutLayout->addWidget(shortcutFilter);
+
+    // Order rows by command name so the whole list can be scanned at once; the
+    // filter above then narrows it by command, assigned keys or default keys.
+    QVector<qsizetype> order(bindings.size());
+    std::iota(order.begin(), order.end(), qsizetype{0});
+    std::stable_sort(order.begin(), order.end(), [&bindings](qsizetype left, qsizetype right) {
+        return QString::localeAwareCompare(bindings.at(left).label, bindings.at(right).label) < 0;
+    });
+
+    auto *shortcutTable = new QTableWidget(int(order.size()), 3, shortcutPage);
+    shortcutTable->setAccessibleName(tr("Keyboard shortcuts"));
+    shortcutTable->setHorizontalHeaderLabels({tr("Command"), tr("Shortcut"), tr("Default")});
+    for (int column = 0; column < 3; ++column)
+        shortcutTable->horizontalHeaderItem(column)->setTextAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+    shortcutTable->horizontalHeaderItem(2)->setToolTip(tr("The keys used while a command is not customized."));
+    shortcutTable->verticalHeader()->hide();
+    shortcutTable->setShowGrid(false);
+    shortcutTable->setSelectionBehavior(QAbstractItemView::SelectRows);
+    shortcutTable->setSelectionMode(QAbstractItemView::SingleSelection);
+    shortcutTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    shortcutTable->setTextElideMode(Qt::ElideRight);
+    shortcutTable->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
+    shortcutTable->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Fixed);
+    shortcutTable->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Fixed);
+    shortcutTable->setColumnWidth(1, 208);
+    shortcutTable->setColumnWidth(2, 132);
+    shortcutTable->setMinimumHeight(240);
+
+    const auto defaultText = [](const ShortcutBinding &binding) {
+        QStringList labels;
+        for (const auto &key : binding.defaults)
+            labels.append(key.toString(QKeySequence::NativeText));
+        return labels.isEmpty() ? tr("Unassigned") : labels.join(QStringLiteral(", "));
+    };
+    QVector<QKeySequenceEdit *> editors(bindings.size());
+    QHash<const QWidget *, int> editorRow;
+    for (int row = 0; row < int(order.size()); ++row) {
+        const qsizetype index = order.at(row);
+        const auto &binding = bindings.at(index);
+        auto *name = new QTableWidgetItem(binding.label);
+        name->setFlags(Qt::ItemIsEnabled | Qt::ItemIsSelectable);
+        shortcutTable->setItem(row, 0, name);
+        auto *fallback = new QTableWidgetItem(defaultText(binding));
+        fallback->setFlags(Qt::ItemIsEnabled | Qt::ItemIsSelectable);
+        fallback->setForeground(shortcutTable->palette().color(QPalette::PlaceholderText));
+        shortcutTable->setItem(row, 2, fallback);
+
+        auto *editor = new QKeySequenceEdit(shortcutTable);
+        editor->setMaximumSequenceLength(1);
+        editor->setClearButtonEnabled(true);
+        editor->setKeySequence(shortcutKeys(binding, preferences.shortcuts).value(0));
+        editor->setToolTip(tr("Press the keys to use. Clear the field to leave %1 unassigned.").arg(binding.label));
+        shortcutTable->setCellWidget(row, 1, editor);
+        editors[index] = editor;
+        editorRow.insert(editor, row);
+    }
+    shortcutTable->verticalHeader()->setDefaultSectionSize(
+        editors.isEmpty() ? 30 : qMax(24, editors.constFirst()->sizeHint().height()));
+    shortcutLayout->addWidget(shortcutTable, 1);
+
+    auto *shortcutActions = new QHBoxLayout;
     auto *restore = new QPushButton(tr("Restore Default"), shortcutPage);
-    auto *error = new QLabel(shortcutPage);
-    error->setTextFormat(Qt::PlainText);
-    error->setWordWrap(true);
-    error->hide();
-    shortcutSettings->addRow(tr("Command"), commands);
-    shortcutSettings->addRow(tr("Shortcut"), sequence);
-    shortcutSettings->addRow(tr("Default"), defaults);
-    shortcutSettings->addRow(restore);
+    restore->setEnabled(false);
+    shortcutActions->addWidget(restore);
+    shortcutActions->addStretch();
+    shortcutLayout->addLayout(shortcutActions);
+
+    auto *globalSettings = new QFormLayout;
     auto *recall = new QKeySequenceEdit(shortcutPage);
     recall->setMaximumSequenceLength(1);
     recall->setClearButtonEnabled(true);
     recall->setKeySequence(QKeySequence::fromString(preferences.recallShortcut, QKeySequence::PortableText));
     recall->setEnabled(GlobalShortcut::supported());
-    shortcutSettings->addRow(tr("Global recall"), recall);
+    globalSettings->addRow(tr("Global recall"), recall);
+    shortcutLayout->addLayout(globalSettings);
     if (!recall->isEnabled() || QGuiApplication::platformName().startsWith(u"wayland")) {
         auto *desktop = new QLabel(tr("Configure Somium --toggle in your desktop keyboard settings."), shortcutPage);
+        desktop->setProperty("role", QStringLiteral("muted"));
         desktop->setWordWrap(true);
-        shortcutSettings->addRow(desktop);
+        shortcutLayout->addWidget(desktop);
     }
-    shortcutSettings->addRow(error);
+    auto *error = new QLabel(shortcutPage);
+    error->setTextFormat(Qt::PlainText);
+    error->setWordWrap(true);
+    error->setProperty("role", QStringLiteral("error"));
+    error->hide();
+    shortcutLayout->addWidget(error);
     tabs->addTab(shortcutPage, tr("Shortcuts"));
 
     auto *pathsPage = new QWidget(tabs);
@@ -583,29 +653,74 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
         error->setVisible(!problem.isEmpty());
         buttons->button(QDialogButtonBox::Save)->setEnabled(problem.isEmpty());
     };
-    const auto showShortcut = [&] {
-        const int index = commands->currentIndex();
-        if (index < 0)
-            return;
-        const auto &binding = bindings.at(index);
-        const QSignalBlocker block(sequence);
-        sequence->setKeySequence(shortcutKeys(binding, preferences.shortcuts).value(0));
-        QStringList labels;
-        for (const auto &key : binding.defaults)
-            labels.append(key.toString(QKeySequence::NativeText));
-        defaults->setText(labels.isEmpty() ? tr("Unassigned") : labels.join(QStringLiteral(", ")));
-        validateShortcuts();
+    // Binding index of the row the user is working on, or -1 when the filter
+    // hid everything. The field that has focus wins; otherwise the current row.
+    int focusedRow = -1;
+    const auto selectedBinding = [&]() -> qsizetype {
+        const int row = focusedRow >= 0 ? focusedRow : shortcutTable->currentRow();
+        return row >= 0 && row < int(order.size()) ? order.at(row) : qsizetype(-1);
     };
-    QObject::connect(commands, &QComboBox::currentIndexChanged, &dialog, showShortcut);
-    QObject::connect(sequence, &QKeySequenceEdit::keySequenceChanged, &dialog, [&](const QKeySequence &key) {
-        const auto &binding = bindings.at(commands->currentIndex());
-        preferences.shortcuts.insert(binding.id, key.toString(QKeySequence::PortableText));
-        validateShortcuts();
+    const auto updateRestore = [&] {
+        const auto index = selectedBinding();
+        restore->setEnabled(index >= 0 && preferences.shortcuts.contains(bindings.at(index).id));
+    };
+    for (qsizetype index = 0; index < bindings.size(); ++index) {
+        QObject::connect(editors.at(index), &QKeySequenceEdit::keySequenceChanged, &dialog,
+                         [&, index](const QKeySequence &key) {
+            preferences.shortcuts.insert(bindings.at(index).id,
+                                         key.toString(QKeySequence::PortableText));
+            updateRestore();
+            validateShortcuts();
+        });
+    }
+    // Clicking a field only gives it focus; remember that row so Restore
+    // Default acts on the field being edited. Moving the table's current cell
+    // from here re-enters the view's focus/edit handling and the accessibility
+    // events it raises, which recursed until the stack ran out when several
+    // fields were clicked one after another.
+    const auto focusRelay = QObject::connect(qApp, &QApplication::focusChanged, &dialog,
+                                             [&](QWidget *now, QWidget *) {
+        const auto row = editorRow.constFind(now);
+        if (row == editorRow.cend())
+            return;
+        focusedRow = *row;
+        updateRestore();
+    });
+    QObject::connect(shortcutTable, &QTableWidget::currentCellChanged, &dialog,
+                     [&](int, int, int, int) {
+        focusedRow = -1;
+        updateRestore();
+    });
+    QObject::connect(shortcutFilter, &QLineEdit::textChanged, shortcutTable, [&](const QString &text) {
+        const auto needle = text.trimmed();
+        for (int row = 0; row < int(order.size()); ++row) {
+            const auto &binding = bindings.at(order.at(row));
+            QStringList fields{binding.label, defaultText(binding)};
+            for (const auto &key : shortcutKeys(binding, preferences.shortcuts))
+                fields.append(key.toString(QKeySequence::NativeText));
+            const bool match = needle.isEmpty()
+                || std::any_of(fields.cbegin(), fields.cend(), [&needle](const QString &field) {
+                       return field.contains(needle, Qt::CaseInsensitive);
+                   });
+            shortcutTable->setRowHidden(row, !match);
+        }
+        if (shortcutTable->currentRow() >= 0 && shortcutTable->isRowHidden(shortcutTable->currentRow())) {
+            shortcutTable->clearSelection();
+            shortcutTable->setCurrentItem(nullptr);
+            updateRestore();
+        }
     });
     QObject::connect(recall, &QKeySequenceEdit::keySequenceChanged, &dialog, validateShortcuts);
     QObject::connect(restore, &QPushButton::clicked, &dialog, [&] {
-        preferences.shortcuts.remove(bindings.at(commands->currentIndex()).id);
-        showShortcut();
+        const auto index = selectedBinding();
+        if (index < 0)
+            return;
+        const auto &binding = bindings.at(index);
+        preferences.shortcuts.remove(binding.id);
+        const QSignalBlocker block(editors.at(index));
+        editors.at(index)->setKeySequence(binding.defaults.value(0));
+        updateRestore();
+        validateShortcuts();
     });
     QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, [&] {
         QList<PathAlias> aliases;
@@ -639,9 +754,16 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
         preferences.pathAliases = std::move(aliases);
         dialog.accept();
     });
-    showShortcut();
+    updateRestore();
+    validateShortcuts();
 
-    if (dialog.exec() != QDialog::Accepted)
+    const bool accepted = dialog.exec() == QDialog::Accepted;
+    // The relay captures locals declared after the dialog, so they are gone
+    // before the dialog is destroyed. A focus change emitted by the teardown
+    // (the focused editor clearing focus) would then read freed memory, which
+    // crashed the process when the dialog closed with an editor still focused.
+    QObject::disconnect(focusRelay);
+    if (!accepted)
         return {};
 #if defined(Q_OS_LINUX) || defined(Q_OS_WIN)
     preferences.audioOutput.backend = static_cast<AudioBackend>(backend->currentData().toInt());
