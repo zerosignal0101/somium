@@ -2967,7 +2967,9 @@ void MainWindow::refreshAfterStartup()
 {
     folderModel_->setRootPath(QDir::rootPath());
     restoreFolderTree();
-    if (!openingFiles_)
+    // Opening a file at launch already starts the listing for its folder;
+    // scanning again on the first paint would only duplicate that work.
+    if (!openingFiles_ && !scan_.isRunning() && !folderListingReady_)
         browseFolder();
 }
 
@@ -3085,6 +3087,22 @@ void MainWindow::openFiles(const QStringList &paths)
     updateStatus();
     trace(QStringLiteral("window.files_opened"), files_->rowCount());
     showForRecall();
+
+    // Opening a file makes its folder the working folder: a refresh has to
+    // list the siblings so nearby tracks are one click away, instead of
+    // jumping back to whatever folder was on screen before. The single file
+    // stays on screen until the listing arrives, then applyListing() puts the
+    // selection back on the file that is playing.
+    if (isAudioExtension(QFileInfo(firstPath).suffix())) {
+        const auto folder = QFileInfo(firstPath).absolutePath();
+        if (!folder.isEmpty()) {
+            session_.directory = folder;
+            directory_->setText(folder);
+            restoreFolderTree();
+            openingFiles_ = false;
+            refresh();
+        }
+    }
 }
 
 void MainWindow::switchDirectory(const QString &directory)
