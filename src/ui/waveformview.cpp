@@ -47,7 +47,7 @@ FrameRange between(qint64 first, qint64 second)
 WaveformView::WaveformView(QWidget *parent)
     : QWidget(parent)
 {
-    setMinimumHeight(112);
+    setMinimumHeight(minCanvasHeight);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     setAccessibleName(tr("Waveform"));
     // Seeking is a playback action: take keyboard focus away from search,
@@ -64,10 +64,13 @@ void WaveformView::setTheme(const ThemeTokens &tokens)
 
 void WaveformView::setPeaks(WaveformPeaks peaks)
 {
+    const int previousLanes = laneCount();
     peaks_ = std::move(peaks);
     if (peaks_.frames.valid())
         setTimeline(peaks_.sampleRate, peaks_.frames.end);
     update();
+    if (laneCount() != previousLanes)
+        emit preferredHeightChanged();
 }
 
 void WaveformView::setDetailPeaks(WaveformPeaks peaks)
@@ -126,6 +129,7 @@ void WaveformView::setTimeline(int sampleRate, qint64 frames)
 void WaveformView::resetTimeline()
 {
     ++editRevision_;
+    const int previousLanes = laneCount();
     peaks_ = {};
     detail_ = {};
     selectionHistory_.clear();
@@ -142,6 +146,8 @@ void WaveformView::resetTimeline()
     emit selectionChanged({});
     emit slicesChanged();
     update();
+    if (laneCount() != previousLanes)
+        emit preferredHeightChanged();
 }
 
 void WaveformView::setPosition(qint64 position, qint64 duration)
@@ -190,8 +196,30 @@ void WaveformView::setPosition(qint64 position, qint64 duration)
 
 void WaveformView::setSeparateChannels(bool enabled)
 {
+    const int previousLanes = laneCount();
     separate_ = enabled;
     update();
+    if (laneCount() != previousLanes)
+        emit preferredHeightChanged();
+}
+
+void WaveformView::setLaneHeight(int height)
+{
+    const int clamped = qBound(minLaneHeight, height, maxLaneHeight);
+    if (clamped == laneHeight_)
+        return;
+    laneHeight_ = clamped;
+    emit preferredHeightChanged();
+}
+
+int WaveformView::laneCount() const
+{
+    return separate_ && peaks_.channels > 1 ? peaks_.channels : 1;
+}
+
+int WaveformView::preferredHeight() const
+{
+    return rulerHeight + laneCount() * laneHeight_;
 }
 
 void WaveformView::setSnap(WaveformSnap mode)
@@ -542,13 +570,13 @@ void WaveformView::paintEvent(QPaintEvent *event)
         painter.fillRect(fromDevice.mapRect(QRectF(bounds.left(), top, bounds.width(), 1)), brush);
     };
 
-    horizontal(18, gridColor);
-    const int lanes = separate_ && peaks_.channels > 1 ? peaks_.channels : 1;
-    const auto laneHeight = (height() - 18.0) / lanes;
+    horizontal(rulerHeight, gridColor);
+    const int lanes = laneCount();
+    const auto laneHeight = (height() - rulerHeight) / qMax(1, lanes);
     for (int lane = 0; lane < lanes; ++lane)
-        horizontal(18 + laneHeight * (lane + 0.5), gridColor);
+        horizontal(rulerHeight + laneHeight * (lane + 0.5), gridColor);
 
-    const auto plot = toDevice.mapRect(QRectF(0, 18, width(), height() - 18));
+    const auto plot = toDevice.mapRect(QRectF(0, rulerHeight, width(), height() - rulerHeight));
     const int columns = qMax(1, qRound(plot.width()));
     const auto renderRange = view_.valid() ? view_ : FrameRange{0, qMax<qint64>(1, duration_)};
     const auto frameFraction = [&](qint64 frame) {
@@ -612,7 +640,7 @@ void WaveformView::paintEvent(QPaintEvent *event)
         guidePen.setCosmetic(true);
         painter.setPen(guidePen);
         for (int lane = 0; lane < lanes; ++lane) {
-            const auto center = 18 + laneHeight * (lane + 0.5);
+            const auto center = rulerHeight + laneHeight * (lane + 0.5);
             for (double polarity : {-1.0, 1.0}) {
                 const auto y = center + polarity * referenceAmplitude * laneHeight * 0.48;
                 painter.drawLine(QPointF(0, y), QPointF(width(), y));
@@ -684,7 +712,7 @@ void WaveformView::paintEvent(QPaintEvent *event)
                 }
                 if (!std::isfinite(result.low))
                     continue;
-                const auto center = 18 + laneHeight * (lane + 0.5);
+                const auto center = rulerHeight + laneHeight * (lane + 0.5);
                 const auto y = [&](float sample) {
                     const auto amplitude = qBound(-1.0, sample * verticalZoom_, 1.0);
                     return std::floor(toDevice.map(QPointF(0, center - amplitude * laneHeight * 0.48)).y());
@@ -728,7 +756,7 @@ void WaveformView::paintEvent(QPaintEvent *event)
         tagFont.setPointSizeF(qMax(6.0, tagFont.pointSizeF() - 2.5));
         tagFont.setFeature("tnum", 1);
         painter.setFont(tagFont);
-        const auto upper = 18 + laneHeight * 0.5 - referenceAmplitude * laneHeight * 0.48;
+        const auto upper = rulerHeight + laneHeight * 0.5 - referenceAmplitude * laneHeight * 0.48;
         painter.drawText(QRectF(4, upper - 15, 60, 13), Qt::AlignLeft | Qt::AlignBottom, tr("−6 dB"));
         painter.setFont(font());
     }

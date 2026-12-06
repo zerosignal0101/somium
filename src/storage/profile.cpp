@@ -287,6 +287,8 @@ Preferences Profile::loadPreferences() const
     if (asioDriver.size() <= 255 && !asioDriver.contains(QChar::Null))
         preferences.audioOutput.asioDriver = asioDriver;
     preferences.separateWaveformChannels = object.value(QStringLiteral("separate_waveform_channels")).toBool(true);
+    preferences.waveformLaneHeight =
+        qBound(28, object.value(QStringLiteral("waveform_lane_height")).toInt(47), 160);
     preferences.visualization = readChoice(object.value(QStringLiteral("visualization")), visualizationNames,
                                             Visualization::Waveform);
     preferences.waveformSnap = readChoice(object.value(QStringLiteral("waveform_snap")), waveformSnapNames,
@@ -497,6 +499,7 @@ bool Profile::savePreferences(const Preferences &preferences) const
         {QStringLiteral("index_acoustics"), preferences.indexAcoustics},
         {QStringLiteral("saved_searches"), searches},
         {QStringLiteral("separate_waveform_channels"), preferences.separateWaveformChannels},
+        {QStringLiteral("waveform_lane_height"), preferences.waveformLaneHeight},
         {QStringLiteral("visualization"), writeChoice(preferences.visualization, visualizationNames)},
         {QStringLiteral("waveform_snap"), writeChoice(preferences.waveformSnap, waveformSnapNames)},
         {QStringLiteral("clip_preset"), writeClipPreset(preferences.clipPreset)},

@@ -86,6 +86,7 @@ protected:
     void showEvent(QShowEvent *event) override;
     void hideEvent(QHideEvent *event) override;
     void changeEvent(QEvent *event) override;
+    void resizeEvent(QResizeEvent *event) override;
 
 private:
     void buildUi();
@@ -93,6 +94,8 @@ private:
     bool applyRecallShortcut(const QString &shortcut);
     void applyTypography();
     void applyTheme();
+    void applyCanvasHeight();
+    int canvasHeightLimit() const;
     void refreshIcons();
     void setClippedState(bool clipped);
     void rebuildFacetChips();
@@ -239,6 +242,7 @@ private:
     bool triggeredPlayback_ = false;
     WaveformView *waveform_ = nullptr;
     SpectrumView *spectrum_ = nullptr;
+    QWidget *canvasStrip_ = nullptr;
     QStackedWidget *visualization_ = nullptr;
     QComboBox *visualizationPicker_ = nullptr;
     QLabel *track_ = nullptr;

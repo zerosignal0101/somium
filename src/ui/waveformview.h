@@ -15,6 +15,15 @@ class WaveformView final : public QWidget
     Q_OBJECT
 
 public:
+    // The ruler band above the lanes and the remembered lane height together
+    // define the height the canvas should request. Exposed so the window can
+    // resize the canvas without duplicating the layout maths.
+    static constexpr int rulerHeight = 18;
+    static constexpr int defaultLaneHeight = 47;
+    static constexpr int minLaneHeight = 28;
+    static constexpr int maxLaneHeight = 160;
+    static constexpr int minCanvasHeight = 112;
+
     explicit WaveformView(QWidget *parent = nullptr);
     void setTheme(const ThemeTokens &tokens);
     void setPeaks(WaveformPeaks peaks);
@@ -23,6 +32,10 @@ public:
     void resetTimeline();
     void setPosition(qint64 position, qint64 duration);
     void setSeparateChannels(bool enabled);
+    void setLaneHeight(int height);
+    int laneHeight() const { return laneHeight_; }
+    int laneCount() const;
+    int preferredHeight() const;
     void setSnap(WaveformSnap mode);
     void setLoopRegion(qint64 start, qint64 end);
     void setLoopFrames(FrameRange range);
@@ -42,6 +55,7 @@ public:
 signals:
     void seekRequested(qint64 position);
     void viewChanged(FrameRange range);
+    void preferredHeightChanged();
     void selectionChanged(FrameRange range);
     void slicesChanged();
     void clipDragRequested(quint64 request, FrameRange range);
@@ -84,6 +98,7 @@ private:
     qint64 regionEnd_ = 0;
     FrameRange loopFrames_;
     int sampleRate_ = 0;
+    int laneHeight_ = defaultLaneHeight;
     qreal verticalZoom_ = 1;
     qreal initialVerticalZoom_ = 1;
     qreal dragY_ = 0;

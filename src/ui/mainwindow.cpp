@@ -36,6 +36,7 @@
 #include <QDialogButtonBox>
 #include <QDir>
 #include <QDirIterator>
+#include <QElapsedTimer>
 #include <QDrag>
 #include <QDragEnterEvent>
 #include <QFileDialog>
@@ -58,11 +59,13 @@
 #include <QMimeData>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QPalette>
 #include <QProgressBar>
 #include <QProgressDialog>
-#include <QPushButton>
 #include <QPlainTextEdit>
+#include <QPushButton>
 #include <QRandomGenerator>
+#include <QResizeEvent>
 #include <QSet>
 #include <QShortcut>
 #include <QSignalBlocker>
@@ -317,6 +320,131 @@ QFrame *makeDivider(Qt::Orientation orientation, QWidget *parent, bool subtle = 
             : (subtle ? QStringLiteral("subtle-vertical") : QStringLiteral("vertical")));
     return line;
 }
+
+// A thin grab bar under the visualization. Dragging it changes the canvas
+// height, which the window folds into the remembered per-channel height, so
+// the next multichannel file opens with the same room per lane.
+class CanvasGrip final : public QWidget
+{
+public:
+    explicit CanvasGrip(QWidget *parent) : QWidget(parent)
+    {
+        setFixedHeight(7);
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        setCursor(Qt::SplitVCursor);
+        setToolTip(tr("Drag to resize the visualization · double-click to reset"));
+        setAttribute(Qt::WA_Hover);
+    }
+
+    std::function<void(int)> dragged;
+    std::function<void()> released;
+    std::function<void()> resetRequested;
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter painter(this);
+        auto color = (hovered_ || dragging_) ? palette().color(QPalette::Highlight)
+                                             : palette().color(QPalette::Mid);
+        color.setAlpha(hovered_ || dragging_ ? 205 : 120);
+        const qreal width = qMin<qreal>(44, this->width() * 0.2);
+        const QRectF capsule((this->width() - width) / 2.0, (height() - 3) / 2.0, width, 3);
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(color);
+        painter.drawRoundedRect(capsule, 1.5, 1.5);
+    }
+
+    void enterEvent(QEnterEvent *event) override
+    {
+        hovered_ = true;
+        update();
+        QWidget::enterEvent(event);
+    }
+
+    void leaveEvent(QEvent *event) override
+    {
+        hovered_ = false;
+        update();
+        QWidget::leaveEvent(event);
+    }
+
+    void mousePressEvent(QMouseEvent *event) override
+    {
+        if (event->button() != Qt::LeftButton) {
+            QWidget::mousePressEvent(event);
+            return;
+        }
+        // Detect the second click here rather than relying on the platform's
+        // double-click event: the first press grabs the mouse for the drag and
+        // the synthetic message never reaches this widget.
+        const bool doubleClick = lastClick_.isValid()
+            && lastClick_.elapsed() <= QApplication::doubleClickInterval()
+            && (event->position() - lastClickPos_).manhattanLength() <= QApplication::startDragDistance();
+        if (doubleClick) {
+            lastClick_.invalidate();
+            if (resetRequested)
+                resetRequested();
+            event->accept();
+            return;
+        }
+        lastClick_.restart();
+        lastClickPos_ = event->position();
+        dragging_ = true;
+        lastY_ = event->globalPosition().y();
+        grabMouse();
+        update();
+        event->accept();
+    }
+
+    void mouseMoveEvent(QMouseEvent *event) override
+    {
+        if (!dragging_) {
+            QWidget::mouseMoveEvent(event);
+            return;
+        }
+        const qreal y = event->globalPosition().y();
+        const int delta = qRound(y - lastY_);
+        if (delta != 0) {
+            lastY_ = y;
+            if (dragged)
+                dragged(delta);
+        }
+        event->accept();
+    }
+
+    void mouseReleaseEvent(QMouseEvent *event) override
+    {
+        if (event->button() != Qt::LeftButton || !dragging_) {
+            QWidget::mouseReleaseEvent(event);
+            return;
+        }
+        dragging_ = false;
+        releaseMouse();
+        update();
+        if (released)
+            released();
+        event->accept();
+    }
+
+    void mouseDoubleClickEvent(QMouseEvent *event) override
+    {
+        if (event->button() != Qt::LeftButton) {
+            QWidget::mouseDoubleClickEvent(event);
+            return;
+        }
+        lastClick_.invalidate();
+        if (resetRequested)
+            resetRequested();
+        event->accept();
+    }
+
+private:
+    bool hovered_ = false;
+    bool dragging_ = false;
+    qreal lastY_ = 0;
+    QElapsedTimer lastClick_;
+    QPointF lastClickPos_;
+};
 
 class PhaseCorrelationBar final : public QWidget
 {
@@ -1406,18 +1534,20 @@ void MainWindow::buildTransport(QVBoxLayout *layout, QWidget *content)
     layout->addWidget(makeDivider(Qt::Horizontal, content));
 
     // Zone 2: Visualization Canvas (surface="canvas")
-    auto *canvasStrip = new QWidget(content);
-    canvasStrip->setProperty("surface", QStringLiteral("canvas"));
-    auto *visualizationRow = new QHBoxLayout(canvasStrip);
+    canvasStrip_ = new QWidget(content);
+    canvasStrip_->setProperty("surface", QStringLiteral("canvas"));
+    auto *visualizationRow = new QHBoxLayout(canvasStrip_);
     visualizationRow->setContentsMargins(0, 0, 0, 0);
     visualizationRow->setSpacing(0);
 
-    visualization_ = new QStackedWidget(canvasStrip);
-    visualization_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    visualization_ = new QStackedWidget(canvasStrip_);
+    visualization_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     waveform_ = new WaveformView(visualization_);
     spectrum_ = new SpectrumView(visualization_);
     waveform_->setSeparateChannels(preferences_.separateWaveformChannels);
+    waveform_->setLaneHeight(preferences_.waveformLaneHeight);
     waveform_->setSnap(preferences_.waveformSnap);
+    connect(waveform_, &WaveformView::preferredHeightChanged, this, &MainWindow::applyCanvasHeight);
     connect(waveform_, &WaveformView::clipDragRequested, this, [this](quint64 request, FrameRange) {
         startClipExport(false, false, request);
     });
@@ -1455,13 +1585,43 @@ void MainWindow::buildTransport(QVBoxLayout *layout, QWidget *content)
         profile_.savePreferences(preferences_);
     });
     visualizationRow->addWidget(visualization_, 1);
-    channelMeter_ = new ChannelMeter(canvasStrip);
+    channelMeter_ = new ChannelMeter(canvasStrip_);
     channelMeter_->setChannels(2);
     connect(channelMeter_, &ChannelMeter::clipStateChanged, this, &MainWindow::setClippedState);
     connect(channelMeter_, &ChannelMeter::resetRequested, this, [this] { setClippedState(false); });
     visualizationRow->addWidget(channelMeter_);
-    layout->addWidget(canvasStrip);
+    layout->addWidget(canvasStrip_);
+
+    auto *grip = new CanvasGrip(content);
+    grip->dragged = [this](int delta) {
+        if (!canvasStrip_ || !waveform_)
+            return;
+        const int limit = canvasHeightLimit();
+        const int height = qBound(WaveformView::minCanvasHeight, canvasStrip_->height() + delta, limit);
+        canvasStrip_->setFixedHeight(height);
+        const int lanes = qMax(1, waveform_->laneCount());
+        preferences_.waveformLaneHeight =
+            qBound(WaveformView::minLaneHeight,
+                   qRound(qreal(height - WaveformView::rulerHeight) / lanes),
+                   WaveformView::maxLaneHeight);
+    };
+    grip->released = [this] {
+        if (!waveform_)
+            return;
+        waveform_->setLaneHeight(preferences_.waveformLaneHeight);
+        applyCanvasHeight();
+        profile_.savePreferences(preferences_);
+    };
+    grip->resetRequested = [this] {
+        preferences_.waveformLaneHeight = WaveformView::defaultLaneHeight;
+        if (waveform_)
+            waveform_->setLaneHeight(preferences_.waveformLaneHeight);
+        applyCanvasHeight();
+        profile_.savePreferences(preferences_);
+    };
+    layout->addWidget(grip);
     layout->addWidget(makeDivider(Qt::Horizontal, content));
+    applyCanvasHeight();
 
     detailTimer_ = new QTimer(this);
     detailTimer_->setSingleShot(true);
@@ -2073,6 +2233,12 @@ void MainWindow::changeEvent(QEvent *event)
         if (winMax_)
             refreshIcons();
     }
+}
+
+void MainWindow::resizeEvent(QResizeEvent *event)
+{
+    QMainWindow::resizeEvent(event);
+    applyCanvasHeight();
 }
 
 bool MainWindow::eventFilter(QObject *object, QEvent *event)
@@ -2698,6 +2864,23 @@ void MainWindow::applyTypography()
     table_->verticalHeader()->setDefaultSectionSize(rowHeight);
     table_->viewport()->update();
     metadata_->applyTypography();
+}
+
+int MainWindow::canvasHeightLimit() const
+{
+    // Leave the file list room to breathe: the canvas may grow with the lane
+    // count, but never past a share of the window that would push the table
+    // out of view.
+    return qMax(WaveformView::minCanvasHeight, int(height() * 0.6));
+}
+
+void MainWindow::applyCanvasHeight()
+{
+    if (!canvasStrip_ || !waveform_)
+        return;
+    const int height = qBound(WaveformView::minCanvasHeight, waveform_->preferredHeight(), canvasHeightLimit());
+    if (canvasStrip_->height() != height)
+        canvasStrip_->setFixedHeight(height);
 }
 
 void MainWindow::applyTheme()

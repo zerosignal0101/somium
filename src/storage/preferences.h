@@ -134,6 +134,10 @@ struct Preferences
     bool indexAcoustics = false;
     QList<SavedSearch> savedSearches;
     bool separateWaveformChannels = true;
+    // Remembered height of one waveform lane, in logical pixels. The canvas
+    // asks for one lane per channel, so a multichannel file grows the preview
+    // instead of squeezing every channel into the old fixed strip.
+    int waveformLaneHeight = 47;
     Visualization visualization = Visualization::Waveform;
     WaveformSnap waveformSnap = WaveformSnap::Off;
     ClipPreset clipPreset;
