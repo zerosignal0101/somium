@@ -91,7 +91,8 @@ ThemeTokens darkTokens()
     tokens.wavePeak = QColor(0x3A78B8);
     tokens.waveRms = QColor(0x5CA3E6);
     tokens.waveGrid = QColor(0x262D38);
-    tokens.wavePlayhead = QColor(0xFFFFFF);
+    tokens.wavePlayhead = QColor(0xFF5A45);
+    tokens.wavePlayedFill = withAlpha(tokens.bgCanvas, 120);
     tokens.waveSelectionFill = QColor(56, 152, 236, 46);
     tokens.waveSelectionEdge = QColor(0x4DA3FF);
     tokens.waveDragHandle = QColor(0x3898EC);
@@ -142,7 +143,8 @@ ThemeTokens lightTokens()
     tokens.wavePeak = QColor(0x4A89DC);
     tokens.waveRms = QColor(0x1D62B8);
     tokens.waveGrid = QColor(0xD5DCE6);
-    tokens.wavePlayhead = QColor(0x151920);
+    tokens.wavePlayhead = QColor(0xD13A1F);
+    tokens.wavePlayedFill = withAlpha(tokens.bgCanvas, 120);
     tokens.waveSelectionFill = QColor(22, 104, 220, 36);
     tokens.waveSelectionEdge = QColor(0x1668DC);
     tokens.waveDragHandle = QColor(0x1668DC);
@@ -245,7 +247,10 @@ ThemeTokens tokensFromLegacy(const PaletteColors &colors)
     tokens.wavePeak = accent;
     tokens.waveRms = isDark ? accent.lighter(120) : accent.darker(120);
     tokens.waveGrid = tokens.borderSubtle;
-    tokens.wavePlayhead = text;
+    // The playhead keeps a warm hue that no theme can recolour into the
+    // waveform, so it stays identifiable on imported theme packs too.
+    tokens.wavePlayhead = isDark ? QColor(0xFF5A45) : QColor(0xD13A1F);
+    tokens.wavePlayedFill = withAlpha(tokens.bgCanvas, 120);
     tokens.waveSelectionFill = withAlpha(accent, isDark ? 46 : 36);
     tokens.waveSelectionEdge = accent;
     tokens.waveDragHandle = accent;

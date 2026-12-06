@@ -155,7 +155,11 @@ void WaveformView::setPosition(qint64 position, qint64 duration)
     int column = -1;
     if (view_.valid() && frames_ > 0 && sampleRate_ > 0 && width() > 0) {
         const auto frame = qMin<qint64>(frames_, qint64(std::llround(position * sampleRate_ / 1000.0)));
-        column = int(std::floor((double(frame - view_.first) / view_.length()) * (qMax(1, width()) - 1)));
+        // Match the column to the device grid the playhead is painted on: one
+        // logical pixel can be two device pixels wide, and quantising to the
+        // coarser grid halves the update rate on high-DPI screens.
+        const int columns = qMax(1, qRound(width() * devicePixelRatioF()));
+        column = int(std::floor((double(frame - view_.first) / view_.length()) * (columns - 1)));
     }
     if (column >= 0 && column == lastPlayheadColumn_ && duration == lastPlayheadDuration_)
         return;
@@ -166,14 +170,22 @@ void WaveformView::setPosition(qint64 position, qint64 duration)
         update();
         return;
     }
-    // Repaint only the strips around the old and new playhead so a moving
-    // cursor does not force a full-waveform repaint every progress tick.
-    const auto repaintColumn = [this](int value) {
-        if (value >= 0)
-            update(QRect(qMax(0, value - 2), 0, 5, height()));
+    // The mask fills everything left of the playhead, so when the cursor moves
+    // the whole span between the old and new position changes, not just the
+    // two lines. Repaint that span (a few pixels while playing, the full jump
+    // on a seek) instead of the old full-waveform repaint every tick.
+    const qreal scale = devicePixelRatioF();
+    const auto toLogical = [scale](int deviceColumn) { return int(std::floor(deviceColumn / scale)); };
+    const auto repaintSpan = [this](int first, int last) {
+        first = qMax(0, first);
+        last = qMin(width() - 1, last);
+        if (last >= first)
+            update(QRect(first, 0, last - first + 1, height()));
     };
-    repaintColumn(previous);
-    repaintColumn(column);
+    if (previous >= 0)
+        repaintSpan(toLogical(qMin(previous, column)) - 4, toLogical(qMax(previous, column)) + 4);
+    else
+        repaintSpan(toLogical(column) - 4, toLogical(column) + 4);
 }
 
 void WaveformView::setSeparateChannels(bool enabled)
@@ -493,7 +505,7 @@ void WaveformView::leaveEvent(QEvent *event)
     QWidget::leaveEvent(event);
 }
 
-void WaveformView::paintEvent(QPaintEvent *)
+void WaveformView::paintEvent(QPaintEvent *event)
 {
     QPainter painter(this);
     const QColor canvasColor = theme_ ? theme_->bgCanvas : palette().base().color();
@@ -642,11 +654,13 @@ void WaveformView::paintEvent(QPaintEvent *)
         // the exposed region; keep the expensive bin sweep out of the rest.
         int firstColumn = 0;
         int lastColumn = columns - 1;
-        const auto clip = painter.clipBoundingRect();
-        if (!clip.isEmpty()) {
-            const auto deviceClip = toDevice.mapRect(clip);
-            firstColumn = qBound(0, int(std::floor(deviceClip.left() - plot.left())) - 1, columns - 1);
-            lastColumn = qBound(firstColumn, int(std::ceil(deviceClip.right() - plot.left())) + 1, columns - 1);
+        // QPainter::clipBoundingRect() reports the clip set through QPainter,
+        // not the paint region QWidget hands to paintEvent, so it is empty for
+        // ordinary updates and used to leave the whole sweep in place.
+        const auto deviceRect = toDevice.mapRect(QRectF(event->rect()));
+        if (!deviceRect.isEmpty() && deviceRect.width() < bounds.width()) {
+            firstColumn = qBound(0, int(std::floor(deviceRect.left() - plot.left())) - 1, columns - 1);
+            lastColumn = qBound(firstColumn, int(std::ceil(deviceRect.right() - plot.left())) + 1, columns - 1);
         }
         for (int column = firstColumn; column <= lastColumn; ++column) {
             const auto first = static_cast<int>(qBound(0.0, std::floor(binAt(column)), double(peaks.bins - 1)));
@@ -693,6 +707,21 @@ void WaveformView::paintEvent(QPaintEvent *)
             }
         }
     }
+    // The playhead and the mask are computed before the annotations so the
+    // played/unplayed boundary stays exact, then drawn on top of them.
+    const auto playbackFrame = frameAtTime(position_);
+    const qreal playheadX = std::floor(plot.left() + (columns - 1) * frameFraction(playbackFrame));
+    // Heard audio fades toward the canvas instead of vanishing: the waveform
+    // still reads through, while the eye lands on the boundary.
+    const auto playedShade = theme_ ? theme_->wavePlayedFill : [&] {
+        auto color = canvasColor;
+        color.setAlpha(120);
+        return color;
+    }();
+    const auto playedEdge = qBound(plot.left(), playheadX, plot.right());
+    if (playedEdge > plot.left())
+        painter.fillRect(fromDevice.mapRect(QRectF(plot.left(), plot.top(), playedEdge - plot.left(), plot.height())),
+                         playedShade);
     if (lanes == 1 && (duration_ > 0 || view_.valid())) {
         painter.setPen(labelColor);
         auto tagFont = font();
@@ -745,11 +774,17 @@ void WaveformView::paintEvent(QPaintEvent *)
             painter.drawLine(QPointF(hoverX_, 18), QPointF(hoverX_, height()));
             painter.fillRect(QRectF(hoverX_ - 3, 0, 7, 3), hover);
         }
-        const auto playbackFrame = frameAtTime(position_);
         if (playbackFrame >= renderRange.first && playbackFrame <= renderRange.end) {
-            const auto left = std::floor(plot.left() + (columns - 1) * frameFraction(playbackFrame));
-            const qreal playheadW = toDevice.m11() >= 1.5 ? 2.0 : 1.0;
-            painter.fillRect(fromDevice.mapRect(QRectF(left, plot.top(), playheadW, plot.height())), playheadColor);
+            // A soft halo keeps the core readable over dense peaks; the core
+            // itself stays crisp on the device grid.
+            const qreal dpr = toDevice.m11();
+            const qreal coreW = qMax(2.0, std::round(2.0 * dpr));
+            const qreal haloW = qMax(coreW + 2.0, std::round(5.0 * dpr));
+            QColor halo = playheadColor;
+            halo.setAlpha(70);
+            painter.fillRect(fromDevice.mapRect(QRectF(playheadX - (haloW - coreW) / 2.0, plot.top(), haloW,
+                                                       plot.height())), halo);
+            painter.fillRect(fromDevice.mapRect(QRectF(playheadX, plot.top(), coreW, plot.height())), playheadColor);
         }
         const auto handle = gesture_ == Gesture::Selection ? QRectF{} : selectionHandle();
         if (!handle.isEmpty()) {

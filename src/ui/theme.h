@@ -47,6 +47,7 @@ struct ThemeTokens
     QColor waveRms;
     QColor waveGrid;
     QColor wavePlayhead;
+    QColor wavePlayedFill;
     QColor waveSelectionFill;
     QColor waveSelectionEdge;
     QColor waveDragHandle;
