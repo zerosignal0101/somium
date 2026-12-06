@@ -14,6 +14,7 @@
 #include "ui/channelmeter.h"
 #include "ui/filefiltermodel.h"
 #include "ui/filemodel.h"
+#include "ui/icons.h"
 #include "ui/metadatadock.h"
 #include "ui/preferencesdialog.h"
 #include "ui/spectrumview.h"
@@ -511,6 +512,7 @@ MainWindow::~MainWindow()
 void MainWindow::buildUi()
 {
     setWindowTitle(QApplication::applicationName());
+    setWindowIcon(appIcon());
     auto *content = new QWidget(this);
     auto *layout = new QVBoxLayout(content);
     buildTransport(layout, content);
@@ -2175,6 +2177,7 @@ void MainWindow::updateTransport()
     recordPlayback_->setEnabled(!recordingFinishing_);
     recordPlayback_->setText(recordingFinishing_ ? tr("Saving Recording…")
         : recording_ ? tr("Stop Recording") : tr("Record Playback"));
+    updateTrayIcon();
 }
 
 void MainWindow::applyTypography()
@@ -2206,6 +2209,7 @@ void MainWindow::applyTheme()
     theme_ = std::move(theme);
     qApp->setPalette(theme_.palette);
     qApp->setStyleSheet(themeStyleSheet(theme_));
+    updateTrayIcon();
 }
 
 void MainWindow::setBorderlessWindow(bool enabled)
@@ -2362,7 +2366,7 @@ void MainWindow::updateMetadata()
 
 void MainWindow::configureTray()
 {
-    tray_->setIcon(style()->standardIcon(QStyle::SP_MediaPlay));
+    updateTrayIcon();
     tray_->setToolTip(QApplication::applicationName());
     auto *menu = new QMenu(this);
     menu->addAction(tr("Show Somium"), this, [this] { showForRecall(); });
@@ -2389,6 +2393,17 @@ void MainWindow::syncTray()
         trayPoll_->start();
     else if (!preferences_.keepInTray)
         trayPoll_->stop();
+}
+
+void MainWindow::updateTrayIcon()
+{
+    if (!tray_)
+        return;
+    const bool playing = activePlayback_ && !pausedPlayback_;
+    const bool scanning = scan_.isRunning() || searchMetadata_.isRunning() || indexUpdating_;
+    const auto state = playing ? TrayIconState::Playing
+        : scanning ? TrayIconState::Scanning : TrayIconState::Idle;
+    tray_->setIcon(trayIcon(state, theme_.tokens.dark));
 }
 
 void MainWindow::start(bool silent)
@@ -2619,6 +2634,7 @@ void MainWindow::refreshFolder(bool cacheOnly)
     }
     if (scansPaused_)
         scan_.suspend();
+    updateTrayIcon();
 }
 
 void MainWindow::applyListing()
@@ -2655,6 +2671,7 @@ void MainWindow::applyListing()
         persistSession();
     }
     updateStatus();
+    updateTrayIcon();
     trace(QStringLiteral("library.scan_finished"), files_->rowCount());
 }
 
@@ -2946,6 +2963,7 @@ void MainWindow::rebuildIndex()
         indexState_.suspend();
     if (globalMode_)
         updateStatus();
+    updateTrayIcon();
 }
 
 void MainWindow::watchIndexPaths()
@@ -3692,6 +3710,7 @@ void MainWindow::updateStatus()
 {
     if (scansPaused_) {
         statusBar()->showMessage(tr("Background scans paused"));
+        updateTrayIcon();
         return;
     }
     if (globalMode_) {
@@ -3722,6 +3741,7 @@ void MainWindow::updateStatus()
             status += tr(" · Reading tags");
         statusBar()->showMessage(status);
     }
+    updateTrayIcon();
 }
 
 void MainWindow::persistSession()

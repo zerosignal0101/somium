@@ -1,0 +1,10 @@
+<!-- Somium App Icon Master Blueprint (1024x1024, Flat & Pixel-Aligned) -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <rect x="80" y="80" width="864" height="864" rx="184" fill="#14181F" stroke="#262E3B" stroke-width="16"/>
+  <rect x="262" y="384" width="68" height="224" rx="10" fill="#E6EAF0"/>
+  <rect x="382" y="272" width="68" height="368" rx="10" fill="#E6EAF0"/>
+  <polygon points="486,184 538,184 512,216" fill="#2CC9A8"/>
+  <rect x="478" y="236" width="68" height="552" rx="10" fill="#2CC9A8"/>
+  <rect x="574" y="384" width="68" height="368" rx="10" fill="#E6EAF0"/>
+  <rect x="694" y="416" width="68" height="224" rx="10" fill="#E6EAF0"/>
+</svg>

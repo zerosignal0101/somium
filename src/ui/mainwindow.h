@@ -111,6 +111,7 @@ private:
     void updateTransport();
     void configureTray();
     void syncTray();
+    void updateTrayIcon();
     void hideToTray();
     void switchDirectory(const QString &directory);
     void refresh();

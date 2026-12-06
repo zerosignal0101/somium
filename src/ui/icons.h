@@ -1,0 +1,52 @@
+#pragma once
+
+#include <QColor>
+#include <QIcon>
+
+namespace somium {
+
+enum class TrayIconState
+{
+    Idle,
+    Playing,
+    Scanning,
+};
+
+enum class UiIcon
+{
+    Play,
+    Pause,
+    Stop,
+    Loop,
+    Record,
+    Monitor,
+    PitchSpeed,
+    Waveform,
+    Spectrum,
+    MusicalSpectrum,
+    Folder,
+    Search,
+    Global,
+    Dim,
+    Facets,
+    Favorites,
+    SavedSearch,
+    Copy,
+    SearchPlus,
+    Check,
+    Close,
+    ScanDetail,
+    ScanCache,
+    ScanBullet,
+    WindowMove,
+    WindowMin,
+    WindowMax,
+    WindowRestore,
+    WindowClose,
+};
+
+QIcon appIcon();
+QIcon trayIcon(TrayIconState state, bool darkSurface = true);
+QIcon uiIcon(UiIcon kind, const QColor &color, int size = 16, bool filled = false);
+
+} // namespace somium

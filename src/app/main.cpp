@@ -1,6 +1,7 @@
 #include "app/trace.h"
 #include "platform/instance.h"
 #include "storage/profile.h"
+#include "ui/icons.h"
 #include "ui/mainwindow.h"
 
 #include <QApplication>
@@ -17,6 +18,7 @@ int main(int argc, char *argv[])
 
     QApplication application(argc, argv);
     application.setApplicationName(QStringLiteral("Somium"));
+    application.setWindowIcon(appIcon());
 
     QCommandLineParser parser;
     parser.addHelpOption();
