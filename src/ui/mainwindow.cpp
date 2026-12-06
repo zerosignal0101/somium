@@ -35,6 +35,7 @@
 #include <QDateTime>
 #include <QDialogButtonBox>
 #include <QDir>
+#include <QDirIterator>
 #include <QDrag>
 #include <QDragEnterEvent>
 #include <QFileDialog>
@@ -44,6 +45,7 @@
 #include <QFormLayout>
 #include <QFrame>
 #include <QGridLayout>
+#include <QHash>
 #include <QHeaderView>
 #include <QInputDialog>
 #include <QKeyEvent>
@@ -92,6 +94,52 @@
 
 namespace somium {
 namespace {
+
+// QFileSystemModel reports every directory as having children, even when it
+// holds no subdirectories, so QTreeView paints a branch indicator that expands
+// to nothing. Scan on demand and cache the answer; watcher signals drop the
+// cached entry so a directory that gains or loses subdirectories updates.
+class FolderFileSystemModel final : public QFileSystemModel
+{
+public:
+    explicit FolderFileSystemModel(QObject *parent = nullptr)
+        : QFileSystemModel(parent)
+    {
+        const auto forget = [this](const QModelIndex &parent, int, int) {
+            hasChildrenCache_.remove(filePath(parent));
+        };
+        connect(this, &QFileSystemModel::rowsInserted, this, forget);
+        connect(this, &QFileSystemModel::rowsRemoved, this, forget);
+        connect(this, &QFileSystemModel::directoryLoaded, this, [this](const QString &path) {
+            const auto item = index(path);
+            if (item.isValid())
+                hasChildrenCache_.insert(path, rowCount(item) > 0);
+        });
+    }
+
+    bool hasChildren(const QModelIndex &parent = QModelIndex()) const override
+    {
+        if (parent.column() > 0)
+            return false;
+        if (!parent.isValid())
+            return true;
+        const QFileInfo info = fileInfo(parent);
+        if (!info.isDir())
+            return false;
+        const auto path = info.absoluteFilePath();
+        const auto cached = hasChildrenCache_.constFind(path);
+        if (cached != hasChildrenCache_.cend())
+            return *cached;
+        const bool hasDirs = QDirIterator(path, QDir::Dirs | QDir::NoDotAndDotDot
+                                                   | QDir::Hidden | QDir::System)
+                                 .hasNext();
+        hasChildrenCache_.insert(path, hasDirs);
+        return hasDirs;
+    }
+
+private:
+    mutable QHash<QString, bool> hasChildrenCache_;
+};
 
 class PitchSpinBox final : public QSpinBox
 {
@@ -733,7 +781,7 @@ void MainWindow::buildUi()
 
     connect(favorites_, &QToolButton::clicked, this, &MainWindow::showFavorites);
     connect(savedSearches_, &QToolButton::clicked, this, &MainWindow::showSavedSearches);
-    folderModel_ = new QFileSystemModel(browser);
+    folderModel_ = new FolderFileSystemModel(browser);
     folderModel_->setFilter(QDir::AllDirs | QDir::NoDotAndDotDot | QDir::Drives);
     folderTree_ = new FileDragView<QTreeView>(navigation, [this] {
         const auto path = folderModel_->filePath(folderTree_->currentIndex());
