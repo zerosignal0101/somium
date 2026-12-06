@@ -79,6 +79,7 @@ qt_add_executable(somium WIN32
     src/ui/mainwindow.cpp
     src/ui/metadatadock.cpp
     src/ui/preferencesdialog.cpp
+    src/ui/searchlineedit.cpp
     src/ui/spectrumview.cpp
     src/ui/textdelegate.cpp
     src/ui/theme.cpp

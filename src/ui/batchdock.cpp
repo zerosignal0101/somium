@@ -166,13 +166,20 @@ BatchDock::BatchDock(const Profile &profile, Preferences &preferences, QWidget *
     pool_.setMaxThreadCount(1);
     pool_.setThreadPriority(QThread::LowPriority);
     auto *contents = new QWidget(this);
+    contents->setProperty("surface", QStringLiteral("secondary"));
     auto *layout = new QVBoxLayout(contents);
+    layout->setContentsMargins(8, 8, 8, 8);
+    layout->setSpacing(6);
+    auto *targetsLabel = new QLabel(tr("Drop Targets"), contents);
+    targetsLabel->setProperty("role", QStringLiteral("muted"));
+    layout->addWidget(targetsLabel);
     auto *targets = new DropTargets(contents);
     targets_ = targets;
     targets_->setAccessibleName(tr("Batch drop targets"));
     targets->enqueue = [this](int index, const QStringList &paths) { enqueue(index, paths); };
     layout->addWidget(targets_);
     auto *filters = new QHBoxLayout;
+    filters->setSpacing(4);
     auto *add = new QPushButton(tr("Add…"), contents);
     edit_ = new QPushButton(tr("Edit…"), contents);
     remove_ = new QPushButton(tr("Remove"), contents);
@@ -180,6 +187,7 @@ BatchDock::BatchDock(const Profile &profile, Preferences &preferences, QWidget *
         filters->addWidget(button);
     layout->addLayout(filters);
     auto *queueLabel = new QLabel(tr("&Queue"), contents);
+    queueLabel->setProperty("role", QStringLiteral("muted"));
     jobList_ = new QListWidget(contents);
     jobList_->setAccessibleName(tr("Batch queue"));
     jobList_->setTextElideMode(Qt::ElideMiddle);
@@ -187,6 +195,7 @@ BatchDock::BatchDock(const Profile &profile, Preferences &preferences, QWidget *
     layout->addWidget(queueLabel);
     layout->addWidget(jobList_);
     auto *controls = new QHBoxLayout;
+    controls->setSpacing(4);
     retry_ = new QPushButton(tr("Run / Retry"), contents);
     pause_ = new QPushButton(tr("Pause"), contents);
     clear_ = new QPushButton(tr("Clear Done"), contents);
@@ -194,6 +203,7 @@ BatchDock::BatchDock(const Profile &profile, Preferences &preferences, QWidget *
         controls->addWidget(button);
     layout->addLayout(controls);
     status_ = new QLabel(contents);
+    status_->setProperty("role", QStringLiteral("secondary"));
     status_->setTextFormat(Qt::PlainText);
     status_->setWordWrap(true);
     layout->addWidget(status_);

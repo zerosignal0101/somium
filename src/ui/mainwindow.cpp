@@ -17,6 +17,7 @@
 #include "ui/icons.h"
 #include "ui/metadatadock.h"
 #include "ui/preferencesdialog.h"
+#include "ui/searchlineedit.h"
 #include "ui/spectrumview.h"
 #include "ui/textdelegate.h"
 #include "ui/theme.h"
@@ -41,6 +42,7 @@
 #include <QFileSystemModel>
 #include <QFileSystemWatcher>
 #include <QFormLayout>
+#include <QFrame>
 #include <QGridLayout>
 #include <QHeaderView>
 #include <QInputDialog>
@@ -53,6 +55,7 @@
 #include <QMessageBox>
 #include <QMimeData>
 #include <QMouseEvent>
+#include <QPainter>
 #include <QProgressBar>
 #include <QProgressDialog>
 #include <QPushButton>
@@ -250,10 +253,100 @@ qsizetype completionStart(QStringView text, qsizetype position)
     return position;
 }
 
-QString timeText(qint64 position)
+    QString timeText(qint64 position)
 {
     return QStringLiteral("%1:%2.%3").arg(position / 60000)
         .arg(position / 1000 % 60, 2, 10, QChar(u'0')).arg(position % 1000, 3, 10, QChar(u'0'));
+}
+
+QFrame *makeDivider(Qt::Orientation orientation, QWidget *parent, bool subtle = false)
+{
+    auto *line = new QFrame(parent);
+    line->setFrameShape(QFrame::NoFrame);
+    line->setProperty("divider",
+        orientation == Qt::Horizontal
+            ? (subtle ? QStringLiteral("subtle-horizontal") : QStringLiteral("horizontal"))
+            : (subtle ? QStringLiteral("subtle-vertical") : QStringLiteral("vertical")));
+    return line;
+}
+
+class PhaseCorrelationBar final : public QWidget
+{
+public:
+    explicit PhaseCorrelationBar(QWidget *parent) : QWidget(parent)
+    {
+        setMinimumSize(108, 18);
+        setMaximumHeight(20);
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    }
+
+    void setTheme(const ThemeTokens &tokens)
+    {
+        theme_ = tokens;
+        update();
+    }
+
+    void setReading(double value, QString text)
+    {
+        value_ = value;
+        text_ = std::move(text);
+        update();
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter p(this);
+        const QColor bg = theme_ ? theme_->bgCanvas : palette().base().color();
+        const QColor border = theme_ ? theme_->borderStrong : palette().mid().color();
+        const QColor textCol = theme_ ? theme_->textPrimary : palette().text().color();
+        const QColor posCol = theme_ ? theme_->accentAudio : QColor(0x2C, 0xC9, 0xA8);
+        const QColor negCol = theme_ ? theme_->meterClip : QColor(0xE5, 0x48, 0x4D);
+
+        p.fillRect(rect(), bg);
+        p.setPen(border);
+        p.setBrush(Qt::NoBrush);
+        p.drawRect(rect().adjusted(0, 0, -1, -1));
+
+        const QRect inner = rect().adjusted(1, 1, -1, -1);
+        const int midX = inner.left() + inner.width() / 2;
+        if (std::isfinite(value_)) {
+            const double clamped = qBound(-1.0, value_, 1.0);
+            const int span = qRound(std::abs(clamped) * (inner.width() / 2.0));
+            if (span > 0) {
+                QColor fill = clamped >= 0.0 ? posCol : negCol;
+                fill.setAlpha(theme_ && theme_->dark ? 115 : 95);
+                if (clamped >= 0.0)
+                    p.fillRect(QRect(midX, inner.top(), span, inner.height()), fill);
+                else
+                    p.fillRect(QRect(midX - span, inner.top(), span, inner.height()), fill);
+            }
+        }
+        p.fillRect(QRect(midX, inner.top(), 1, inner.height()), border);
+        p.setPen(textCol);
+        p.drawText(inner, Qt::AlignCenter, text_);
+    }
+
+private:
+    std::optional<ThemeTokens> theme_;
+    double value_ = std::numeric_limits<double>::quiet_NaN();
+    QString text_ = QStringLiteral("—");
+};
+
+QColor iconContrastOn(const QColor &background)
+{
+    const auto lin = [](double c) { return c <= 0.04045 ? c / 12.92 : std::pow((c + 0.055) / 1.055, 2.4); };
+    const double lum = 0.2126 * lin(background.redF()) + 0.7152 * lin(background.greenF()) + 0.0722 * lin(background.blueF());
+    return lum > 0.36 ? QColor(0x0E, 0x11, 0x16) : QColor(0xFF, 0xFF, 0xFF);
+}
+
+QString facetLabelForClause(QStringView clause)
+{
+    for (const auto &[label, expression] : facetDefinitions) {
+        if (clause == QLatin1StringView(expression))
+            return QCoreApplication::translate("MainWindow", label);
+    }
+    return clause.toString();
 }
 
 } // namespace
@@ -515,35 +608,39 @@ void MainWindow::buildUi()
     setWindowTitle(QApplication::applicationName());
     setWindowIcon(appIcon());
     auto *content = new QWidget(this);
+    content->setProperty("surface", QStringLiteral("secondary"));
     auto *layout = new QVBoxLayout(content);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(0);
     buildTransport(layout, content);
 
-    auto *directoryBar = new QHBoxLayout;
-    directory_ = new QLineEdit(session_.directory, content);
-    directory_->setAccessibleName(tr("Folder path"));
-    auto *choose = new QPushButton(tr("Browse Folder…"), content);
-    recursive_ = new QCheckBox(tr("Include subfolders"), content);
-    recursive_->setChecked(session_.recursive);
-    directoryBar->addWidget(directory_, 1);
-    directoryBar->addWidget(choose);
-    directoryBar->addWidget(recursive_);
-    layout->addLayout(directoryBar);
+    // Search & filter command bar (surface="secondary")
+    auto *searchContainer = new QWidget(content);
+    searchContainer->setProperty("surface", QStringLiteral("secondary"));
+    auto *searchOuter = new QVBoxLayout(searchContainer);
+    searchOuter->setContentsMargins(8, 6, 8, 6);
+    searchOuter->setSpacing(5);
 
-    search_ = new QLineEdit(content);
+    search_ = new SearchLineEdit(searchContainer);
     search_->setAccessibleName(tr("Filter files"));
-    search_->setPlaceholderText(tr("Filter files"));
+    search_->setPlaceholderText(tr("Filter files  (e.g. desc:metal hz:>=96000 -snow)"));
     search_->setClearButtonEnabled(true);
     search_->installEventFilter(this);
     auto *searchBar = new QHBoxLayout;
+    searchBar->setContentsMargins(0, 0, 0, 0);
+    searchBar->setSpacing(4);
     searchBar->addWidget(search_, 1);
-    dimMatches_ = new QPushButton(tr("Dim Nonmatches"), content);
+    dimMatches_ = new QPushButton(tr("Dim"), searchContainer);
+    dimMatches_->setToolTip(tr("Dim nonmatching rows instead of hiding them"));
     dimMatches_->setCheckable(true);
     dimMatches_->setChecked(preferences_.dimNonmatches);
     filtered_->setDimmed(preferences_.dimNonmatches);
-    globalSearch_ = new QPushButton(tr("Global"), content);
+    globalSearch_ = new QPushButton(tr("Global"), searchContainer);
+    globalSearch_->setToolTip(tr("Search across all indexed library folders"));
     globalSearch_->setCheckable(true);
-    indexRoots_ = new QToolButton(content);
-    clearSimilarity_ = new QPushButton(tr("Clear Similarity"), content);
+    indexRoots_ = new QToolButton(searchContainer);
+    indexRoots_->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    clearSimilarity_ = new QPushButton(tr("Clear Similarity"), searchContainer);
     clearSimilarity_->hide();
     connect(clearSimilarity_, &QPushButton::clicked, this, [this] {
         similarSound_.clear();
@@ -552,10 +649,11 @@ void MainWindow::buildUi()
     });
     indexRoots_->setText(tr("Index Folders"));
     indexRoots_->hide();
-    facetButton_ = new QToolButton(content);
+    facetButton_ = new QToolButton(searchContainer);
+    facetButton_->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     facetButton_->setText(tr("Facets"));
-    previousPage_ = new QPushButton(tr("Previous"), content);
-    nextPage_ = new QPushButton(tr("Next"), content);
+    previousPage_ = new QPushButton(tr("Prev"), searchContainer);
+    nextPage_ = new QPushButton(tr("Next"), searchContainer);
     previousPage_->hide();
     nextPage_->hide();
     for (auto *button : {dimMatches_, globalSearch_, previousPage_, nextPage_})
@@ -563,17 +661,34 @@ void MainWindow::buildUi()
     searchBar->addWidget(indexRoots_);
     searchBar->addWidget(clearSimilarity_);
     searchBar->addWidget(facetButton_);
-    layout->addLayout(searchBar);
-    searchError_ = new QLabel(content);
+    searchOuter->addLayout(searchBar);
+
+    facetChipsBar_ = new QWidget(searchContainer);
+    facetChipsLayout_ = new QHBoxLayout(facetChipsBar_);
+    facetChipsLayout_->setContentsMargins(0, 0, 0, 0);
+    facetChipsLayout_->setSpacing(4);
+    facetChipsBar_->hide();
+    searchOuter->addWidget(facetChipsBar_);
+
+    searchError_ = new QLabel(searchContainer);
+    searchError_->setProperty("role", QStringLiteral("error"));
     searchError_->setWordWrap(true);
     searchError_->hide();
-    layout->addWidget(searchError_);
+    searchOuter->addWidget(searchError_);
+
+    layout->addWidget(searchContainer);
+    layout->addWidget(makeDivider(Qt::Horizontal, content));
+
     connect(dimMatches_, &QPushButton::toggled, this, [this](bool enabled) {
         preferences_.dimNonmatches = enabled;
         filtered_->setDimmed(enabled);
         profile_.savePreferences(preferences_);
+        refreshIcons();
     });
-    connect(globalSearch_, &QPushButton::toggled, this, &MainWindow::setGlobalSearch);
+    connect(globalSearch_, &QPushButton::toggled, this, [this](bool enabled) {
+        setGlobalSearch(enabled);
+        refreshIcons();
+    });
     connect(indexRoots_, &QToolButton::clicked, this, [this] { showIndexRoots(QPoint(0, indexRoots_->height())); });
     connect(facetButton_, &QToolButton::clicked, this, &MainWindow::showFacets);
     connect(previousPage_, &QPushButton::clicked, this, [this] {
@@ -586,18 +701,36 @@ void MainWindow::buildUi()
     });
 
     auto *browser = new QSplitter(Qt::Horizontal, content);
+    browser->setHandleWidth(1);
+    browser->setChildrenCollapsible(false);
+
+    // Left sidebar navigation (surface="secondary")
     auto *navigation = new QWidget(browser);
+    navigation->setProperty("surface", QStringLiteral("secondary"));
     auto *navigationLayout = new QVBoxLayout(navigation);
     navigationLayout->setContentsMargins(0, 0, 0, 0);
-    savedSearches_ = new QToolButton(navigation);
-    savedSearches_->setText(tr("Saved Searches"));
-    favorites_ = new QToolButton(navigation);
+    navigationLayout->setSpacing(0);
+
+    auto *navHeader = new QWidget(navigation);
+    navHeader->setProperty("surface", QStringLiteral("secondary"));
+    auto *shortcuts = new QHBoxLayout(navHeader);
+    shortcuts->setContentsMargins(6, 4, 6, 4);
+    shortcuts->setSpacing(4);
+    favorites_ = new QToolButton(navHeader);
     favorites_->setText(tr("Favorites"));
-    auto *shortcuts = new QHBoxLayout;
+    favorites_->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    favorites_->setProperty("flatAction", true);
+    savedSearches_ = new QToolButton(navHeader);
+    savedSearches_->setText(tr("Saved"));
+    savedSearches_->setToolTip(tr("Saved Searches"));
+    savedSearches_->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    savedSearches_->setProperty("flatAction", true);
     shortcuts->addWidget(favorites_);
     shortcuts->addWidget(savedSearches_);
     shortcuts->addStretch();
-    navigationLayout->addLayout(shortcuts);
+    navigationLayout->addWidget(navHeader);
+    navigationLayout->addWidget(makeDivider(Qt::Horizontal, navigation, true));
+
     connect(favorites_, &QToolButton::clicked, this, &MainWindow::showFavorites);
     connect(savedSearches_, &QToolButton::clicked, this, &MainWindow::showSavedSearches);
     folderModel_ = new QFileSystemModel(browser);
@@ -611,6 +744,8 @@ void MainWindow::buildUi()
     folderTree_->setModel(folderModel_);
     folderTree_->setDragDropMode(QAbstractItemView::DragOnly);
     folderTree_->setHeaderHidden(true);
+    folderTree_->setIndentation(16);
+    folderTree_->setFrameShape(QFrame::NoFrame);
     for (int column = 1; column < folderModel_->columnCount(); ++column)
         folderTree_->hideColumn(column);
     connect(folderTree_, &QTreeView::clicked, this, [this](const QModelIndex &item) {
@@ -639,7 +774,32 @@ void MainWindow::buildUi()
         menu.exec(folderTree_->viewport()->mapToGlobal(point));
     });
 
-    table_ = new FileDragView<QTableView>(browser, [this] {
+    // Center workspace container: compact folder path strip + virtual file table
+    auto *tablePane = new QWidget(browser);
+    tablePane->setProperty("surface", QStringLiteral("primary"));
+    auto *tablePaneLayout = new QVBoxLayout(tablePane);
+    tablePaneLayout->setContentsMargins(0, 0, 0, 0);
+    tablePaneLayout->setSpacing(0);
+
+    auto *dirStrip = new QWidget(tablePane);
+    dirStrip->setProperty("surface", QStringLiteral("secondary"));
+    auto *directoryBar = new QHBoxLayout(dirStrip);
+    directoryBar->setContentsMargins(8, 4, 8, 4);
+    directoryBar->setSpacing(6);
+    directory_ = new QLineEdit(session_.directory, dirStrip);
+    directory_->setAccessibleName(tr("Folder path"));
+    browseButton_ = new QPushButton(tr("Browse…"), dirStrip);
+    browseButton_->setToolTip(tr("Browse Folder…"));
+    recursive_ = new QCheckBox(tr("Subfolders"), dirStrip);
+    recursive_->setToolTip(tr("Include subfolders"));
+    recursive_->setChecked(session_.recursive);
+    directoryBar->addWidget(directory_, 1);
+    directoryBar->addWidget(browseButton_);
+    directoryBar->addWidget(recursive_);
+    tablePaneLayout->addWidget(dirStrip);
+    tablePaneLayout->addWidget(makeDivider(Qt::Horizontal, tablePane));
+
+    table_ = new FileDragView<QTableView>(tablePane, [this] {
         QStringList paths;
         for (const auto &file : selectedFiles()) {
             if (!file.offline)
@@ -647,6 +807,9 @@ void MainWindow::buildUi()
         }
         return paths;
     });
+    table_->setFrameShape(QFrame::NoFrame);
+    tablePaneLayout->addWidget(table_, 1);
+    auto *choose = browseButton_;
     table_->setModel(filtered_);
     table_->setSelectionBehavior(QAbstractItemView::SelectRows);
     table_->setSelectionMode(QAbstractItemView::ExtendedSelection);
@@ -760,9 +923,9 @@ void MainWindow::buildUi()
             showInFileManager(path, this);
     });
     browser->insertWidget(0, navigation);
-    browser->addWidget(table_);
+    browser->addWidget(tablePane);
     browser->setStretchFactor(1, 1);
-    browser->setSizes({210, 780});
+    browser->setSizes({216, 784});
     layout->addWidget(browser, 1);
     setCentralWidget(content);
 
@@ -943,7 +1106,10 @@ void MainWindow::buildUi()
             statusBar()->showMessage(tr("Could not save preferences."), 4000);
     });
 
-    auto *scanMode = new QToolButton(statusBar());
+    scanModeButton_ = new QToolButton(statusBar());
+    auto *scanMode = scanModeButton_;
+    scanMode->setProperty("flatAction", true);
+    scanMode->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     scanMode->setAccessibleName(tr("Folder Scan Mode"));
     scanMode->setToolTip(tr("Folder Scan Mode"));
     scanMode->setPopupMode(QToolButton::InstantPopup);
@@ -963,6 +1129,7 @@ void MainWindow::buildUi()
                 return;
             preferences_.folderScanMode = mode;
             scanMode->setText(label);
+            refreshIcons();
             const bool saved = profile_.savePreferences(preferences_);
             if (!openingFiles_) {
                 if (!globalMode_)
@@ -1127,8 +1294,14 @@ void MainWindow::buildUi()
 
 void MainWindow::buildTransport(QVBoxLayout *layout, QWidget *content)
 {
-    auto *heading = new QHBoxLayout;
-    track_ = new QLabel(content);
+    // Zone 1: Consolidated Instrument Header Bar (surface="elevated")
+    auto *headerBar = new QWidget(content);
+    headerBar->setProperty("surface", QStringLiteral("elevated"));
+    auto *heading = new QHBoxLayout(headerBar);
+    heading->setContentsMargins(10, 6, 10, 6);
+    heading->setSpacing(10);
+
+    track_ = new QLabel(headerBar);
     track_->setTextFormat(Qt::PlainText);
     track_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     track_->setTextInteractionFlags(Qt::TextSelectableByMouse);
@@ -1139,19 +1312,9 @@ void MainWindow::buildTransport(QVBoxLayout *layout, QWidget *content)
         if (!playingPath_.isEmpty())
             QApplication::clipboard()->setText(playingPath_);
     });
-    timecode_ = new QLabel(content);
-    auto *visualizationPicker = new QComboBox(content);
-    visualizationPicker->setAccessibleName(tr("Visualization"));
-    visualizationPicker->addItem(tr("Waveform"), int(Visualization::Waveform));
-    visualizationPicker->addItem(tr("Spectrum"), int(Visualization::FrequencySpectrum));
-    visualizationPicker->addItem(tr("Musical Spectrum"), int(Visualization::MusicalSpectrum));
-    visualizationPicker->setCurrentIndex(visualizationPicker->findData(int(preferences_.visualization)));
-    heading->addWidget(track_, 1);
-    heading->addWidget(timecode_);
-    heading->addWidget(visualizationPicker);
-    layout->addLayout(heading);
 
-    format_ = new QLabel(content);
+    format_ = new QLabel(headerBar);
+    format_->setProperty("role", QStringLiteral("secondary"));
     format_->setTextFormat(Qt::PlainText);
     format_->setTextInteractionFlags(Qt::TextSelectableByMouse);
     format_->setContextMenuPolicy(Qt::ActionsContextMenu);
@@ -1162,8 +1325,33 @@ void MainWindow::buildTransport(QVBoxLayout *layout, QWidget *content)
             startMetadataExport({{playingPath_, -1, 0}}, MetadataFormat::Summary, MetadataScope::FullFile, false);
     });
     format_->setText(tr("—"));
-    layout->addWidget(format_);
-    visualization_ = new QStackedWidget(content);
+
+    timecode_ = new QLabel(headerBar);
+    timecode_->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    visualizationPicker_ = new QComboBox(headerBar);
+    auto *visualizationPicker = visualizationPicker_;
+    visualizationPicker->setAccessibleName(tr("Visualization"));
+    visualizationPicker->addItem(tr("Waveform"), int(Visualization::Waveform));
+    visualizationPicker->addItem(tr("Spectrum"), int(Visualization::FrequencySpectrum));
+    visualizationPicker->addItem(tr("Musical Spectrum"), int(Visualization::MusicalSpectrum));
+    visualizationPicker->setCurrentIndex(visualizationPicker->findData(int(preferences_.visualization)));
+
+    heading->addWidget(track_, 1);
+    heading->addWidget(format_);
+    heading->addWidget(makeDivider(Qt::Vertical, headerBar, true));
+    heading->addWidget(timecode_);
+    heading->addWidget(visualizationPicker);
+    layout->addWidget(headerBar);
+    layout->addWidget(makeDivider(Qt::Horizontal, content));
+
+    // Zone 2: Visualization Canvas (surface="canvas")
+    auto *canvasStrip = new QWidget(content);
+    canvasStrip->setProperty("surface", QStringLiteral("canvas"));
+    auto *visualizationRow = new QHBoxLayout(canvasStrip);
+    visualizationRow->setContentsMargins(0, 0, 0, 0);
+    visualizationRow->setSpacing(0);
+
+    visualization_ = new QStackedWidget(canvasStrip);
     visualization_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     waveform_ = new WaveformView(visualization_);
     spectrum_ = new SpectrumView(visualization_);
@@ -1205,14 +1393,15 @@ void MainWindow::buildTransport(QVBoxLayout *layout, QWidget *content)
         applyVisualization();
         profile_.savePreferences(preferences_);
     });
-    auto *visualizationRow = new QHBoxLayout;
-    visualizationRow->setContentsMargins(0, 0, 0, 0);
-    visualizationRow->setSpacing(4);
     visualizationRow->addWidget(visualization_, 1);
-    channelMeter_ = new ChannelMeter(content);
+    channelMeter_ = new ChannelMeter(canvasStrip);
     channelMeter_->setChannels(2);
+    connect(channelMeter_, &ChannelMeter::clipStateChanged, this, &MainWindow::setClippedState);
+    connect(channelMeter_, &ChannelMeter::resetRequested, this, [this] { setClippedState(false); });
     visualizationRow->addWidget(channelMeter_);
-    layout->addLayout(visualizationRow);
+    layout->addWidget(canvasStrip);
+    layout->addWidget(makeDivider(Qt::Horizontal, content));
+
     detailTimer_ = new QTimer(this);
     detailTimer_->setSingleShot(true);
     detailTimer_->setInterval(35);
@@ -1234,39 +1423,74 @@ void MainWindow::buildTransport(QVBoxLayout *layout, QWidget *content)
         updateTransport();
     });
 
-    auto *controls = new QHBoxLayout;
-    playPause_ = new QPushButton(tr("Play"), content);
-    auto *stop = new QPushButton(tr("Stop"), content);
-    auto *loop = new QCheckBox(tr("Loop"), content);
-    loop->setChecked(preferences_.loopPlayback);
+    // Zone 3: Transport Control Strip (surface="elevated")
+    auto *transportBar = new QWidget(content);
+    transportBar->setProperty("surface", QStringLiteral("elevated"));
+    auto *controls = new QHBoxLayout(transportBar);
+    controls->setContentsMargins(8, 5, 8, 5);
+    controls->setSpacing(4);
+
+    playPause_ = new QPushButton(tr("Play"), transportBar);
+    playPause_->setProperty("accentRole", QStringLiteral("audio"));
+    playPause_->setMinimumWidth(72);
+    stopButton_ = new QPushButton(transportBar);
+    stopButton_->setToolTip(tr("Stop"));
+    stopButton_->setAccessibleName(tr("Stop"));
+    loopButton_ = new QToolButton(transportBar);
+    loopButton_->setText(tr("Loop"));
+    loopButton_->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    loopButton_->setCheckable(true);
+    loopButton_->setProperty("accentRole", QStringLiteral("audio"));
+    loopButton_->setChecked(preferences_.loopPlayback);
     playback_->setLoop(preferences_.loopPlayback);
-    auto *pointA = new QPushButton(tr("Set A"), content);
-    auto *pointB = new QPushButton(tr("Set B"), content);
-    auto *clearRegion = new QPushButton(tr("Clear Loop Region"), content);
+
+    auto *pointA = new QPushButton(tr("A"), transportBar);
+    pointA->setToolTip(tr("Set loop start (A)"));
+    pointA->setAccessibleName(tr("Set A"));
+    auto *pointB = new QPushButton(tr("B"), transportBar);
+    pointB->setToolTip(tr("Set loop end (B)"));
+    pointB->setAccessibleName(tr("Set B"));
+    clearRegionButton_ = new QToolButton(transportBar);
+    clearRegionButton_->setToolTip(tr("Clear loop region"));
+    clearRegionButton_->setAccessibleName(tr("Clear Loop Region"));
     playback_->setGain(preferences_.volumeDb);
-    clip_ = new QLabel(tr("Clipping"), content);
-    clip_->hide();
+
+    clipBadge_ = new QPushButton(tr("CLIP"), transportBar);
+    clipBadge_->setProperty("clipBadge", true);
+    clipBadge_->setProperty("clipped", false);
+    clipBadge_->setFixedWidth(48);
+    clipBadge_->setCursor(Qt::PointingHandCursor);
+    clipBadge_->setToolTip(tr("Clipping alert (> 0 dBFS) · Click to reset peak hold"));
+    connect(clipBadge_, &QPushButton::clicked, this, [this] {
+        channelMeter_->resetClip();
+        setClippedState(false);
+    });
+
     controls->addWidget(playPause_);
-    controls->addWidget(stop);
-    controls->addWidget(loop);
+    controls->addWidget(stopButton_);
+    controls->addWidget(loopButton_);
+    controls->addWidget(makeDivider(Qt::Vertical, transportBar, true));
     controls->addWidget(pointA);
     controls->addWidget(pointB);
-    controls->addWidget(clearRegion);
-    layout->addLayout(controls);
+    controls->addWidget(clearRegionButton_);
+    controls->addWidget(makeDivider(Qt::Vertical, transportBar, true));
+    layout->addWidget(transportBar);
+    layout->addWidget(makeDivider(Qt::Horizontal, content));
     buildMonitorControls(controls, layout, content);
     buildPitchControls(controls, layout, content);
-    buildRecordingControls(controls, content);
+    buildRecordingControls(controls, transportBar);
     controls->addStretch(1);
-    auto *gain = new QWidget(content);
+    auto *gain = new QWidget(transportBar);
     auto *gainLayout = new QHBoxLayout(gain);
     gainLayout->setContentsMargins(0, 0, 0, 0);
     gainLayout->setSpacing(6);
     gainSlider_ = new GainSlider(gain);
     gainSlider_->setAccessibleName(tr("Playback gain"));
-    gainSlider_->setMinimumWidth(150);
+    gainSlider_->setMinimumWidth(136);
     gainLabel_ = new QLabel(gain);
+    gainLabel_->setProperty("role", QStringLiteral("secondary"));
     gainLabel_->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-    gainLabel_->setMinimumWidth(58);
+    gainLabel_->setMinimumWidth(52);
     const auto showGain = [this](int gain) {
         gainLabel_->setText(gain > 0 ? tr("+%1 dB").arg(gain) : tr("%1 dB").arg(gain));
     };
@@ -1274,16 +1498,17 @@ void MainWindow::buildTransport(QVBoxLayout *layout, QWidget *content)
     showGain(preferences_.volumeDb);
     gainLayout->addWidget(gainSlider_, 1);
     gainLayout->addWidget(gainLabel_);
-    gain->setMinimumWidth(214);
+    gain->setMinimumWidth(196);
     controls->addWidget(gain);
-    controls->addWidget(clip_);
+    controls->addWidget(clipBadge_);
 
     connect(playPause_, &QPushButton::clicked, this, &MainWindow::togglePlayback);
-    connect(stop, &QPushButton::clicked, this, &MainWindow::stopPlayback);
-    connect(loop, &QCheckBox::toggled, this, [this](bool enabled) {
+    connect(stopButton_, &QPushButton::clicked, this, &MainWindow::stopPlayback);
+    connect(loopButton_, &QToolButton::toggled, this, [this](bool enabled) {
         preferences_.loopPlayback = enabled;
         playback_->setLoop(enabled);
         profile_.savePreferences(preferences_);
+        refreshIcons();
     });
     connect(pointA, &QPushButton::clicked, this, [this] {
         if (duration_ > 0 && position_ < duration_) {
@@ -1301,7 +1526,7 @@ void MainWindow::buildTransport(QVBoxLayout *layout, QWidget *content)
         playback_->setLoopRegion(loopStart_, position_);
         waveform_->setLoopRegion(loopStart_, position_);
     });
-    connect(clearRegion, &QPushButton::clicked, this, [this] {
+    connect(clearRegionButton_, &QToolButton::clicked, this, [this] {
         loopStart_ = -1;
         playback_->setLoopRegion(0, 0);
         waveform_->setLoopRegion(0, 0);
@@ -1356,7 +1581,7 @@ void MainWindow::buildTransport(QVBoxLayout *layout, QWidget *content)
             return;
         position_ = position;
         if (clipped && isVisible())
-            clip_->show();
+            setClippedState(true);
         updateTransport();
     });
     connect(playback_, &Playback::channelPeaks, this, [this](quint64 request, const QList<float> &peaks) {
@@ -1398,8 +1623,10 @@ void MainWindow::buildTransport(QVBoxLayout *layout, QWidget *content)
 
 void MainWindow::buildMonitorControls(QHBoxLayout *controls, QVBoxLayout *layout, QWidget *content)
 {
-    auto *monitor = new QToolButton(content);
+    monitorButton_ = new QToolButton(content);
+    auto *monitor = monitorButton_;
     monitor->setText(tr("Monitor"));
+    monitor->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     monitor->setPopupMode(QToolButton::InstantPopup);
     auto *monitorMenu = new QMenu(monitor);
     monitor->setMenu(monitorMenu);
@@ -1486,7 +1713,10 @@ void MainWindow::buildMonitorControls(QHBoxLayout *controls, QVBoxLayout *layout
         dialog->open();
     });
     outputDetails->setEnabled(false);
-    auto *outputStatus = new QLabel(statusBar());
+    outputStatus_ = new QLabel(statusBar());
+    auto *outputStatus = outputStatus_;
+    outputStatus->setProperty("role", QStringLiteral("muted"));
+    outputStatus->setContentsMargins(6, 0, 6, 0);
     outputStatus->hide();
     statusBar()->addPermanentWidget(outputStatus);
     connect(playback_, &Playback::outputRoutingChanged, this,
@@ -1510,29 +1740,43 @@ void MainWindow::buildMonitorControls(QHBoxLayout *controls, QVBoxLayout *layout
     showLoudness->setCheckable(true);
     auto *relativeLoudness = monitorMenu->addAction(tr("Relative Loudness (0 LU at −23 LUFS)"));
     relativeLoudness->setCheckable(true);
-    auto *loudnessPanel = new QWidget(content);
+    auto *loudnessWrap = new QWidget(content);
+    loudnessWrap->setProperty("surface", QStringLiteral("secondary"));
+    auto *loudnessWrapLayout = new QVBoxLayout(loudnessWrap);
+    loudnessWrapLayout->setContentsMargins(0, 0, 0, 0);
+    loudnessWrapLayout->setSpacing(0);
+
+    auto *loudnessPanel = new QWidget(loudnessWrap);
+    loudnessPanel->setProperty("surface", QStringLiteral("secondary"));
     auto *loudnessLayout = new QGridLayout(loudnessPanel);
-    loudnessLayout->setContentsMargins(0, 0, 0, 0);
+    loudnessLayout->setContentsMargins(10, 6, 10, 6);
+    loudnessLayout->setHorizontalSpacing(14);
+    loudnessLayout->setVerticalSpacing(2);
     const std::array loudnessLabels{tr("Momentary"), tr("Short-term"), tr("Integrated"), tr("Range"), tr("True Peak"),
                                     tr("Phase Correlation")};
     std::array<QLabel *, loudnessLabels.size() - 1> loudnessValues{};
     for (int index = 0; index < static_cast<int>(loudnessLabels.size()); ++index) {
         auto *label = new QLabel(loudnessLabels[index], loudnessPanel);
+        label->setProperty("role", QStringLiteral("muted"));
         loudnessLayout->addWidget(label, 0, index);
         if (index < static_cast<int>(loudnessValues.size())) {
             auto *value = new QLabel(tr("—"), loudnessPanel);
             value->setAccessibleName(loudnessLabels[index]);
             loudnessLayout->addWidget(value, 1, index);
             loudnessValues[index] = value;
+            loudnessNumericLabels_.append(value);
         }
     }
-    auto *correlation = new QProgressBar(loudnessPanel);
-    correlation->setRange(-100, 100);
+    auto *correlation = new PhaseCorrelationBar(loudnessPanel);
+    correlationMeter_ = correlation;
     correlation->setAccessibleName(loudnessLabels.back());
     correlation->setToolTip(tr("−1 opposite polarity · 0 uncorrelated · +1 in phase"));
     loudnessLayout->addWidget(correlation, 1, loudnessLabels.size() - 1);
-    auto *resetLoudness = new QPushButton(tr("Reset Meter"), loudnessPanel);
+    auto *resetLoudness = new QPushButton(tr("Reset"), loudnessPanel);
+    resetLoudness->setToolTip(tr("Reset Loudness Meter"));
     loudnessLayout->addWidget(resetLoudness, 0, loudnessLabels.size(), 2, 1);
+    loudnessWrapLayout->addWidget(loudnessPanel);
+    loudnessWrapLayout->addWidget(makeDivider(Qt::Horizontal, loudnessWrap));
     const auto showReading = [this, loudnessValues, correlation, relativeLoudness](const LoudnessFrame &reading) {
         const QLocale locale;
         const auto format = [&](double value, int decimals) {
@@ -1551,26 +1795,21 @@ void MainWindow::buildMonitorControls(QHBoxLayout *controls, QVBoxLayout *layout
         const std::array units{loudnessUnit, loudnessUnit, loudnessUnit, rangeUnit, tr("%1 dBTP")};
         for (std::size_t index = 0; index < values.size(); ++index)
             loudnessValues[index]->setText(units[index].arg(format(values[index], 1)));
-        correlation->setFormat(format(reading.correlation, 2));
-        if (std::isfinite(reading.correlation)) {
-            correlation->setValue(qRound(100 * reading.correlation));
-        } else {
-            correlation->reset();
-        }
+        correlation->setReading(reading.correlation, format(reading.correlation, 2));
     };
     showReading({});
     loudnessValues[3]->setToolTip(tr("Loudness range is provisional during the first 60 seconds."));
-    loudnessPanel->hide();
-    layout->addWidget(loudnessPanel);
+    loudnessWrap->hide();
+    layout->addWidget(loudnessWrap);
     const auto latestReading = std::make_shared<LoudnessFrame>();
     const auto clearReading = [latestReading, showReading] {
         *latestReading = {};
         showReading(*latestReading);
     };
     connect(relativeLoudness, &QAction::toggled, this, [latestReading, showReading] { showReading(*latestReading); });
-    connect(showLoudness, &QAction::toggled, this, [this, loudnessPanel, clearReading](bool visible) {
+    connect(showLoudness, &QAction::toggled, this, [this, loudnessWrap, clearReading](bool visible) {
         clearReading();
-        loudnessPanel->setVisible(visible);
+        loudnessWrap->setVisible(visible);
         playback_->setLoudnessEnabled(visible);
     });
     connect(resetLoudness, &QPushButton::clicked, this, [this, clearReading] {
@@ -1600,17 +1839,28 @@ void MainWindow::updateSpectrumCapture()
 
 void MainWindow::buildPitchControls(QHBoxLayout *controls, QVBoxLayout *layout, QWidget *content)
 {
-    auto *toggle = new QToolButton(content);
+    pitchToggle_ = new QToolButton(content);
+    auto *toggle = pitchToggle_;
     toggle->setText(tr("Pitch / Speed"));
+    toggle->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     toggle->setCheckable(true);
     controls->addWidget(toggle);
 
-    auto *panel = new QWidget(content);
+    auto *wrap = new QWidget(content);
+    wrap->setProperty("surface", QStringLiteral("secondary"));
+    auto *wrapLayout = new QVBoxLayout(wrap);
+    wrapLayout->setContentsMargins(0, 0, 0, 0);
+    wrapLayout->setSpacing(0);
+
+    auto *panel = new QWidget(wrap);
+    panel->setProperty("surface", QStringLiteral("secondary"));
     auto *options = new QHBoxLayout(panel);
-    options->setContentsMargins(0, 0, 0, 0);
+    options->setContentsMargins(10, 5, 10, 5);
+    options->setSpacing(8);
     const auto addAdjustment = [this, panel, options](const QString &name, const QString &unit, int minimum,
                                                       int maximum, int initial) {
         auto *label = new QLabel(name, panel);
+        label->setProperty("role", QStringLiteral("muted"));
         auto *spin = new PitchSpinBox(panel);
         spin->setRange(minimum, maximum);
         spin->setSuffix(unit);
@@ -1626,18 +1876,24 @@ void MainWindow::buildPitchControls(QHBoxLayout *controls, QVBoxLayout *layout, 
         return spin;
     };
     pitchSemitones_ = addAdjustment(tr("Pitch"), tr(" st"), -24, 24, 0);
-    pitchCents_ = addAdjustment(tr("Fine Pitch"), tr(" ct"), -99, 99, 0);
+    pitchCents_ = addAdjustment(tr("Fine"), tr(" ct"), -99, 99, 0);
     speedPercent_ = addAdjustment(tr("Speed"), tr("%"), 25, 400, 100);
-    auto *reset = new QPushButton(tr("Reset Pitch / Speed"), panel);
+    auto *reset = new QPushButton(tr("Reset"), panel);
+    reset->setToolTip(tr("Reset Pitch / Speed"));
     lockPitchSpeed_ = new QCheckBox(tr("Lock Across Files"), panel);
     exportPitchSpeed_ = new QCheckBox(tr("Apply to Exports"), panel);
     options->addWidget(reset);
     options->addWidget(lockPitchSpeed_);
     options->addWidget(exportPitchSpeed_);
     options->addStretch();
-    panel->hide();
-    layout->addWidget(panel);
-    connect(toggle, &QToolButton::toggled, panel, &QWidget::setVisible);
+    wrapLayout->addWidget(panel);
+    wrapLayout->addWidget(makeDivider(Qt::Horizontal, wrap));
+    wrap->hide();
+    layout->addWidget(wrap);
+    connect(toggle, &QToolButton::toggled, this, [this, wrap](bool visible) {
+        wrap->setVisible(visible);
+        refreshIcons();
+    });
     applyPitchSpeed_ = new QTimer(this);
     applyPitchSpeed_->setSingleShot(true);
     applyPitchSpeed_->setInterval(45);
@@ -1660,8 +1916,12 @@ void MainWindow::updatePitchSpeed()
 
 void MainWindow::buildRecordingControls(QHBoxLayout *controls, QWidget *content)
 {
-    auto *button = new QToolButton(content);
-    recordPlayback_ = new QAction(tr("Record Playback"), button);
+    recordButton_ = new QToolButton(content);
+    auto *button = recordButton_;
+    button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    button->setProperty("accentRole", QStringLiteral("danger"));
+    recordPlayback_ = new QAction(tr("Rec"), button);
+    recordPlayback_->setToolTip(tr("Record Playback"));
     button->setDefaultAction(recordPlayback_);
     button->setPopupMode(QToolButton::MenuButtonPopup);
     auto *menu = new QMenu(button);
@@ -1747,8 +2007,11 @@ void MainWindow::hideEvent(QHideEvent *event)
 void MainWindow::changeEvent(QEvent *event)
 {
     QMainWindow::changeEvent(event);
-    if (event->type() == QEvent::WindowStateChange)
+    if (event->type() == QEvent::WindowStateChange) {
         updateSpectrumCapture();
+        if (winMax_)
+            refreshIcons();
+    }
 }
 
 bool MainWindow::eventFilter(QObject *object, QEvent *event)
@@ -1883,7 +2146,7 @@ void MainWindow::audition(const QString &path, bool restart, std::optional<Frame
     triggeredPlayback_ = triggerRange.has_value();
     activePlayback_ = true;
     pausedPlayback_ = false;
-    clip_->hide();
+    setClippedState(false);
     auditionStarted_ = monotonicNanoseconds();
     auditionAwaitingOutput_ = true;
     const PitchSpeedSettings pitch{pitchSemitones_->value(), pitchCents_->value(), speedPercent_->value()};
@@ -1922,7 +2185,7 @@ void MainWindow::stopPlayback()
     files_->setPlayingPath({});
     position_ = 0;
     channelMeter_->reset();
-    clip_->hide();
+    setClippedState(false);
     updateTransport();
 }
 
@@ -2197,11 +2460,129 @@ void MainWindow::updateTransport()
     track_->setToolTip(playingPath_);
     timecode_->setText(QStringLiteral("%1 / %2").arg(timeText(position_), timeText(duration_)));
     waveform_->setPosition(position_, duration_);
-    playPause_->setText(activePlayback_ && !pausedPlayback_ ? tr("Pause") : tr("Play"));
+    const bool playing = activePlayback_ && !pausedPlayback_;
+    playPause_->setText(playing ? tr("Pause") : tr("Play"));
+    if (playPause_->property("active").toBool() != playing) {
+        playPause_->setProperty("active", playing);
+        playPause_->style()->unpolish(playPause_);
+        playPause_->style()->polish(playPause_);
+    }
     recordPlayback_->setEnabled(!recordingFinishing_);
-    recordPlayback_->setText(recordingFinishing_ ? tr("Saving Recording…")
-        : recording_ ? tr("Stop Recording") : tr("Record Playback"));
+    recordPlayback_->setText(recordingFinishing_ ? tr("Saving…")
+        : recording_ ? tr("Stop Rec") : tr("Rec"));
+    if (recordButton_ && recordButton_->property("active").toBool() != recording_) {
+        recordButton_->setProperty("active", recording_);
+        recordButton_->style()->unpolish(recordButton_);
+        recordButton_->style()->polish(recordButton_);
+    }
+    refreshIcons();
     updateTrayIcon();
+}
+
+void MainWindow::setClippedState(bool clipped)
+{
+    clippedState_ = clipped;
+    if (!clipBadge_)
+        return;
+    if (clipBadge_->property("clipped").toBool() != clipped) {
+        clipBadge_->setProperty("clipped", clipped);
+        clipBadge_->style()->unpolish(clipBadge_);
+        clipBadge_->style()->polish(clipBadge_);
+    }
+}
+
+void MainWindow::rebuildFacetChips()
+{
+    if (!facetChipsBar_ || !facetChipsLayout_)
+        return;
+    while (QLayoutItem *item = facetChipsLayout_->takeAt(0)) {
+        if (QWidget *widget = item->widget())
+            widget->deleteLater();
+        delete item;
+    }
+    if (activeFacets_.isEmpty()) {
+        facetChipsBar_->hide();
+        return;
+    }
+    for (const auto &clause : std::as_const(activeFacets_)) {
+        auto *chip = new QToolButton(facetChipsBar_);
+        chip->setProperty("chip", true);
+        chip->setText(facetLabelForClause(clause) + QStringLiteral("  ×"));
+        chip->setToolTip(tr("Remove filter: %1").arg(clause));
+        chip->setCursor(Qt::PointingHandCursor);
+        connect(chip, &QToolButton::clicked, this, [this, clause] {
+            activeFacets_.removeAll(clause);
+            applySearchText();
+        });
+        facetChipsLayout_->addWidget(chip);
+    }
+    auto *clearAll = new QToolButton(facetChipsBar_);
+    clearAll->setProperty("flatAction", true);
+    clearAll->setText(tr("Clear all"));
+    clearAll->setCursor(Qt::PointingHandCursor);
+    connect(clearAll, &QToolButton::clicked, this, [this] {
+        activeFacets_.clear();
+        applySearchText();
+    });
+    facetChipsLayout_->addWidget(clearAll);
+    facetChipsLayout_->addStretch(1);
+    facetChipsBar_->show();
+}
+
+void MainWindow::refreshIcons()
+{
+    const auto &t = theme_.tokens;
+    const QColor onPrimary = iconContrastOn(t.accentPrimary);
+    const QColor onAudio = iconContrastOn(t.accentAudio);
+    const QColor onClip = iconContrastOn(t.meterClip);
+    const bool playing = activePlayback_ && !pausedPlayback_;
+
+    if (playPause_)
+        playPause_->setIcon(uiIcon(playing ? UiIcon::Pause : UiIcon::Play, playing ? onAudio : t.textPrimary, 14));
+    if (stopButton_)
+        stopButton_->setIcon(uiIcon(UiIcon::Stop, t.textSecondary, 14));
+    if (loopButton_)
+        loopButton_->setIcon(uiIcon(UiIcon::Loop, loopButton_->isChecked() ? onAudio : t.textSecondary, 14));
+    if (clearRegionButton_)
+        clearRegionButton_->setIcon(uiIcon(UiIcon::Close, t.textSecondary, 14));
+    if (monitorButton_)
+        monitorButton_->setIcon(uiIcon(UiIcon::Monitor, t.textSecondary, 14));
+    if (pitchToggle_)
+        pitchToggle_->setIcon(uiIcon(UiIcon::PitchSpeed, pitchToggle_->isChecked() ? onPrimary : t.textSecondary, 14));
+    if (recordPlayback_)
+        recordPlayback_->setIcon(uiIcon(UiIcon::Record, recording_ ? onClip : t.meterClip, 14, recording_));
+    if (visualizationPicker_) {
+        visualizationPicker_->setItemIcon(0, uiIcon(UiIcon::Waveform, t.textSecondary, 14));
+        visualizationPicker_->setItemIcon(1, uiIcon(UiIcon::Spectrum, t.textSecondary, 14));
+        visualizationPicker_->setItemIcon(2, uiIcon(UiIcon::MusicalSpectrum, t.textSecondary, 14));
+    }
+    if (browseButton_)
+        browseButton_->setIcon(uiIcon(UiIcon::Folder, t.textSecondary, 14));
+    if (dimMatches_)
+        dimMatches_->setIcon(uiIcon(UiIcon::Dim, dimMatches_->isChecked() ? onPrimary : t.textSecondary, 14));
+    if (globalSearch_)
+        globalSearch_->setIcon(uiIcon(UiIcon::Global, globalSearch_->isChecked() ? onPrimary : t.textSecondary, 14));
+    if (indexRoots_)
+        indexRoots_->setIcon(uiIcon(UiIcon::Folder, t.textSecondary, 14));
+    if (facetButton_)
+        facetButton_->setIcon(uiIcon(UiIcon::Facets, !activeFacets_.isEmpty() ? t.accentPrimary : t.textSecondary, 14, !activeFacets_.isEmpty()));
+    if (favorites_)
+        favorites_->setIcon(uiIcon(UiIcon::Favorites, t.textSecondary, 14));
+    if (savedSearches_)
+        savedSearches_->setIcon(uiIcon(UiIcon::SavedSearch, t.textSecondary, 14));
+    if (scanModeButton_) {
+        const auto kind = preferences_.folderScanMode == FolderScanMode::Detail ? UiIcon::ScanDetail
+            : preferences_.folderScanMode == FolderScanMode::Cache ? UiIcon::ScanCache : UiIcon::ScanBullet;
+        scanModeButton_->setIcon(uiIcon(kind, t.textSecondary, 14));
+    }
+    if (winMove_)
+        winMove_->setIcon(uiIcon(UiIcon::WindowMove, t.textSecondary, 14));
+    if (winMin_)
+        winMin_->setIcon(uiIcon(UiIcon::WindowMin, t.textSecondary, 14));
+    if (winMax_)
+        winMax_->setIcon(uiIcon(isMaximized() ? UiIcon::WindowRestore : UiIcon::WindowMax, t.textSecondary, 14));
+    if (winClose_)
+        winClose_->setIcon(uiIcon(UiIcon::WindowClose, t.textSecondary, 14));
 }
 
 void MainWindow::applyTypography()
@@ -2212,9 +2593,24 @@ void MainWindow::applyTypography()
     for (auto *widget : {static_cast<QWidget *>(menuBar()), static_cast<QWidget *>(statusBar()),
                          static_cast<QWidget *>(metadata_)})
         widget->setFont(typography_.uiFont());
+    if (track_) {
+        QFont trackFont = typography_.uiFont();
+        trackFont.setWeight(QFont::Medium);
+        track_->setFont(trackFont);
+    }
     timecode_->setFont(typography_.numericFont());
     format_->setFont(typography_.numericFont());
     gainLabel_->setFont(typography_.numericFont());
+    if (clipBadge_)
+        clipBadge_->setFont(typography_.numericFont());
+    if (search_)
+        search_->setFont(typography_.numericFont());
+    if (outputStatus_)
+        outputStatus_->setFont(typography_.numericFont());
+    for (auto *label : std::as_const(loudnessNumericLabels_))
+        label->setFont(typography_.numericFont());
+    if (correlationMeter_)
+        correlationMeter_->setFont(typography_.numericFont());
     for (auto *spin : {pitchSemitones_, pitchCents_, speedPercent_})
         spin->setFont(typography_.numericFont());
     const int rowHeight = typography_.rowHeight(table_->font());
@@ -2239,6 +2635,10 @@ void MainWindow::applyTheme()
         spectrum_->setTheme(theme_.tokens);
     if (channelMeter_)
         channelMeter_->setTheme(theme_.tokens);
+    if (search_)
+        search_->setTheme(theme_.tokens);
+    if (auto *corr = static_cast<PhaseCorrelationBar *>(correlationMeter_))
+        corr->setTheme(theme_.tokens);
     if (tableDelegate_) {
         tableDelegate_->setTheme(&theme_.tokens);
         if (table_)
@@ -2246,6 +2646,7 @@ void MainWindow::applyTheme()
     }
     if (metadata_)
         metadata_->setTheme(theme_.tokens);
+    refreshIcons();
     updateTrayIcon();
 }
 
@@ -2256,27 +2657,32 @@ void MainWindow::setBorderlessWindow(bool enabled)
         auto *layout = new QHBoxLayout(windowControls_);
         layout->setContentsMargins(4, 0, 2, 0);
         layout->setSpacing(2);
-        auto *move = new QToolButton(windowControls_);
-        move->setText(tr("Move"));
-        connect(move, &QToolButton::pressed, this, [this] {
+        winMove_ = new QToolButton(windowControls_);
+        winMove_->setProperty("flatAction", true);
+        winMove_->setAccessibleName(tr("Move Window"));
+        winMove_->setToolTip(tr("Drag to move window"));
+        connect(winMove_, &QToolButton::pressed, this, [this] {
             if (auto *handle = windowHandle())
                 handle->startSystemMove();
         });
-        layout->addWidget(move);
-        const auto control = [this, layout](QStyle::StandardPixmap icon, const QString &label, const auto &action) {
+        layout->addWidget(winMove_);
+        const auto control = [this, layout](const QString &label, const auto &action) {
             auto *button = new QToolButton(windowControls_);
-            button->setIcon(style()->standardIcon(icon));
+            button->setProperty("flatAction", true);
             button->setAccessibleName(label);
             button->setToolTip(label);
             connect(button, &QToolButton::clicked, this, action);
             layout->addWidget(button);
+            return button;
         };
-        control(QStyle::SP_TitleBarMinButton, tr("Minimize"), [this] { showMinimized(); });
-        control(QStyle::SP_TitleBarMaxButton, tr("Maximize or Restore"), [this] {
+        winMin_ = control(tr("Minimize"), [this] { showMinimized(); });
+        winMax_ = control(tr("Maximize or Restore"), [this] {
             isMaximized() ? showNormal() : showMaximized();
+            refreshIcons();
         });
-        control(QStyle::SP_TitleBarCloseButton, tr("Close"), [this] { close(); });
+        winClose_ = control(tr("Close"), [this] { close(); });
         menuBar()->setCornerWidget(windowControls_);
+        refreshIcons();
     }
     if (windowControls_)
         windowControls_->setVisible(enabled);
@@ -2798,6 +3204,8 @@ void MainWindow::applySearchText()
     searchError_->setText(error);
     searchError_->setVisible(!error.isEmpty());
     facetButton_->setText(activeFacets_.isEmpty() ? tr("Facets") : tr("Facets (%1)").arg(activeFacets_.size()));
+    rebuildFacetChips();
+    refreshIcons();
     if (!query)
         return;
     if (globalMode_) {
@@ -2899,7 +3307,9 @@ void MainWindow::setGlobalSearch(bool enabled)
     previousPage_->hide();
     nextPage_->hide();
     searchError_->hide();
-    search_->setPlaceholderText(enabled ? tr("Search indexed folders") : tr("Filter files"));
+    search_->setPlaceholderText(enabled
+        ? tr("Search indexed folders  (e.g. desc:metal hz:>=96000)")
+        : tr("Filter files  (e.g. desc:metal hz:>=96000 -snow)"));
     search_->setAccessibleName(search_->placeholderText());
     {
         const QSignalBlocker block(search_);
