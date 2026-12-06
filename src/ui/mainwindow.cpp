@@ -3081,6 +3081,7 @@ void MainWindow::openFiles(const QStringList &paths)
     for (const auto &path : paths)
         opened.append({QDir::fromNativeSeparators(path), -1, 0});
     const auto firstPath = opened.constFirst().path;
+    const bool audio = isAudioExtension(QFileInfo(firstPath).suffix());
     files_->setFiles(std::move(opened));
     search_->clear();
     restoreSelection(firstPath);
@@ -3088,12 +3089,18 @@ void MainWindow::openFiles(const QStringList &paths)
     trace(QStringLiteral("window.files_opened"), files_->rowCount());
     showForRecall();
 
+    // Opening a file is a playback request: start that file instead of
+    // leaving the previous track's waveform and playhead on screen. The
+    // restart drops the position to the beginning of the new file.
+    if (audio)
+        audition(firstPath, true);
+
     // Opening a file makes its folder the working folder: a refresh has to
     // list the siblings so nearby tracks are one click away, instead of
     // jumping back to whatever folder was on screen before. The single file
     // stays on screen until the listing arrives, then applyListing() puts the
     // selection back on the file that is playing.
-    if (isAudioExtension(QFileInfo(firstPath).suffix())) {
+    if (audio) {
         const auto folder = QFileInfo(firstPath).absolutePath();
         if (!folder.isEmpty()) {
             session_.directory = folder;
