@@ -78,6 +78,8 @@ private:
     qint64 anchor_ = 0;
     qint64 position_ = 0;
     qint64 duration_ = 0;
+    qint64 lastPlayheadDuration_ = -1;
+    int lastPlayheadColumn_ = -1;
     qint64 regionStart_ = 0;
     qint64 regionEnd_ = 0;
     FrameRange loopFrames_;

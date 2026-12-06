@@ -137,6 +137,7 @@ void WaveformView::resetTimeline()
     sampleRate_ = 0;
     verticalZoom_ = 1;
     gesture_ = Gesture::None;
+    lastPlayheadColumn_ = -1;
     changeView({});
     emit selectionChanged({});
     emit slicesChanged();
@@ -145,9 +146,34 @@ void WaveformView::resetTimeline()
 
 void WaveformView::setPosition(qint64 position, qint64 duration)
 {
+    if (position == position_ && duration == duration_)
+        return;
     position_ = position;
     duration_ = duration;
-    update();
+    if (!isVisible())
+        return;
+    int column = -1;
+    if (view_.valid() && frames_ > 0 && sampleRate_ > 0 && width() > 0) {
+        const auto frame = qMin<qint64>(frames_, qint64(std::llround(position * sampleRate_ / 1000.0)));
+        column = int(std::floor((double(frame - view_.first) / view_.length()) * (qMax(1, width()) - 1)));
+    }
+    if (column >= 0 && column == lastPlayheadColumn_ && duration == lastPlayheadDuration_)
+        return;
+    const int previous = lastPlayheadColumn_;
+    lastPlayheadColumn_ = column;
+    lastPlayheadDuration_ = duration;
+    if (column < 0) {
+        update();
+        return;
+    }
+    // Repaint only the strips around the old and new playhead so a moving
+    // cursor does not force a full-waveform repaint every progress tick.
+    const auto repaintColumn = [this](int value) {
+        if (value >= 0)
+            update(QRect(qMax(0, value - 2), 0, 5, height()));
+    };
+    repaintColumn(previous);
+    repaintColumn(column);
 }
 
 void WaveformView::setSeparateChannels(bool enabled)
@@ -204,6 +230,7 @@ void WaveformView::changeView(FrameRange range)
         return;
     view_ = range;
     detail_ = {};
+    lastPlayheadColumn_ = -1;
     update();
     emit viewChanged(view_);
 }
@@ -611,7 +638,17 @@ void WaveformView::paintEvent(QPaintEvent *)
         const auto binAt = [&](int column) {
             return (renderRange.first - binsRange.first + double(column) / columns * renderRange.length()) * binsPerFrame;
         };
-        for (int column = 0; column < columns; ++column) {
+        // Partial updates (the playhead strip) only need the columns inside
+        // the exposed region; keep the expensive bin sweep out of the rest.
+        int firstColumn = 0;
+        int lastColumn = columns - 1;
+        const auto clip = painter.clipBoundingRect();
+        if (!clip.isEmpty()) {
+            const auto deviceClip = toDevice.mapRect(clip);
+            firstColumn = qBound(0, int(std::floor(deviceClip.left() - plot.left())) - 1, columns - 1);
+            lastColumn = qBound(firstColumn, int(std::ceil(deviceClip.right() - plot.left())) + 1, columns - 1);
+        }
+        for (int column = firstColumn; column <= lastColumn; ++column) {
             const auto first = static_cast<int>(qBound(0.0, std::floor(binAt(column)), double(peaks.bins - 1)));
             const auto end = static_cast<int>(qBound(double(first + 1), std::ceil(binAt(column + 1)), double(peaks.bins)));
             for (int lane = 0; lane < lanes; ++lane) {

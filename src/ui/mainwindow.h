@@ -305,6 +305,8 @@ private:
     qint64 loopStart_ = -1;
     bool activePlayback_ = false;
     bool pausedPlayback_ = false;
+    bool transportPlaying_ = false;
+    bool transportRecording_ = false;
     bool waveformReady_ = false;
     bool auditionAwaitingOutput_ = false;
     bool mouseAuditions_ = false;

@@ -178,6 +178,10 @@ public:
         decoder_.reset();
         buffer_.clear();
         buffer_.shrink_to_fit();
+        queue_.clear();
+        queue_.shrink_to_fit();
+        queueRead_ = 0;
+        sourceFinished_ = false;
         paused_ = false;
     }
 
@@ -279,7 +283,7 @@ public:
     {
         if (recording_)
             return;
-        if (!decoder_ || !output_ || queuedAtEnd_ || paused_) {
+        if (!decoder_ || !output_ || (sourceFinished_ && queueFrames() == 0) || paused_) {
             emit recordingFinished({}, tr("Start playback before recording."));
             return;
         }
@@ -492,7 +496,6 @@ private:
         readCount_ = 0;
         recentSamples_ = {};
         nextRecent_ = 0;
-        queuedAtEnd_ = false;
         pitchReady_ = 0;
         pitchEnded_ = false;
         pitchProcessor_.reset();
@@ -505,6 +508,10 @@ private:
         reportedFirst_ = false;
         paused_ = paused;
         buffer_.resize(sourceBlock * stream_.channels);
+        queueTarget_ = qMin<qint64>(sinkRate_, 96000);
+        queue_.clear();
+        queueRead_ = 0;
+        sourceFinished_ = false;
         prepareMix();
         if (paused) {
             pauseOutput();
@@ -748,6 +755,88 @@ private:
         return static_cast<int>(count);
     }
 
+    qsizetype queueFrames() const
+    {
+        if (queue_.empty() || mixChannels_ <= 0)
+            return 0;
+        return qsizetype(queue_.size() / size_t(mixChannels_)) - queueRead_;
+    }
+
+    void appendQueue(const float *samples, int frames)
+    {
+        queue_.insert(queue_.end(), samples, samples + qsizetype(frames) * mixChannels_);
+    }
+
+    void trimQueue()
+    {
+        if (queueRead_ <= 0)
+            return;
+        const auto consumed = queueRead_ * mixChannels_;
+        if (queueFrames() == 0 || consumed * 2 >= qsizetype(queue_.size())) {
+            queue_.erase(queue_.begin(), queue_.begin() + consumed);
+            queueRead_ = 0;
+        }
+    }
+
+    // Keep decoded audio ahead of the device so a slow read or a busy system
+    // cannot empty the small WASAPI buffer while the decoder catches up.
+    bool refillQueue()
+    {
+        if (sourceFinished_)
+            return true;
+        qint64 added = 0;
+        while (!sourceFinished_ && queueFrames() + added < queueTarget_ && added < outputBlockFrames) {
+            const auto want = static_cast<int>(qMin<qint64>(outputBlockFrames, queueTarget_ - queueFrames() - added));
+            if (want <= 0)
+                break;
+            if (pitchProcessor_) {
+                if (pitchReady_ < want && !pitchEnded_) {
+                    const auto output = std::span(sourceSamples_).subspan(
+                        qsizetype(pitchReady_) * mixChannels_, qsizetype(want - pitchReady_) * mixChannels_);
+                    const int rendered = pitchProcessor_->read(output, [this](std::span<float> input) {
+                        return fillSource(input, cursor_, fraction_);
+                    });
+                    if (rendered < 0) {
+                        fail(tr("Could not read audio for pitch and speed processing."));
+                        return false;
+                    }
+                    pitchReady_ += rendered;
+                    pitchEnded_ = pitchReady_ < want;
+                }
+                const int count = qMin<int>(pitchReady_, want);
+                if (count > 0) {
+                    appendQueue(sourceSamples_.data(), count);
+                    if (pitchReady_ > count)
+                        std::move(sourceSamples_.begin() + qsizetype(count) * mixChannels_,
+                                  sourceSamples_.begin() + qsizetype(pitchReady_) * mixChannels_,
+                                  sourceSamples_.begin());
+                    pitchReady_ -= count;
+                    added += count;
+                }
+                if (pitchEnded_ && pitchReady_ == 0)
+                    sourceFinished_ = true;
+                if (count == 0)
+                    break;
+            } else {
+                const int count = fillSource(std::span(sourceSamples_).first(qsizetype(want) * mixChannels_),
+                                             cursor_, fraction_);
+                if (count < 0) {
+                    fail(tr("Could not read audio samples."));
+                    return false;
+                }
+                if (count == 0) {
+                    sourceFinished_ = true;
+                    break;
+                }
+                appendQueue(sourceSamples_.data(), count);
+                added += count;
+                if (count < want)
+                    sourceFinished_ = true;
+            }
+        }
+        return true;
+    }
+
     void pump()
     {
         if (output_->failed()) {
@@ -757,49 +846,15 @@ private:
             return;
         }
 
-        if (queuedAtEnd_ && !repeats()) {
-            output_->finish();
-            if (output_->drained()) {
-                const auto duration = shotRange_.valid() ? millisecondsAt(repeatEnd(), stream_.rate) : stream_.durationMs();
-                if (loudness_)
-                    emit loudnessChanged(request_, loudness_->finish());
-                stop();
-                emit progress(request_, duration, 0, false);
-                emit ended(request_);
-                return;
-            }
-        }
+        if (!paused_ && !refillQueue())
+            return;
 
-        auto frame = cursor_;
-        auto fraction = fraction_;
         const int channels = output_->channels();
         const auto capacity = std::clamp<qint64>(output_->framesFree(), 0, outputBlockFrames);
-        int count = 0;
-        if (pitchProcessor_) {
-            if (pitchReady_ < capacity && !pitchEnded_) {
-                const auto output = std::span(sourceSamples_).subspan(pitchReady_ * mixChannels_,
-                                                                      (capacity - pitchReady_) * mixChannels_);
-                const int rendered = pitchProcessor_->read(output, [this](std::span<float> input) {
-                    return fillSource(input, cursor_, fraction_);
-                });
-                if (rendered < 0) {
-                    fail(tr("Could not read audio for pitch and speed processing."));
-                    return;
-                }
-                pitchReady_ += rendered;
-                pitchEnded_ = pitchReady_ < capacity;
-            }
-            count = qMin<qint64>(pitchReady_, capacity);
-        } else if (!queuedAtEnd_) {
-            count = fillSource(std::span(sourceSamples_).first(capacity * mixChannels_), frame, fraction);
-            if (count < 0) {
-                fail(tr("Could not read audio samples."));
-                return;
-            }
-            if (count == 0)
-                cursor_ = frame;
-        }
+        const auto count = static_cast<int>(qMin<qint64>(capacity, queueFrames()));
         if (count > 0) {
+            std::copy_n(queue_.data() + queueRead_ * mixChannels_, qsizetype(count) * mixChannels_,
+                        sourceSamples_.data());
             const auto previousMonitor = monitor_;
             auto peak = prepareOutput(count, channels);
             const auto accepted = output_->write(prepared_.data(), count);
@@ -813,20 +868,8 @@ private:
                 monitor_ = previousMonitor;
                 peak = prepareOutput(accepted, channels);
             }
-            if (pitchProcessor_) {
-                pitchReady_ -= accepted;
-                if (accepted && pitchReady_ > 0)
-                    std::move(sourceSamples_.begin() + accepted * mixChannels_,
-                              sourceSamples_.begin() + (accepted + pitchReady_) * mixChannels_, sourceSamples_.begin());
-            } else if (accepted == count) {
-                cursor_ = frame;
-                fraction_ = fraction;
-            } else {
-                if (repeats() && cursor_ >= repeatEnd())
-                    cursor_ = repeatStart();
-                for (qint64 index = 0; index < accepted; ++index)
-                    step(cursor_, fraction_);
-            }
+            queueRead_ += accepted;
+            trimQueue();
             submitted_ += accepted;
             if (accepted && !reportedFirst_) {
                 reportedFirst_ = true;
@@ -847,8 +890,20 @@ private:
                 }
             }
         }
-        queuedAtEnd_ = pitchProcessor_ ? pitchEnded_ && pitchReady_ == 0
-                                      : cursor_ >= repeatEnd() || (oneShot_ && capacity > 0 && count == 0);
+
+        if (sourceFinished_ && queueFrames() == 0 && !repeats()) {
+            output_->finish();
+            if (output_->drained()) {
+                const auto duration = shotRange_.valid() ? millisecondsAt(repeatEnd(), stream_.rate) : stream_.durationMs();
+                if (loudness_)
+                    emit loudnessChanged(request_, loudness_->finish());
+                stop();
+                emit progress(request_, duration, 0, false);
+                emit ended(request_);
+                return;
+            }
+        }
+
         if (++ticks_ >= 5) {
             ticks_ = 0;
             emit progress(request_, millisecondsAt(playheadFrame(), stream_.rate), meterPeak_, meterPeak_ > 1.0f);
@@ -893,6 +948,10 @@ private:
     MonitorProcessor monitor_;
     std::vector<float> sourceSamples_;
     std::vector<float> prepared_;
+    std::vector<float> queue_;
+    qsizetype queueRead_ = 0;
+    qint64 queueTarget_ = 0;
+    bool sourceFinished_ = false;
     qint64 readFirst_ = 0;
     qint64 readCount_ = 0;
     qint64 cursor_ = 0;
@@ -913,7 +972,6 @@ private:
     FrameRange shotRange_;
     bool paused_ = false;
     std::optional<qint64> parkedFrame_;
-    bool queuedAtEnd_ = false;
     bool reportedFirst_ = false;
     bool spectrumEnabled_ = false;
     bool loudnessEnabled_ = false;

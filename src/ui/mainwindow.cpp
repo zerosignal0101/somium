@@ -2117,17 +2117,29 @@ bool MainWindow::eventFilter(QObject *object, QEvent *event)
         }
     }
     if (table_ && tableDelegate_ && object == table_->viewport()) {
+        const auto repaintRow = [this](int row) {
+            if (row < 0)
+                return;
+            const int height = table_->rowHeight(row);
+            if (height <= 0)
+                return;
+            table_->viewport()->update(QRect(0, table_->rowViewportPosition(row),
+                                             table_->viewport()->width(), height));
+        };
         if (event->type() == QEvent::MouseMove) {
             const auto *mouse = static_cast<QMouseEvent *>(event);
             const int row = table_->indexAt(mouse->position().toPoint()).row();
             if (row != tableDelegate_->hoveredRow()) {
+                const int previous = tableDelegate_->hoveredRow();
                 tableDelegate_->setHoveredRow(row);
-                table_->viewport()->update();
+                repaintRow(previous);
+                repaintRow(row);
             }
         } else if (event->type() == QEvent::Leave) {
             if (tableDelegate_->hoveredRow() != -1) {
+                const int previous = tableDelegate_->hoveredRow();
                 tableDelegate_->setHoveredRow(-1);
-                table_->viewport()->update();
+                repaintRow(previous);
             }
         }
     }
@@ -2523,8 +2535,15 @@ void MainWindow::updateTransport()
         recordButton_->style()->unpolish(recordButton_);
         recordButton_->style()->polish(recordButton_);
     }
-    refreshIcons();
-    updateTrayIcon();
+    // Playback progress arrives about fifty times a second. Rebuilding every
+    // toolbar icon and the tray icon on each tick buried the GUI thread and
+    // starved the playhead, so only refresh them when the visible state moves.
+    if (playing != transportPlaying_ || recording_ != transportRecording_) {
+        transportPlaying_ = playing;
+        transportRecording_ = recording_;
+        refreshIcons();
+        updateTrayIcon();
+    }
 }
 
 void MainWindow::setClippedState(bool clipped)
