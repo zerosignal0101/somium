@@ -6,6 +6,25 @@
 
 namespace somium {
 
+enum class FormatCategory
+{
+    Unknown,
+    Lossless,
+    Lossy,
+    Midi,
+    Video,
+    Special,
+};
+
+enum class ChannelTopology
+{
+    Unknown,
+    Mono,
+    Stereo,
+    Multichannel,
+    Stems,
+};
+
 class FileModel final : public QAbstractTableModel
 {
 public:
@@ -31,7 +50,8 @@ public:
         ReplayGainReferenceLoudness, R128TrackGain, R128AlbumGain,
         ColumnCount
     };
-    enum { sortRole = Qt::UserRole + 3, categoryRole, topologyRole, offlineRole };
+    enum { sortRole = Qt::UserRole + 3, categoryRole, topologyRole, offlineRole,
+           playingRole, formatCategoryRole, channelTopologyRole };
 
     explicit FileModel(QObject *parent = nullptr);
 

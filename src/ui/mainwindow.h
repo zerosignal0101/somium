@@ -55,6 +55,7 @@ class MetadataDock;
 class MidiInput;
 class Playback;
 class SpectrumView;
+class TextDelegate;
 class WaveformView;
 
 class MainWindow final : public QMainWindow
@@ -213,6 +214,7 @@ private:
     QToolButton *favorites_;
     QCheckBox *recursive_;
     QTableView *table_ = nullptr;
+    TextDelegate *tableDelegate_ = nullptr;
     BatchDock *batch_ = nullptr;
     MetadataDock *metadata_ = nullptr;
     Playback *playback_;

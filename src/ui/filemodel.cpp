@@ -153,42 +153,76 @@ QVariant FileModel::data(const QModelIndex &index, int role) const
     const auto *metadata = metadata_.size() == files_.size() ? &metadata_.at(index.row()) : nullptr;
     if (role == offlineRole)
         return file.offline;
+    if (role == playingRole)
+        return !playingPath_.isEmpty() && file.path == playingPath_;
     if (role == Qt::ToolTipRole && file.offline)
         return tr("Offline\n%1").arg(file.path);
     if (role == Qt::ToolTipRole)
         return index.column() == Description && metadata && !metadata->description.isEmpty()
             ? metadata->description : file.path;
-    if (index.column() == Name && (role == categoryRole || role == topologyRole)) {
-        if (role == topologyRole)
-            return metadata ? metadata->channels : 0;
-        if (metadata && metadata->lossless.has_value())
-            return *metadata->lossless ? QColor(QStringLiteral("#438cda")) : QColor(QStringLiteral("#d27b24"));
+    if (index.column() == Name && (role == categoryRole || role == topologyRole
+        || role == formatCategoryRole || role == channelTopologyRole)) {
         const auto &search = searchRows_.at(index.row());
         const auto extension = QStringView(search.path).sliced(search.extensionStart);
+        const auto isStems = [&] {
+            if (file.path.contains(u".stem.", Qt::CaseInsensitive))
+                return true;
+            if (!metadata)
+                return false;
+            for (const auto &field : metadata->cachedFields) {
+                if (field.key == u"layout") {
+                    const auto text = field.value.toString();
+                    if (text.contains(u"stem", Qt::CaseInsensitive) || text.contains(u"multi-stream", Qt::CaseInsensitive))
+                        return true;
+                }
+            }
+            return false;
+        };
+        if (role == topologyRole)
+            return metadata ? metadata->channels : 0;
+        if (role == channelTopologyRole) {
+            if (isStems())
+                return static_cast<int>(ChannelTopology::Stems);
+            const int ch = metadata ? metadata->channels : 0;
+            if (ch == 1)
+                return static_cast<int>(ChannelTopology::Mono);
+            if (ch == 2)
+                return static_cast<int>(ChannelTopology::Stereo);
+            if (ch > 2)
+                return static_cast<int>(ChannelTopology::Multichannel);
+            return static_cast<int>(ChannelTopology::Unknown);
+        }
+        auto category = FormatCategory::Unknown;
         if (extension == u"mid" || extension == u"midi" || extension == u"mod" || extension == u"xm"
             || extension == u"it" || extension == u"s3m")
-            return QColor(QStringLiteral("#459260"));
-        if (extension == u"mp4" || extension == u"mkv" || extension == u"webm")
-            return QColor(QStringLiteral("#9b64d0"));
-        if (extension == u"rex" || extension == u"rx2" || extension == u"dsf" || extension == u"dff")
-            return QColor(QStringLiteral("#6871c1"));
-        if (extension == u"mp3" || extension == u"opus" || extension == u"aac" || extension == u"ogg")
-            return QColor(QStringLiteral("#d27b24"));
-        if (extension == u"wav" || extension == u"wave" || extension == u"bwf" || extension == u"rf64"
-            || extension == u"bw64" || extension == u"flac" || extension == u"wv" || extension == u"aiff"
-            || extension == u"aif" || extension == u"aifc" || extension == u"ape" || extension == u"tta")
-            return QColor(QStringLiteral("#438cda"));
-        return {};
+            category = FormatCategory::Midi;
+        else if (extension == u"mp4" || extension == u"mkv" || extension == u"webm")
+            category = FormatCategory::Video;
+        else if (extension == u"rex" || extension == u"rx2" || extension == u"dsf" || extension == u"dff")
+            category = FormatCategory::Special;
+        else if (metadata && metadata->lossless.has_value())
+            category = *metadata->lossless ? FormatCategory::Lossless : FormatCategory::Lossy;
+        else if (extension == u"mp3" || extension == u"opus" || extension == u"aac" || extension == u"ogg"
+                 || extension == u"m4a" || extension == u"wma")
+            category = FormatCategory::Lossy;
+        else if (extension == u"wav" || extension == u"wave" || extension == u"bwf" || extension == u"rf64"
+                 || extension == u"bw64" || extension == u"flac" || extension == u"wv" || extension == u"aiff"
+                 || extension == u"aif" || extension == u"aifc" || extension == u"ape" || extension == u"tta")
+            category = FormatCategory::Lossless;
+
+        if (role == formatCategoryRole)
+            return static_cast<int>(category);
+        switch (category) {
+        case FormatCategory::Lossless: return QColor(0x4D, 0xA3, 0xFF);
+        case FormatCategory::Lossy: return QColor(0xEB, 0x90, 0x34);
+        case FormatCategory::Midi: return QColor(0x42, 0xB8, 0x83);
+        case FormatCategory::Video: return QColor(0xAB, 0x7D, 0xF6);
+        case FormatCategory::Special: return QColor(0x6E, 0x7B, 0xF2);
+        case FormatCategory::Unknown: return {};
+        }
     }
     if (role == Qt::DecorationRole && index.column() == Name && file.offline)
         return QIcon::fromTheme(QIcon::ThemeIcon::NetworkOffline);
-    if (role == Qt::DecorationRole && index.column() == Name && !playingPath_.isEmpty() && file.path == playingPath_)
-        return QIcon::fromTheme(QIcon::ThemeIcon::MediaPlaybackStart);
-    if (role == Qt::FontRole && !playingPath_.isEmpty() && file.path == playingPath_) {
-        QFont font;
-        font.setBold(true);
-        return font;
-    }
     if (role != Qt::DisplayRole && role != sortRole)
         return {};
 
@@ -324,7 +358,7 @@ void FileModel::setMetadata(QList<SearchMetadata> metadata)
     metadata_ = std::move(metadata);
     if (rowCount() > 0)
         emit dataChanged(index(0, 0), index(rowCount() - 1, ColumnCount - 1),
-                         {Qt::DisplayRole, sortRole, categoryRole, topologyRole});
+                         {Qt::DisplayRole, sortRole, categoryRole, topologyRole, formatCategoryRole, channelTopologyRole});
 }
 
 const QList<AudioFile> &FileModel::files() const
@@ -353,7 +387,7 @@ void FileModel::setPlayingPath(QString path)
     const auto current = indexForPath(playingPath_);
     for (const auto &item : {previous, current}) {
         if (item.isValid())
-            emit dataChanged(item, index(item.row(), columnCount() - 1), {Qt::FontRole, Qt::DecorationRole});
+            emit dataChanged(item, index(item.row(), columnCount() - 1), {playingRole, Qt::DisplayRole});
     }
 }
 

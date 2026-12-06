@@ -654,9 +654,14 @@ void MainWindow::buildUi()
     table_->setDropIndicatorShown(false);
     table_->setEditTriggers(QAbstractItemView::NoEditTriggers);
     table_->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
-    table_->setAlternatingRowColors(true);
-    table_->setItemDelegate(new TextDelegate(typography_,
-        {FileModel::Size, FileModel::Modified, FileModel::Duration, FileModel::SampleRate, FileModel::Channels}, table_));
+    table_->setAlternatingRowColors(false);
+    table_->setShowGrid(false);
+    table_->setMouseTracking(true);
+    table_->viewport()->setMouseTracking(true);
+    tableDelegate_ = new TextDelegate(typography_,
+        {FileModel::Size, FileModel::Modified, FileModel::Duration, FileModel::SampleRate, FileModel::Channels},
+        table_, &theme_.tokens);
+    table_->setItemDelegate(tableDelegate_);
     table_->viewport()->installEventFilter(this);
     table_->installEventFilter(this);
     connect(table_, &QTableView::clicked, this, [this] {
@@ -785,6 +790,9 @@ void MainWindow::buildUi()
         search_->setText(text);
         search_->setFocus(Qt::ShortcutFocusReason);
         search_->end(false);
+    });
+    connect(metadata_, &MetadataDock::statusMessage, this, [this](const QString &message) {
+        statusBar()->showMessage(message, 2000);
     });
     connect(table_->selectionModel(), &QItemSelectionModel::currentChanged, this, &MainWindow::updateMetadata);
 
@@ -1797,6 +1805,21 @@ bool MainWindow::eventFilter(QObject *object, QEvent *event)
             return true;
         }
     }
+    if (table_ && tableDelegate_ && object == table_->viewport()) {
+        if (event->type() == QEvent::MouseMove) {
+            const auto *mouse = static_cast<QMouseEvent *>(event);
+            const int row = table_->indexAt(mouse->position().toPoint()).row();
+            if (row != tableDelegate_->hoveredRow()) {
+                tableDelegate_->setHoveredRow(row);
+                table_->viewport()->update();
+            }
+        } else if (event->type() == QEvent::Leave) {
+            if (tableDelegate_->hoveredRow() != -1) {
+                tableDelegate_->setHoveredRow(-1);
+                table_->viewport()->update();
+            }
+        }
+    }
     if ((event->type() == QEvent::MouseButtonPress || event->type() == QEvent::MouseButtonDblClick
          || event->type() == QEvent::MouseButtonRelease) && table_ && object == table_->viewport()) {
         const auto *mouse = static_cast<QMouseEvent *>(event);
@@ -2216,6 +2239,13 @@ void MainWindow::applyTheme()
         spectrum_->setTheme(theme_.tokens);
     if (channelMeter_)
         channelMeter_->setTheme(theme_.tokens);
+    if (tableDelegate_) {
+        tableDelegate_->setTheme(&theme_.tokens);
+        if (table_)
+            table_->viewport()->update();
+    }
+    if (metadata_)
+        metadata_->setTheme(theme_.tokens);
     updateTrayIcon();
 }
 
