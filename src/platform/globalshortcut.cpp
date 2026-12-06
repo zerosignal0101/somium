@@ -76,8 +76,11 @@ struct GlobalShortcut::Platform final : QAbstractNativeEventFilter
 
     bool nativeEventFilter(const QByteArray &eventType, void *message, qintptr *) override
     {
-        if (eventType != "windows_dispatcher_MSG")
-            return false;
+        Q_UNUSED(eventType)
+        // A hotkey registered with a null window is a thread message, so Qt
+        // delivers it as "windows_generic_MSG", not "windows_dispatcher_MSG"
+        // (that type only covers the dispatcher's hidden window). Filtering on
+        // the type made registration succeed while the callback never ran.
         const auto &event = *static_cast<const MSG *>(message);
         if (event.message != WM_HOTKEY || event.wParam != static_cast<WPARAM>(id))
             return false;
