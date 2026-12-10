@@ -793,30 +793,6 @@ QComboBox QAbstractItemView {
     padding: 2px 0px;
 }
 
-QSlider::groove:horizontal {
-    height: 4px;
-    background-color: @bgCanvas;
-    border: 1px solid @borderSubtle;
-    border-radius: 2px;
-}
-QSlider::sub-page:horizontal {
-    background-color: @accentPrimary;
-    border: 1px solid @accentPrimary;
-    border-radius: 2px;
-}
-QSlider::handle:horizontal {
-    background-color: @textPrimary;
-    border: 1px solid @borderStrong;
-    width: 10px;
-    height: 14px;
-    margin: -6px 0px;
-    border-radius: 2px;
-}
-QSlider::handle:horizontal:hover {
-    background-color: @accentPrimary;
-    border-color: @accentPrimary;
-}
-
 QProgressBar {
     background-color: @bgCanvas;
     border: 1px solid @borderStrong;

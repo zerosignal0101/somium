@@ -14,6 +14,7 @@
 #include "ui/channelmeter.h"
 #include "ui/filefiltermodel.h"
 #include "ui/filemodel.h"
+#include "ui/gainbar.h"
 #include "ui/icons.h"
 #include "ui/metadatadock.h"
 #include "ui/preferencesdialog.h"
@@ -69,7 +70,6 @@
 #include <QSet>
 #include <QShortcut>
 #include <QSignalBlocker>
-#include <QSlider>
 #include <QSpinBox>
 #include <QSplitter>
 #include <QStackedWidget>
@@ -210,38 +210,6 @@ protected:
 private:
     std::optional<qreal> dragStart_;
     int initialValue_ = 0;
-};
-
-class GainSlider final : public QSlider
-{
-public:
-    explicit GainSlider(QWidget *parent) : QSlider(Qt::Horizontal, parent)
-    {
-        setRange(-60, 12);
-        setSingleStep(1);
-        setPageStep(3);
-        setToolTip(tr("Playback gain from −60 to +12 dB. Right-click to enter a value."));
-    }
-
-protected:
-    void mousePressEvent(QMouseEvent *event) override
-    {
-        if (event->button() == Qt::RightButton) {
-            bool accepted = false;
-            const int gain = QInputDialog::getInt(this, tr("Playback Gain"), tr("Gain (dB):"),
-                                                  value(), -60, 12, 1, &accepted);
-            if (accepted)
-                setValue(gain);
-            event->accept();
-            return;
-        }
-        if (event->button() == Qt::MiddleButton) {
-            setValue(0);
-            event->accept();
-            return;
-        }
-        QSlider::mousePressEvent(event);
-    }
 };
 
 template <typename View>
@@ -1705,21 +1673,25 @@ void MainWindow::buildTransport(QVBoxLayout *layout, QWidget *content)
     auto *gainLayout = new QHBoxLayout(gain);
     gainLayout->setContentsMargins(0, 0, 0, 0);
     gainLayout->setSpacing(6);
-    gainSlider_ = new GainSlider(gain);
-    gainSlider_->setAccessibleName(tr("Playback gain"));
-    gainSlider_->setMinimumWidth(136);
+    gainBar_ = new GainBar(gain);
+    gainBar_->setMinimumWidth(160);
     gainLabel_ = new QLabel(gain);
     gainLabel_->setProperty("role", QStringLiteral("secondary"));
     gainLabel_->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
     gainLabel_->setMinimumWidth(52);
     const auto showGain = [this](int gain) {
-        gainLabel_->setText(gain > 0 ? tr("+%1 dB").arg(gain) : tr("%1 dB").arg(gain));
+        if (gain > 0)
+            gainLabel_->setText(tr("+%1 dB").arg(gain));
+        else if (gain < 0)
+            gainLabel_->setText(tr("\u2212%1 dB").arg(-gain));
+        else
+            gainLabel_->setText(tr("0 dB"));
     };
-    gainSlider_->setValue(preferences_.volumeDb);
+    gainBar_->setValue(preferences_.volumeDb);
     showGain(preferences_.volumeDb);
-    gainLayout->addWidget(gainSlider_, 1);
+    gainLayout->addWidget(gainBar_, 1);
     gainLayout->addWidget(gainLabel_);
-    gain->setMinimumWidth(196);
+    gain->setMinimumWidth(218);
     controls->addWidget(gain);
     controls->addWidget(clipBadge_);
 
@@ -1752,7 +1724,7 @@ void MainWindow::buildTransport(QVBoxLayout *layout, QWidget *content)
         playback_->setLoopRegion(0, 0);
         waveform_->setLoopRegion(0, 0);
     });
-    connect(gainSlider_, &QSlider::valueChanged, this, [this, showGain](int gain) {
+    connect(gainBar_, &GainBar::valueChanged, this, [this, showGain](int gain) {
         volumeDirty_ = true;
         preferences_.volumeDb = gain;
         playback_->setGain(gain);
@@ -2847,6 +2819,7 @@ void MainWindow::applyTypography()
     timecode_->setFont(typography_.numericFont());
     format_->setFont(typography_.numericFont());
     gainLabel_->setFont(typography_.numericFont());
+    gainBar_->setFont(typography_.numericFont());
     if (clipBadge_)
         clipBadge_->setFont(typography_.numericFont());
     if (search_)
@@ -2898,6 +2871,8 @@ void MainWindow::applyTheme()
         spectrum_->setTheme(theme_.tokens);
     if (channelMeter_)
         channelMeter_->setTheme(theme_.tokens);
+    if (gainBar_)
+        gainBar_->setTheme(theme_.tokens);
     if (search_)
         search_->setTheme(theme_.tokens);
     if (auto *corr = static_cast<PhaseCorrelationBar *>(correlationMeter_))

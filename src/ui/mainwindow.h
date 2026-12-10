@@ -53,6 +53,7 @@ class BatchDock;
 class ChannelMeter;
 class FileModel;
 class FileFilterModel;
+class GainBar;
 class MetadataDock;
 class MidiInput;
 class Playback;
@@ -263,7 +264,7 @@ private:
     QList<QLabel *> loudnessNumericLabels_;
     QWidget *correlationMeter_ = nullptr;
     QAction *playPauseAction_ = nullptr;
-    QSlider *gainSlider_ = nullptr;
+    GainBar *gainBar_ = nullptr;
     QLabel *gainLabel_ = nullptr;
     QAction *recordPlayback_ = nullptr;
     bool recording_ = false;

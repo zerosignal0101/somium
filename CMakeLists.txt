@@ -76,6 +76,7 @@ qt_add_executable(somium WIN32
     src/ui/channelmeter.cpp
     src/ui/filemodel.cpp
     src/ui/filefiltermodel.cpp
+    src/ui/gainbar.cpp
     src/ui/icons.cpp
     src/ui/mainwindow.cpp
     src/ui/metadatadock.cpp
