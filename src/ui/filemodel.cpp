@@ -157,9 +157,12 @@ QVariant FileModel::data(const QModelIndex &index, int role) const
         return !playingPath_.isEmpty() && file.path == playingPath_;
     if (role == Qt::ToolTipRole && file.offline)
         return tr("Offline\n%1").arg(file.path);
-    if (role == Qt::ToolTipRole)
-        return index.column() == Description && metadata && !metadata->description.isEmpty()
-            ? metadata->description : file.path;
+    if (role == Qt::ToolTipRole) {
+        // A cell can elide long values; the tooltip reveals the full text of
+        // the hovered attribute rather than repeating the file path.
+        const auto text = data(index, Qt::DisplayRole).toString();
+        return text.isEmpty() ? file.path : text;
+    }
     if (index.column() == Name && (role == categoryRole || role == topologyRole
         || role == formatCategoryRole || role == channelTopologyRole)) {
         const auto &search = searchRows_.at(index.row());

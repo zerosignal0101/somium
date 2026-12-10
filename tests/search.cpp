@@ -122,7 +122,22 @@ bool exercisePresentation()
     if (filter.matchCount() != 1 || filter.matchIndex(0).data().toString() != u"Door.wav")
         return false;
     filter.setDimmed(false);
-    return filter.rowCount() == 1 && filter.matchCount() == 1;
+    if (filter.rowCount() != 1 || filter.matchCount() != 1)
+        return false;
+
+    // A tooltip reveals the full text of the hovered column, not the file path.
+    SearchMetadata metadata;
+    metadata.description = QStringLiteral("A long description the column cannot fit");
+    metadata.cachedFields.append({QStringLiteral("title"), QStringLiteral("Title"),
+                                  QStringLiteral("A long title the column elides"), false});
+    source.setMetadata({metadata, {}});
+    const auto tooltip = [&source](FileModel::Column column) {
+        return source.index(0, column).data(Qt::ToolTipRole).toString();
+    };
+    return tooltip(FileModel::Title) == u"A long title the column elides"
+        && tooltip(FileModel::Description) == metadata.description
+        && tooltip(FileModel::Name) == u"Door.wav"
+        && tooltip(FileModel::Album) == u"/samples/Door.wav";
 }
 
 bool exerciseVolume()
