@@ -172,8 +172,10 @@ qint64 addRange(QPromise<WaveformPeaks> &promise, AudioDecoder &decoder, Wavefor
     while (first < end && !promise.isCanceled()) {
         const auto count = qMin<qint64>(end - first, samples.size() / info.channels);
         const auto read = decoder.read(first, samples.first(count * info.channels));
+        // A decode error part-way through the file ends the scan; keep the
+        // peaks gathered so far instead of discarding the whole waveform.
         if (read <= 0)
-            return read < 0 ? -1 : first;
+            return first;
         addSamples(waveform, acc, info, first, read, samples, binWidth);
         first += read;
     }

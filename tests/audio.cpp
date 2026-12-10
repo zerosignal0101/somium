@@ -598,8 +598,31 @@ bool exerciseMedia(const QDir &root, const QString &program, QString &playbackSo
             qCritical() << extension << "waveform" << peaks.duration << "expected" << expectedFrames * 1000 / rate;
             return false;
         }
-        if (extension == QStringLiteral("mp3"))
+        if (extension == QStringLiteral("mp3")) {
             playbackSource = path;
+            // A corrupt frame near the end must not fail the whole stream or
+            // blank the waveform; decoding stops after the last good frame.
+            const auto cut = root.filePath(QStringLiteral("corrupt.mp3"));
+            if (!QFile::copy(path, cut))
+                return false;
+            QFile cutFile(cut);
+            if (!cutFile.open(QIODevice::ReadWrite) || !cutFile.seek(cutFile.size() * 9 / 10)
+                || cutFile.write(QByteArray(1024, '\0')) != 1024)
+                return false;
+            cutFile.close();
+            QString cutError;
+            const auto cutDecoder = somium::openAudio(cut, cutError);
+            if (!cutDecoder)
+                return false;
+            std::vector<float> cutSamples(8192);
+            qint64 cutPosition = 0;
+            int cutRead = 0;
+            while ((cutRead = cutDecoder->read(cutPosition, cutSamples)) > 0)
+                cutPosition += cutRead;
+            const auto cutPeaks = peaksOf(cut, cache);
+            if (cutRead < 0 || cutPosition <= 0 || cutPeaks.bins <= 0 || cutPeaks.frames.end <= 0)
+                return false;
+        }
     }
     return true;
 }

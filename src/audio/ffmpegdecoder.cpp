@@ -308,8 +308,15 @@ public:
         while (written < capacity && (!info_.exactFrames || firstFrame < info_.frames)) {
             if (firstFrame >= decodedEnd_) {
                 const int next = loadFrame();
-                if (next < 0)
+                if (next < 0) {
+                    // Some files end with a truncated packet that makes the
+                    // decoder fail after part of the last chunk was decoded.
+                    // Keep those samples and let the next read report the end
+                    // of the stream instead of failing the whole playback.
+                    if (written > 0)
+                        break;
                     return -1;
+                }
                 if (next == 0)
                     break;
                 continue;
