@@ -217,15 +217,26 @@ public:
 
     void setLoop(bool loop)
     {
-        if (oneShot_)
+        if (oneShot_ || loop_ == loop)
             return;
-        if (loop_ != loop && decoder_ && output_) {
-            const auto current = playheadFrame();
+        // The fill path reads the loop flag on the next block, so a running
+        // output keeps its decoded queue, device buffer, and pitch state.
+        // Only a source that already ran dry needs a fresh pass to loop again.
+        if (loop && decoder_ && output_ && sourceFinished_) {
             loop_ = loop;
-            startOutput(current, paused_);
-        } else {
-            loop_ = loop;
+            startOutput(playheadFrame(), paused_);
+            return;
         }
+        // The playhead is derived from a monotonic frame count, so a wrapped
+        // loop position must become the new origin before the modulo mapping
+        // stops; otherwise the raw count clamps to the region end while the
+        // audio keeps playing from the wrapped position.
+        if (!loop && decoder_ && output_ && repeats()) {
+            const auto current = playheadFrame();
+            origin_ = current;
+            submitted_ = output_->queuedFrames();
+        }
+        loop_ = loop;
     }
 
     void setLoopRegion(FrameRange timeRegion, FrameRange frameRegion)
