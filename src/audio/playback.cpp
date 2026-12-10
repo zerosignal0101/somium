@@ -1152,7 +1152,7 @@ void Playback::updateLoopRegion()
 
 void Playback::setGain(int decibels)
 {
-    gainDb_ = qBound(-60, decibels, 0);
+    gainDb_ = qBound(-60, decibels, 12);
     if (worker_)
         QMetaObject::invokeMethod(worker_, [target = worker_, gain = gainDb_] { target->setGain(gain); }, Qt::QueuedConnection);
 }
