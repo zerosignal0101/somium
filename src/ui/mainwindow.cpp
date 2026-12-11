@@ -921,6 +921,8 @@ void MainWindow::buildUi()
     // in bursts and a walk per row would be quadratic.
     connect(folderModel_, &QFileSystemModel::rowsInserted, this,
             [this](const QModelIndex &parent) {
+                if (folderTreeRevealPending_)
+                    scheduleFolderTreeReveal();
                 if (!folderTreePathLoading_ || parent != folderTreeWaitParent_ || folderTreeRetryPending_)
                     return;
                 folderTreeRetryPending_ = true;
@@ -3366,10 +3368,38 @@ void MainWindow::restoreFolderTree()
         return;
     }
     folderTreePathLoading_ = false;
+    // A freshly started tree shows nothing but the collapsed root, so the
+    // folder restored from the session would stay hidden while the path strip
+    // names it. Expand the branch down to that folder; expanding only sets view
+    // state and the model fills each level as it loads. A folder that is
+    // already current is left alone, so a branch the user closed stays closed.
     if (folderTree_->currentIndex() == item)
         return;
+    for (QModelIndex branch = item.parent(); branch.isValid(); branch = branch.parent()) {
+        if (!folderTree_->isExpanded(branch))
+            folderTree_->setExpanded(branch, true);
+    }
     folderTree_->setCurrentIndex(item);
     folderTree_->scrollTo(item, QAbstractItemView::EnsureVisible);
+    // Every level that was still loading now inserts its rows above the folder
+    // and pushes it back out of view, so scroll again once they settle.
+    folderTreeRevealPending_ = true;
+    scheduleFolderTreeReveal();
+}
+
+void MainWindow::scheduleFolderTreeReveal()
+{
+    // Restarted by every insert, so the scroll waits for the branch to stop
+    // growing instead of running once per loaded level.
+    const auto generation = ++folderTreeRevealGeneration_;
+    QTimer::singleShot(150, this, [this, generation] {
+        if (generation != folderTreeRevealGeneration_ || !folderTreeRevealPending_)
+            return;
+        folderTreeRevealPending_ = false;
+        const auto item = folderTree_->currentIndex();
+        if (item.isValid())
+            folderTree_->scrollTo(item, QAbstractItemView::EnsureVisible);
+    });
 }
 
 // QFileSystemModel::index(const QString &) builds the path nodes itself and
@@ -3390,14 +3420,35 @@ QModelIndex MainWindow::folderIndexForPath(const QString &path, QModelIndex *wai
         return value;
     };
 
-    QString prefix = cleaned.startsWith(u"//") ? QStringLiteral("//") : QString();
-    QModelIndex parent;
+    // Rows are matched from the top down, so build the path each row should
+    // report. The model lists a root row first: "/" on POSIX, "D:" for a
+    // drive, and one "//server/share" row for a UNC share.
+    QStringList steps;
     const auto parts = cleaned.split(u'/', Qt::SkipEmptyParts);
-    for (const auto &part : parts) {
-        if (!prefix.isEmpty() && !prefix.endsWith(u'/'))
-            prefix += u'/';
-        prefix += part;
-        const auto wanted = normalized(prefix);
+    if (cleaned.startsWith(u"//")) {
+        if (parts.size() < 2)
+            return {};
+        auto share = QStringLiteral("//") + parts.at(0) + u'/' + parts.at(1);
+        steps.append(share);
+        for (qsizetype index = 2; index < parts.size(); ++index) {
+            share += u'/' + parts.at(index);
+            steps.append(share);
+        }
+    } else {
+        QString prefix = cleaned.startsWith(u'/') ? QStringLiteral("/") : QString();
+        if (!prefix.isEmpty())
+            steps.append(prefix);
+        for (const auto &part : parts) {
+            if (!prefix.isEmpty() && !prefix.endsWith(u'/'))
+                prefix += u'/';
+            prefix += part;
+            steps.append(prefix);
+        }
+    }
+
+    QModelIndex parent;
+    for (const auto &step : steps) {
+        const auto wanted = normalized(step);
 
         QModelIndex match;
         const int rows = folderModel_->rowCount(parent);

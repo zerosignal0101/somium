@@ -152,6 +152,7 @@ private:
     void findSimilarSounds(const QString &path);
     void showColumnMenu(const QPoint &position);
     void restoreFolderTree();
+    void scheduleFolderTreeReveal();
     QModelIndex folderIndexForPath(const QString &path, QModelIndex *waitParent);
     QList<AudioFile> selectedFiles() const;
     void startMetadataExport(QList<AudioFile> selection, MetadataFormat format, MetadataScope scope, bool toFile,
@@ -221,6 +222,8 @@ private:
     QTreeView *folderTree_ = nullptr;
     bool folderTreePathLoading_ = false;
     bool folderTreeRetryPending_ = false;
+    bool folderTreeRevealPending_ = false;
+    int folderTreeRevealGeneration_ = 0;
     QPersistentModelIndex folderTreeWaitParent_;
     SearchLineEdit *search_ = nullptr;
     QLabel *searchError_ = nullptr;
