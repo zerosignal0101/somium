@@ -191,6 +191,7 @@ Session Profile::loadSession(const QList<PathAlias> &aliases) const
     session.selectedPath = absolutePath(object.value(QStringLiteral("selected")), aliases);
     session.playbackPath = absolutePath(object.value(QStringLiteral("playback_path")), aliases);
     session.playbackPosition = qMax<qint64>(0, object.value(QStringLiteral("playback_position_ms")).toInteger());
+    session.waveformChannels = int(qBound<qint64>(0, object.value(QStringLiteral("waveform_channels")).toInteger(), qint64(64)));
     session.geometry = QByteArray::fromBase64(object.value(QStringLiteral("geometry")).toString().toLatin1());
     session.recursive = object.value(QStringLiteral("recursive")).toBool();
     const auto rows = object.value(QStringLiteral("rows")).toArray();
@@ -242,6 +243,7 @@ bool Profile::saveSession(const Session &session) const
         {QStringLiteral("selected"), session.selectedPath},
         {QStringLiteral("playback_path"), session.playbackPath},
         {QStringLiteral("playback_position_ms"), session.playbackPosition},
+        {QStringLiteral("waveform_channels"), session.waveformChannels},
         {QStringLiteral("geometry"), QString::fromLatin1(session.geometry.toBase64())},
         {QStringLiteral("recursive"), session.recursive},
         {QStringLiteral("rows"), rows},

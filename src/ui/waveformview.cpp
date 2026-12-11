@@ -66,6 +66,11 @@ void WaveformView::setPeaks(WaveformPeaks peaks)
 {
     const int previousLanes = laneCount();
     peaks_ = std::move(peaks);
+    // An empty result is a placeholder for the file that is still loading, so
+    // it must not shrink the canvas: keep the channel count that was last known
+    // and let the next real result correct it.
+    if (peaks_.channels > 0)
+        channels_ = peaks_.channels;
     if (peaks_.frames.valid())
         setTimeline(peaks_.sampleRate, peaks_.frames.end);
     update();
@@ -129,7 +134,9 @@ void WaveformView::setTimeline(int sampleRate, qint64 frames)
 void WaveformView::resetTimeline()
 {
     ++editRevision_;
-    const int previousLanes = laneCount();
+    // The lane count deliberately outlives the peaks: while the next file is
+    // loading the canvas must keep the height the user's lane preference asks
+    // for, not collapse to one lane and snap back when the peaks land.
     peaks_ = {};
     detail_ = {};
     selectionHistory_.clear();
@@ -146,8 +153,6 @@ void WaveformView::resetTimeline()
     emit selectionChanged({});
     emit slicesChanged();
     update();
-    if (laneCount() != previousLanes)
-        emit preferredHeightChanged();
 }
 
 void WaveformView::setPosition(qint64 position, qint64 duration)
@@ -203,6 +208,18 @@ void WaveformView::setSeparateChannels(bool enabled)
         emit preferredHeightChanged();
 }
 
+void WaveformView::setChannelCount(int channels)
+{
+    const int clamped = qMax(0, channels);
+    if (clamped == channels_)
+        return;
+    const int previousLanes = laneCount();
+    channels_ = clamped;
+    update();
+    if (laneCount() != previousLanes)
+        emit preferredHeightChanged();
+}
+
 void WaveformView::setLaneHeight(int height)
 {
     const int clamped = qBound(minLaneHeight, height, maxLaneHeight);
@@ -214,7 +231,7 @@ void WaveformView::setLaneHeight(int height)
 
 int WaveformView::laneCount() const
 {
-    return separate_ && peaks_.channels > 1 ? peaks_.channels : 1;
+    return separate_ && channels_ > 1 ? channels_ : 1;
 }
 
 int WaveformView::preferredHeight() const

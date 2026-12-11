@@ -133,5 +133,40 @@ int main(int argc, char *argv[])
     waveform.resetTimeline();
     if (view.valid() || waveform.selection().valid() || waveform.canRestoreSelection() || !waveform.sliceRanges().isEmpty())
         return 1;
+
+    // Opening a file must keep the remembered lane height while its peaks are
+    // still loading. Clearing the peaks for the incoming file is a placeholder,
+    // not a one-lane file, so the canvas may not collapse and snap back.
+    waveform.setLaneHeight(80);
+    const int stereoHeight = somium::WaveformView::rulerHeight + 2 * 80;
+    somium::WaveformPeaks stereo;
+    stereo.channels = 2;
+    stereo.bins = 1;
+    stereo.sampleRate = 48000;
+    stereo.frames = {0, 48000};
+    stereo.framesPerBin = 48000;
+    stereo.duration = 1000;
+    waveform.setPeaks(stereo);
+    if (waveform.laneCount() != 2 || waveform.preferredHeight() != stereoHeight)
+        return 1;
+    waveform.resetTimeline();
+    if (waveform.laneCount() != 2 || waveform.preferredHeight() != stereoHeight)
+        return 1;
+    waveform.setPeaks({});
+    if (waveform.laneCount() != 2 || waveform.preferredHeight() != stereoHeight)
+        return 1;
+    // The opened stream reports its channel count before the peaks are ready,
+    // so a channel change lands with the file open instead of after decoding.
+    stereo.channels = 1;
+    waveform.setPeaks(stereo);
+    if (waveform.laneCount() != 1)
+        return 1;
+    waveform.resetTimeline();
+    waveform.setChannelCount(2);
+    if (waveform.laneCount() != 2 || waveform.preferredHeight() != stereoHeight)
+        return 1;
+    waveform.setChannelCount(2);
+    if (waveform.laneCount() != 2)
+        return 1;
     return 0;
 }

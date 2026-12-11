@@ -26,6 +26,9 @@ struct Session
     QList<AudioFile> cachedRows;
     QString playbackPath;
     qint64 playbackPosition = 0;
+    // Channels of the file that was open on exit, so the canvas can restore the
+    // lane height before the remembered file's peaks have been re-extracted.
+    int waveformChannels = 0;
 };
 
 class Profile

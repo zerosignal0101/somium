@@ -531,6 +531,11 @@ MainWindow::MainWindow(const Profile &profile, Session session, Preferences pref
     qApp->setStyle(QStringLiteral("Fusion"));
     applyTheme();
     buildUi();
+    // The restored file has not been decoded yet; seed the lane count from the
+    // previous run so the canvas opens at the remembered lane height instead of
+    // a single default lane and then growing.
+    if (waveform_)
+        waveform_->setChannelCount(session_.waveformChannels);
     applyTheme();
     if (preferences_.borderlessWindow)
         setBorderlessWindow(true);
@@ -1765,6 +1770,7 @@ void MainWindow::buildTransport(QVBoxLayout *layout, QWidget *content)
         if (request != playback_->request())
             return;
         duration_ = duration;
+        waveform_->setChannelCount(channels);
         waveform_->setTimeline(rate, frames);
         channelMeter_->setChannels(channels);
         if (position_ > duration_)
@@ -4580,6 +4586,7 @@ void MainWindow::persistSession()
     session_.geometry = saveGeometry();
     session_.playbackPath = playingPath_;
     session_.playbackPosition = position_;
+    session_.waveformChannels = waveform_ ? waveform_->channelCount() : 0;
     if (!openingFiles_) {
         session_.selectedPath = globalMode_ ? savedFolderSelection_ : selectedPath();
         session_.cachedRows = globalMode_ ? savedFolder_.files : files_->files();

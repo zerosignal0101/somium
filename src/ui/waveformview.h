@@ -32,8 +32,10 @@ public:
     void resetTimeline();
     void setPosition(qint64 position, qint64 duration);
     void setSeparateChannels(bool enabled);
+    void setChannelCount(int channels);
     void setLaneHeight(int height);
     int laneHeight() const { return laneHeight_; }
+    int channelCount() const { return channels_; }
     int laneCount() const;
     int preferredHeight() const;
     void setSnap(WaveformSnap mode);
@@ -98,6 +100,7 @@ private:
     qint64 regionEnd_ = 0;
     FrameRange loopFrames_;
     int sampleRate_ = 0;
+    int channels_ = 0;
     int laneHeight_ = defaultLaneHeight;
     qreal verticalZoom_ = 1;
     qreal initialVerticalZoom_ = 1;
