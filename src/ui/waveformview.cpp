@@ -143,6 +143,7 @@ void WaveformView::resetTimeline()
     selection_ = {};
     dragSelection_ = {};
     loopFrames_ = {};
+    regionStart_ = regionEnd_ = -1;
     slices_.clear();
     frames_ = 0;
     sampleRate_ = 0;
@@ -249,13 +250,13 @@ void WaveformView::setLoopRegion(qint64 start, qint64 end)
 {
     loopFrames_ = {};
     regionStart_ = start;
-    regionEnd_ = end;
+    regionEnd_ = start < 0 ? -1 : end;
     update();
 }
 
 void WaveformView::setLoopFrames(FrameRange range)
 {
-    regionStart_ = regionEnd_ = 0;
+    regionStart_ = regionEnd_ = -1;
     loopFrames_ = range;
     update();
 }
@@ -680,12 +681,25 @@ void WaveformView::paintEvent(QPaintEvent *event)
                 painter.fillRect(fromDevice.mapRect(QRectF(qMax(left, right - 1), plot.top(), 1, plot.height())), edge);
         }
     };
-    if (loopFrames_.valid() || regionEnd_ > regionStart_) {
-        auto loopShade = theme_ ? theme_->accentAudio : palette().highlight().color();
-        loopShade.setAlpha(theme_ && theme_->dark ? 34 : 28);
-        auto loopEdge = theme_ ? theme_->accentAudio : QColor{};
-        shadeRange(loopFrames_.valid() ? loopFrames_ : FrameRange{frameAtTime(regionStart_), frameAtTime(regionEnd_)},
-                   loopShade, loopEdge);
+    // A defined loop reads as a real region: a denser wash across the span
+    // plus full-strength boundary lines, instead of the old hairline edges
+    // that vanished against the peaks. A start point on its own already
+    // draws its boundary, so setting A is visible before B arrives.
+    auto loopEdge = theme_ ? theme_->accentAudio : palette().highlight().color();
+    qint64 loopStartFrame = -1;
+    qint64 loopEndFrame = -1;
+    if (loopFrames_.valid()) {
+        loopStartFrame = loopFrames_.first;
+        loopEndFrame = loopFrames_.end;
+    } else if (regionStart_ >= 0) {
+        loopStartFrame = frameAtTime(regionStart_);
+        if (regionEnd_ > regionStart_)
+            loopEndFrame = frameAtTime(regionEnd_);
+    }
+    if (loopStartFrame >= 0 && loopEndFrame > loopStartFrame) {
+        QColor loopShade = loopEdge;
+        loopShade.setAlpha(theme_ && theme_->dark ? 58 : 46);
+        shadeRange(FrameRange{loopStartFrame, loopEndFrame}, loopShade);
     }
     const auto &peaks = detail_.bins > 0 ? detail_ : peaks_;
     if (peaks.bins > 0) {
@@ -819,6 +833,56 @@ void WaveformView::paintEvent(QPaintEvent *event)
             painter.drawLine(QPointF(hoverX_, 18), QPointF(hoverX_, height()));
             painter.fillRect(QRectF(hoverX_ - 3, 0, 7, 3), hover);
         }
+        // The loop boundaries read as part of the region: a 2px accent spine
+        // with a soft halo and an A/B chip in the lane's top row. They are
+        // drawn ahead of the playhead, so the pointer always keeps the top
+        // layer and its position never hides behind a boundary.
+        const auto drawLoopBoundary = [&](qint64 frame, char letter) {
+            if (frame < renderRange.first || frame > renderRange.end)
+                return;
+            const qreal dpr = toDevice.m11();
+            const qreal spineX = std::floor(plot.left() + (columns - 1) * frameFraction(frame));
+            const qreal coreW = qMax(2.0, std::round(2.0 * dpr));
+            QColor halo = loopEdge;
+            halo.setAlpha(55);
+            painter.fillRect(fromDevice.mapRect(QRectF(spineX - coreW, plot.top(), coreW * 3, plot.height())), halo);
+            painter.fillRect(fromDevice.mapRect(QRectF(spineX, plot.top(), coreW, plot.height())), loopEdge);
+
+            // The spine is placed on the device grid, so its x has to come
+            // back through the transform before the logical chip geometry is
+            // laid against it; mixing the two spaces threw the letter clear of
+            // its line on scaled screens.
+            const qreal x = fromDevice.map(QPointF(spineX, 0)).x();
+            auto badgeFont = font();
+            badgeFont.setPointSizeF(qMax(6.0, badgeFont.pointSizeF() - 1.5));
+            badgeFont.setBold(true);
+            const QFontMetricsF metrics(badgeFont);
+            const auto glyph = QString(QChar(letter));
+            const qreal badgeW = qMax(13.0, metrics.horizontalAdvance(glyph) + 7.0);
+            const qreal badgeH = 12.0;
+            const qreal spineWidth = coreW / dpr;
+            // A sits left of its spine and B right of its, so a pair reads as
+            // brackets around the region rather than two stacked chips.
+            qreal left = letter == 'A' ? x - spineWidth - badgeW : x + spineWidth;
+            left = qBound(0.0, left, width() - badgeW);
+            // The chip sits just under the ruler so it never covers the tick
+            // labels, but still rides the top of the lane where the eye lands.
+            const QRectF badge(left, rulerHeight + 3, badgeW, badgeH);
+            painter.save();
+            painter.setRenderHint(QPainter::Antialiasing, true);
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(loopEdge);
+            painter.drawRoundedRect(badge, 2.5, 2.5);
+            painter.restore();
+            painter.setFont(badgeFont);
+            painter.setPen(theme_ ? theme_->bgCanvas : palette().base().color());
+            painter.drawText(badge, Qt::AlignCenter, glyph);
+            painter.setFont(font());
+        };
+        if (loopStartFrame >= 0)
+            drawLoopBoundary(loopStartFrame, 'A');
+        if (loopEndFrame > loopStartFrame)
+            drawLoopBoundary(loopEndFrame, 'B');
         if (playbackFrame >= renderRange.first && playbackFrame <= renderRange.end) {
             // A soft halo keeps the core readable over dense peaks; the core
             // itself stays crisp on the device grid.
@@ -874,6 +938,7 @@ void WaveformView::paintEvent(QPaintEvent *event)
             }
             painter.setFont(font());
         }
+
     }
 }
 

@@ -39,6 +39,8 @@ public:
     int laneCount() const;
     int preferredHeight() const;
     void setSnap(WaveformSnap mode);
+    // A negative start clears the region. A start without a later end keeps
+    // just the A boundary visible, so the first point already reads on screen.
     void setLoopRegion(qint64 start, qint64 end);
     void setLoopFrames(FrameRange range);
     void setMarkers(QList<AudioMarker> markers);
@@ -96,8 +98,8 @@ private:
     qint64 duration_ = 0;
     qint64 lastPlayheadDuration_ = -1;
     int lastPlayheadColumn_ = -1;
-    qint64 regionStart_ = 0;
-    qint64 regionEnd_ = 0;
+    qint64 regionStart_ = -1;
+    qint64 regionEnd_ = -1;
     FrameRange loopFrames_;
     int sampleRate_ = 0;
     int channels_ = 0;

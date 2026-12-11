@@ -1449,6 +1449,8 @@ void MainWindow::buildUi()
         if (!range.valid() || playingPath_.isEmpty())
             return;
         loopStart_ = -1;
+        pointAButton_->setChecked(false);
+        pointBButton_->setChecked(false);
         playback_->setSelectionLoop(range);
         waveform_->setLoopFrames(range);
         if (!activePlayback_)
@@ -1683,12 +1685,16 @@ void MainWindow::buildTransport(QVBoxLayout *layout, QWidget *content)
     loopButton_->setChecked(preferences_.loopPlayback);
     playback_->setLoop(preferences_.loopPlayback);
 
-    auto *pointA = new QPushButton(tr("A"), transportBar);
-    pointA->setToolTip(tr("Set loop start (A)"));
-    pointA->setAccessibleName(tr("Set A"));
-    auto *pointB = new QPushButton(tr("B"), transportBar);
-    pointB->setToolTip(tr("Set loop end (B)"));
-    pointB->setAccessibleName(tr("Set B"));
+    pointAButton_ = new QPushButton(tr("A"), transportBar);
+    pointAButton_->setToolTip(tr("Set loop start (A)"));
+    pointAButton_->setAccessibleName(tr("Set A"));
+    pointAButton_->setCheckable(true);
+    pointAButton_->setProperty("accentRole", QStringLiteral("audio"));
+    pointBButton_ = new QPushButton(tr("B"), transportBar);
+    pointBButton_->setToolTip(tr("Set loop end (B)"));
+    pointBButton_->setAccessibleName(tr("Set B"));
+    pointBButton_->setCheckable(true);
+    pointBButton_->setProperty("accentRole", QStringLiteral("audio"));
     clearRegionButton_ = new QToolButton(transportBar);
     clearRegionButton_->setToolTip(tr("Clear loop region"));
     clearRegionButton_->setAccessibleName(tr("Clear Loop Region"));
@@ -1709,8 +1715,8 @@ void MainWindow::buildTransport(QVBoxLayout *layout, QWidget *content)
     controls->addWidget(stopButton_);
     controls->addWidget(loopButton_);
     controls->addWidget(makeDivider(Qt::Vertical, transportBar, true));
-    controls->addWidget(pointA);
-    controls->addWidget(pointB);
+    controls->addWidget(pointAButton_);
+    controls->addWidget(pointBButton_);
     controls->addWidget(clearRegionButton_);
     controls->addWidget(makeDivider(Qt::Vertical, transportBar, true));
     layout->addWidget(transportBar);
@@ -1753,26 +1759,36 @@ void MainWindow::buildTransport(QVBoxLayout *layout, QWidget *content)
         profile_.savePreferences(preferences_);
         refreshIcons();
     });
-    connect(pointA, &QPushButton::clicked, this, [this] {
-        if (duration_ > 0 && position_ < duration_) {
+    connect(pointAButton_, &QPushButton::clicked, this, [this] {
+        if (duration_ > 0 && position_ < duration_)
             loopStart_ = position_;
-            playback_->setLoopRegion(0, 0);
-            waveform_->setLoopRegion(0, 0);
-            statusBar()->showMessage(tr("Loop start set to %1").arg(timeText(position_)), 2000);
-        }
+        // Point A draws on its own, so the first press is already visible
+        // without waiting for B.
+        playback_->setLoopRegion(0, 0);
+        waveform_->setLoopRegion(loopStart_, -1);
+        pointAButton_->setChecked(loopStart_ >= 0);
+        pointBButton_->setChecked(false);
+        if (loopStart_ >= 0)
+            statusBar()->showMessage(tr("Loop start set to %1").arg(timeText(loopStart_)), 2000);
     });
-    connect(pointB, &QPushButton::clicked, this, [this] {
+    connect(pointBButton_, &QPushButton::clicked, this, [this] {
         if (loopStart_ < 0 || position_ <= loopStart_) {
+            pointBButton_->setChecked(false);
             statusBar()->showMessage(tr("Set A before B to define a loop."), 2500);
             return;
         }
         playback_->setLoopRegion(loopStart_, position_);
         waveform_->setLoopRegion(loopStart_, position_);
+        pointAButton_->setChecked(true);
+        pointBButton_->setChecked(true);
+        statusBar()->showMessage(tr("Loop region %1 – %2").arg(timeText(loopStart_), timeText(position_)), 2000);
     });
     connect(clearRegionButton_, &QToolButton::clicked, this, [this] {
         loopStart_ = -1;
         playback_->setLoopRegion(0, 0);
-        waveform_->setLoopRegion(0, 0);
+        waveform_->setLoopRegion(-1, -1);
+        pointAButton_->setChecked(false);
+        pointBButton_->setChecked(false);
     });
     connect(gainBar_, &GainBar::valueChanged, this, [this, showGain](int gain) {
         volumeDirty_ = true;
@@ -2405,10 +2421,11 @@ void MainWindow::audition(const QString &path, bool restart, std::optional<Frame
             clipExport_.cancel();
         duration_ = 0;
         loopStart_ = -1;
+        pointAButton_->setChecked(false);
+        pointBButton_->setChecked(false);
         format_->setText(tr("—"));
         files_->setPlayingPath({});
         waveform_->resetTimeline();
-        waveform_->setLoopRegion(0, 0);
         waveformReady_ = false;
         channelMeter_->reset();
     }

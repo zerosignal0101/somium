@@ -266,6 +266,8 @@ private:
     QPushButton *playPause_ = nullptr;
     QPushButton *stopButton_ = nullptr;
     QToolButton *loopButton_ = nullptr;
+    QPushButton *pointAButton_ = nullptr;
+    QPushButton *pointBButton_ = nullptr;
     QToolButton *clearRegionButton_ = nullptr;
     QToolButton *monitorButton_ = nullptr;
     QToolButton *pitchToggle_ = nullptr;
