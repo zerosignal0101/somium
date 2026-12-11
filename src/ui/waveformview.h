@@ -16,9 +16,11 @@ class WaveformView final : public QWidget
 
 public:
     // The ruler band above the lanes and the remembered lane height together
-    // define the height the canvas should request. Exposed so the window can
+    // define the height the canvas should request. The band grows with the
+    // label font (the time row has to stay readable at large interface sizes),
+    // so it is an accessor rather than a constant; exposed so the window can
     // resize the canvas without duplicating the layout maths.
-    static constexpr int rulerHeight = 18;
+    static constexpr int minRulerHeight = 18;
     static constexpr int defaultLaneHeight = 47;
     static constexpr int minLaneHeight = 28;
     static constexpr int maxLaneHeight = 160;
@@ -37,6 +39,8 @@ public:
     int laneHeight() const { return laneHeight_; }
     int channelCount() const { return channels_; }
     int laneCount() const;
+    int rulerHeight() const;
+    int minimumCanvasHeight() const;
     int preferredHeight() const;
     void setSnap(WaveformSnap mode);
     // A negative start clears the region. A start without a later end keeps
@@ -67,6 +71,7 @@ signals:
     void snapRequested(quint64 revision, const QList<qint64> &points, WaveformSnap mode);
 
 protected:
+    void changeEvent(QEvent *event) override;
     void paintEvent(QPaintEvent *event) override;
     void mousePressEvent(QMouseEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
@@ -80,6 +85,7 @@ private:
     qint64 frameAt(qreal x) const;
     double timeAt(qreal x) const;
     QRectF selectionHandle() const;
+    QRectF selectionHitRect() const;
     void changeView(FrameRange range);
     void commitSelection(FrameRange range);
 

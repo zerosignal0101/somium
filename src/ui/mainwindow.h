@@ -44,6 +44,7 @@ class QPoint;
 class QPushButton;
 class QSlider;
 class QSpinBox;
+class QSplitter;
 class QStackedWidget;
 class QVBoxLayout;
 
@@ -95,6 +96,7 @@ private:
     void bindShortcut(const QString &id, QAction *action, const QList<QKeySequence> &defaults = {});
     bool applyRecallShortcut(const QString &shortcut);
     void applyTypography();
+    void applyFonts();
     void applyTheme();
     void applyCanvasHeight();
     int canvasHeightLimit() const;
@@ -107,6 +109,7 @@ private:
     void updateMetadata();
     void buildTransport(QVBoxLayout *layout, QWidget *content);
     void pinPlayPauseWidth();
+    void pinClipBadgeWidth();
     void buildMonitorControls(QHBoxLayout *controls, QVBoxLayout *layout, QWidget *content);
     void buildPitchControls(QHBoxLayout *controls, QVBoxLayout *layout, QWidget *content);
     void buildRecordingControls(QHBoxLayout *controls, QWidget *content);
@@ -255,6 +258,7 @@ private:
     WaveformView *waveform_ = nullptr;
     SpectrumView *spectrum_ = nullptr;
     QWidget *canvasStrip_ = nullptr;
+    QSplitter *browser_ = nullptr;
     QStackedWidget *visualization_ = nullptr;
     QComboBox *visualizationPicker_ = nullptr;
     QLabel *track_ = nullptr;

@@ -1,5 +1,7 @@
 #include "ui/waveformview.h"
 
+#include "ui/metrics.h"
+
 #include <QApplication>
 #include <QFontMetricsF>
 #include <QImage>
@@ -48,7 +50,7 @@ FrameRange between(qint64 first, qint64 second)
 WaveformView::WaveformView(QWidget *parent)
     : QWidget(parent)
 {
-    setMinimumHeight(minCanvasHeight);
+    setMinimumHeight(minimumCanvasHeight());
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     setAccessibleName(tr("Waveform"));
     // Seeking is a playback action: take keyboard focus away from search,
@@ -236,9 +238,38 @@ int WaveformView::laneCount() const
     return separate_ && channels_ > 1 ? channels_ : 1;
 }
 
+int WaveformView::rulerHeight() const
+{
+    // The label row is drawn two points below the widget font. Measure that
+    // font instead of keeping the 18 px band the default size happened to fit,
+    // so a 64 pt interface still shows whole digits instead of clipping them.
+    auto label = font();
+    if (label.pointSizeF() > 0)
+        label.setPointSizeF(qMax(6.0, label.pointSizeF() - 2.0));
+    else if (label.pixelSize() > 0)
+        label.setPixelSize(qMax(9, label.pixelSize() - 2));
+    return qMax(minRulerHeight, qCeil(QFontMetricsF(label).height()) + 2);
+}
+
+int WaveformView::minimumCanvasHeight() const
+{
+    return qMax(minCanvasHeight, rulerHeight() + minLaneHeight);
+}
+
 int WaveformView::preferredHeight() const
 {
-    return rulerHeight + laneCount() * laneHeight_;
+    return rulerHeight() + laneCount() * laneHeight_;
+}
+
+void WaveformView::changeEvent(QEvent *event)
+{
+    QWidget::changeEvent(event);
+    if (event->type() == QEvent::FontChange) {
+        setMinimumHeight(minimumCanvasHeight());
+        updateGeometry();
+        emit preferredHeightChanged();
+        update();
+    }
 }
 
 void WaveformView::setSnap(WaveformSnap mode)
@@ -386,6 +417,20 @@ QRectF WaveformView::selectionHandle() const
     return {qBound(0.0, edge - size, width() - size), height() - size, size, size};
 }
 
+QRectF WaveformView::selectionHitRect() const
+{
+    const auto handle = selectionHandle();
+    if (handle.isEmpty())
+        return handle;
+    // The grip stays a 14 px mark so it does not cover the sound, but the
+    // pointer gets a target of at least 28 px (larger with the interface font,
+    // capped so it cannot swallow the canvas) reaching up and to the left,
+    // where the waveform has room to spare.
+    const qreal reach = qMin<qreal>(56.0, metrics::scaled(28, font()));
+    return QRectF(handle.left() - (reach - handle.width()), handle.top() - (reach - handle.height()),
+                  reach, reach);
+}
+
 bool WaveformView::takeClipDrag(quint64 request)
 {
     if (gesture_ != Gesture::ClipDrag || !clipDragRequested_ || request != clipDragRequest_)
@@ -401,7 +446,7 @@ void WaveformView::mousePressEvent(QMouseEvent *event)
         event->accept();
         return;
     }
-    if (view_.valid() && event->position().y() >= 18) {
+    if (view_.valid() && event->position().y() >= rulerHeight()) {
         if (event->button() == Qt::LeftButton && event->modifiers() == Qt::ShiftModifier) {
             ++editRevision_;
             anchor_ = frameAt(event->position().x());
@@ -433,7 +478,7 @@ void WaveformView::mousePressEvent(QMouseEvent *event)
         }
     }
     if (event->button() == Qt::LeftButton && event->modifiers() == Qt::NoModifier && (duration_ > 0 || view_.valid())) {
-        if (selectionHandle().contains(event->position())) {
+        if (selectionHitRect().contains(event->position())) {
             gesture_ = Gesture::ClipDrag;
             clipDragStart_ = event->position();
             clipDragRequested_ = false;
@@ -477,17 +522,17 @@ void WaveformView::mouseMoveEvent(QMouseEvent *event)
         return;
     }
     if (duration_ > 0 || sampleRate_ > 0) {
-        if (selectionHandle().contains(event->position())) {
+        if (selectionHitRect().contains(event->position())) {
             setCursor(Qt::OpenHandCursor);
             QToolTip::showText(event->globalPosition().toPoint(), tr("Drag selection as a WAV clip"), this);
             return;
         }
-        setCursor(event->position().y() >= 18 ? Qt::CrossCursor : Qt::ArrowCursor);
+        setCursor(event->position().y() >= rulerHeight() ? Qt::CrossCursor : Qt::ArrowCursor);
         const auto time = timeAt(event->position().x());
         auto text = tr("%1 s").arg(time, 0, 'f', 3);
-        if (sampleRate_ > 0 && event->position().y() >= 18)
+        if (sampleRate_ > 0 && event->position().y() >= rulerHeight())
             text += u'\n' + tr("Frame %1").arg(frameAt(event->position().x()));
-        if (event->position().y() < 18) {
+        if (event->position().y() < rulerHeight()) {
             const auto rangeSeconds = timeAt(width()) - timeAt(0);
             for (const auto &marker : std::as_const(markers_)) {
                 if (rangeSeconds > 0 && !marker.label.isEmpty()
@@ -580,6 +625,7 @@ void WaveformView::paintEvent(QPaintEvent *event)
     }();
 
     painter.fillRect(rect(), canvasColor);
+    const auto rulerBand = rulerHeight();
 
     const auto toDevice = painter.deviceTransform();
     const auto fromDevice = toDevice.inverted();
@@ -589,13 +635,13 @@ void WaveformView::paintEvent(QPaintEvent *event)
         painter.fillRect(fromDevice.mapRect(QRectF(bounds.left(), top, bounds.width(), 1)), brush);
     };
 
-    horizontal(rulerHeight, gridColor);
+    horizontal(rulerBand, gridColor);
     const int lanes = laneCount();
-    const auto laneHeight = (height() - rulerHeight) / qMax(1, lanes);
+    const auto laneHeight = (height() - rulerBand) / qMax(1, lanes);
     for (int lane = 0; lane < lanes; ++lane)
-        horizontal(rulerHeight + laneHeight * (lane + 0.5), gridColor);
+        horizontal(rulerBand + laneHeight * (lane + 0.5), gridColor);
 
-    const auto plot = toDevice.mapRect(QRectF(0, rulerHeight, width(), height() - rulerHeight));
+    const auto plot = toDevice.mapRect(QRectF(0, rulerBand, width(), height() - rulerBand));
     const int columns = qMax(1, qRound(plot.width()));
     const auto renderRange = view_.valid() ? view_ : FrameRange{0, qMax<qint64>(1, duration_)};
     const auto frameFraction = [&](qint64 frame) {
@@ -638,15 +684,15 @@ void WaveformView::paintEvent(QPaintEvent *event)
             if (seconds < startSeconds - 1e-9 || seconds > startSeconds + visibleSeconds + 1e-9)
                 continue;
             const auto left = frameX(frameAtTime(qint64(std::llround(seconds * 1000.0))));
-            const auto top = std::floor(toDevice.map(QPointF(0, index % 5 == 0 ? 6 : 12)).y());
-            const auto bottom = std::floor(toDevice.map(QPointF(0, 18)).y());
+            const auto top = std::floor(toDevice.map(QPointF(0, index % 5 == 0 ? rulerBand / 3.0 : rulerBand * 2.0 / 3.0)).y());
+            const auto bottom = std::floor(toDevice.map(QPointF(0, rulerBand)).y());
             painter.fillRect(fromDevice.mapRect(QRectF(left, top, 1, bottom - top)), gridColor);
         }
     } else {
         for (int tick = 0; tick <= 20; ++tick) {
             const qreal left = std::floor(bounds.left() + (bounds.width() - 1) * tick / 20);
-            const qreal top = std::floor(toDevice.map(QPointF(0, tick % 5 == 0 ? 6 : 12)).y());
-            const qreal bottom = std::floor(toDevice.map(QPointF(0, 18)).y());
+            const qreal top = std::floor(toDevice.map(QPointF(0, tick % 5 == 0 ? rulerBand / 3.0 : rulerBand * 2.0 / 3.0)).y());
+            const qreal bottom = std::floor(toDevice.map(QPointF(0, rulerBand)).y());
             painter.fillRect(fromDevice.mapRect(QRectF(left, top, 1, bottom - top)), gridColor);
         }
     }
@@ -659,7 +705,7 @@ void WaveformView::paintEvent(QPaintEvent *event)
         guidePen.setCosmetic(true);
         painter.setPen(guidePen);
         for (int lane = 0; lane < lanes; ++lane) {
-            const auto center = rulerHeight + laneHeight * (lane + 0.5);
+            const auto center = rulerBand + laneHeight * (lane + 0.5);
             for (double polarity : {-1.0, 1.0}) {
                 const auto y = center + polarity * referenceAmplitude * laneHeight * 0.48;
                 painter.drawLine(QPointF(0, y), QPointF(width(), y));
@@ -744,7 +790,7 @@ void WaveformView::paintEvent(QPaintEvent *event)
                 }
                 if (!std::isfinite(result.low))
                     continue;
-                const auto center = rulerHeight + laneHeight * (lane + 0.5);
+                const auto center = rulerBand + laneHeight * (lane + 0.5);
                 const auto y = [&](float sample) {
                     const auto amplitude = qBound(-1.0, sample * verticalZoom_, 1.0);
                     return std::floor(toDevice.map(QPointF(0, center - amplitude * laneHeight * 0.48)).y());
@@ -788,8 +834,12 @@ void WaveformView::paintEvent(QPaintEvent *event)
         tagFont.setPointSizeF(qMax(6.0, tagFont.pointSizeF() - 2.5));
         tagFont.setFeature("tnum", 1);
         painter.setFont(tagFont);
-        const auto upper = rulerHeight + laneHeight * 0.5 - referenceAmplitude * laneHeight * 0.48;
-        painter.drawText(QRectF(4, upper - 15, 60, 13), Qt::AlignLeft | Qt::AlignBottom, tr("−6 dB"));
+        const auto upper = rulerBand + laneHeight * 0.5 - referenceAmplitude * laneHeight * 0.48;
+        const QFontMetricsF tagMetrics(tagFont);
+        const auto tag = tr("−6 dB");
+        const qreal tagTop = qMax<qreal>(0.0, upper - tagMetrics.height());
+        painter.drawText(QRectF(4, tagTop, qCeil(tagMetrics.horizontalAdvance(tag)) + 4, tagMetrics.height()),
+                         Qt::AlignLeft | Qt::AlignBottom, tag);
         painter.setFont(font());
     }
     if (duration_ > 0 || view_.valid()) {
@@ -810,8 +860,8 @@ void WaveformView::paintEvent(QPaintEvent *event)
             } else {
                 painter.fillRect(fromDevice.mapRect(QRectF(x, plot.top(), 1, plot.height())), color);
             }
-            const auto top = std::floor(toDevice.map(QPointF(0, 4)).y());
-            const auto flagSize = std::floor(toDevice.map(QPointF(0, 10)).y()) - top;
+            const auto top = std::floor(toDevice.map(QPointF(0, rulerBand * 4.0 / 18.0)).y());
+            const auto flagSize = std::floor(toDevice.map(QPointF(0, rulerBand * 10.0 / 18.0)).y()) - top;
             painter.fillRect(fromDevice.mapRect(QRectF(x, top, 1, plot.top() - top)), color);
             painter.fillRect(fromDevice.mapRect(QRectF(x, top, qMax(1.0, qMin(flagSize, plot.right() - x)), flagSize)), color);
         };
@@ -831,7 +881,7 @@ void WaveformView::paintEvent(QPaintEvent *event)
             pen.setStyle(Qt::DashLine);
             pen.setCosmetic(true);
             painter.setPen(pen);
-            painter.drawLine(QPointF(hoverX_, 18), QPointF(hoverX_, height()));
+            painter.drawLine(QPointF(hoverX_, rulerBand), QPointF(hoverX_, height()));
             painter.fillRect(QRectF(hoverX_ - 3, 0, 7, 3), hover);
         }
         // The loop boundaries read as part of the region: a crisp 2px accent
@@ -858,7 +908,9 @@ void WaveformView::paintEvent(QPaintEvent *event)
             const auto glyph = QString(QChar(letter));
             const QRectF ink = metrics.boundingRect(glyph);
             const qreal badgeW = qMax(13.0, ink.width() + 7.0);
-            const qreal badgeH = 12.0;
+            // The chip carries a letter, so it has to clear the letter's own
+            // font box instead of a fixed 12 px that clipped at large sizes.
+            const qreal badgeH = qMax<qreal>(12.0, qCeil(metrics.height()));
             const qreal spineWidth = coreW / dpr;
             // A sits left of its spine and B right of its, so a pair reads as
             // brackets around the region. Both keep the same shoulder from the
@@ -869,7 +921,7 @@ void WaveformView::paintEvent(QPaintEvent *event)
             left = qBound(0.0, left, width() - badgeW);
             // The chip sits just under the ruler so it never covers the tick
             // labels, but still rides the top of the lane where the eye lands.
-            const QRectF badge(left, rulerHeight + 3, badgeW, badgeH);
+            const QRectF badge(left, rulerBand + 3, badgeW, badgeH);
             painter.save();
             painter.setRenderHint(QPainter::Antialiasing, true);
             painter.setPen(Qt::NoPen);
@@ -970,7 +1022,7 @@ void WaveformView::paintEvent(QPaintEvent *event)
                 const auto text = clockText(seconds, tenths);
                 const auto textWidth = metrics.horizontalAdvance(text);
                 const bool onLeft = x + 4 + textWidth > width();
-                const QRectF box(onLeft ? x - 4 - textWidth : x + 4, 0, textWidth, 16);
+                const QRectF box(onLeft ? x - 4 - textWidth : x + 4, 0, textWidth, rulerBand);
                 painter.drawText(box, Qt::AlignLeft | Qt::AlignVCenter, text);
             }
             painter.setFont(font());

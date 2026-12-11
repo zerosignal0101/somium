@@ -1,5 +1,7 @@
 #include "ui/gainbar.h"
 
+#include "ui/metrics.h"
+
 #include <QEvent>
 #include <QFocusEvent>
 #include <QFontMetrics>
@@ -19,6 +21,7 @@ namespace {
 
 constexpr int minimumDb = -60;
 constexpr int maximumDb = 12;
+constexpr int minimumBarWidth = 160;
 constexpr qreal barTop = 2.0;
 constexpr qreal barHeight = 11.0;
 constexpr qreal barRadius = 2.0;
@@ -114,7 +117,7 @@ GainBar::GainBar(QWidget *parent)
     setCursor(Qt::PointingHandCursor);
     setFocusPolicy(Qt::StrongFocus);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-    setMinimumWidth(160);
+    setMinimumWidth(metrics::scaled(minimumBarWidth, font()));
     setMinimumHeight(sizeHint().height());
 }
 
@@ -141,7 +144,8 @@ void GainBar::setValue(int decibels)
 
 QSize GainBar::sizeHint() const
 {
-    return {300, qCeil(barTop + barHeight + 4.0 + QFontMetrics(labelFont(font())).height())};
+    const auto label = QFontMetrics(labelFont(font())).height();
+    return {metrics::scaled(300, font()), qCeil(barTop + barHeight + 4.0 + label)};
 }
 
 qreal GainBar::trackLeft() const
@@ -162,8 +166,13 @@ void GainBar::setValueFromPosition(qreal x)
 void GainBar::changeEvent(QEvent *event)
 {
     QWidget::changeEvent(event);
-    if (event->type() == QEvent::FontChange)
+    if (event->type() == QEvent::FontChange) {
+        // The remembered minimum height was measured from the original font;
+        // without this the labels row clipped instead of growing with it.
+        setMinimumWidth(metrics::scaled(minimumBarWidth, font()));
+        setMinimumHeight(sizeHint().height());
         updateGeometry();
+    }
 }
 
 void GainBar::focusInEvent(QFocusEvent *event)
@@ -307,28 +316,36 @@ void GainBar::paintEvent(QPaintEvent *)
     const QFontMetrics metrics(font);
     const int labelHeight = metrics.height();
     const int labelTop = qMax(int(barTop + barHeight) + 2, height() - labelHeight - 1);
+    // The end labels used a fixed 44 px box, which clipped the widest reading
+    // once the numeric font grew. Measure the widest label instead.
+    const int labelWidth = metrics.horizontalAdvance(gainText(minimumDb)) + 8;
     const QFont unityFont = [&font] {
         QFont bold = font;
         bold.setWeight(QFont::DemiBold);
         return bold;
     }();
-    for (const int db : majorTicks) {
+    for (const int db : {minimumDb, maximumDb}) {
+        const bool minimum = db == minimumDb;
+        const QRect rect = minimum ? QRect(0, labelTop, labelWidth, labelHeight)
+                                   : QRect(width() - labelWidth, labelTop, labelWidth, labelHeight);
+        painter.setFont(font);
+        painter.setPen(label);
+        painter.drawText(rect, (minimum ? Qt::AlignLeft : Qt::AlignRight) | Qt::AlignVCenter, gainText(db));
+    }
+    // The inner labels are dropped as soon as they would collide with a
+    // neighbour, so a narrow strip or a large numeric font never stacks two
+    // readings on top of each other.
+    int lastRight = labelWidth;
+    for (const int db : {-12, -6, 0}) {
         const qreal x = track.left() + fractionForDb(db) * track.width();
-        const bool unity = db == 0;
-        QRect rect;
-        Qt::Alignment alignment = Qt::AlignHCenter;
-        if (db == minimumDb) {
-            rect = QRect(0, labelTop, 44, labelHeight);
-            alignment = Qt::AlignLeft;
-        } else if (db == maximumDb) {
-            rect = QRect(width() - 44, labelTop, 44, labelHeight);
-            alignment = Qt::AlignRight;
-        } else {
-            rect = QRect(qRound(x) - 22, labelTop, 44, labelHeight);
-        }
-        painter.setFont(unity ? unityFont : font);
-        painter.setPen(unity ? zeroLabel : label);
-        painter.drawText(rect, alignment | Qt::AlignVCenter, gainText(db));
+        const int left = qRound(x) - labelWidth / 2;
+        if (left < lastRight + 4 || left + labelWidth > width() - labelWidth - 4)
+            continue;
+        painter.setFont(db == 0 ? unityFont : font);
+        painter.setPen(db == 0 ? zeroLabel : label);
+        painter.drawText(QRect(left, labelTop, labelWidth, labelHeight),
+                         Qt::AlignHCenter | Qt::AlignVCenter, gainText(db));
+        lastRight = left + labelWidth;
     }
 }
 

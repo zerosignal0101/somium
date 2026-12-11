@@ -138,7 +138,7 @@ int main(int argc, char *argv[])
     // still loading. Clearing the peaks for the incoming file is a placeholder,
     // not a one-lane file, so the canvas may not collapse and snap back.
     waveform.setLaneHeight(80);
-    const int stereoHeight = somium::WaveformView::rulerHeight + 2 * 80;
+    const int stereoHeight = waveform.rulerHeight() + 2 * 80;
     somium::WaveformPeaks stereo;
     stereo.channels = 2;
     stereo.bins = 1;
@@ -167,6 +167,18 @@ int main(int argc, char *argv[])
         return 1;
     waveform.setChannelCount(2);
     if (waveform.laneCount() != 2)
+        return 1;
+
+    // The ruler is a font-derived band now: raising the interface font has to
+    // grow it (and the canvas minimum) instead of clipping the time row.
+    const int normalRuler = waveform.rulerHeight();
+    QFont large = waveform.font();
+    large.setPointSize(40);
+    waveform.setFont(large);
+    if (waveform.rulerHeight() <= normalRuler
+        || waveform.preferredHeight() != waveform.rulerHeight() + 2 * 80
+        || waveform.minimumCanvasHeight() != qMax(somium::WaveformView::minCanvasHeight,
+                                                  waveform.rulerHeight() + somium::WaveformView::minLaneHeight))
         return 1;
     return 0;
 }

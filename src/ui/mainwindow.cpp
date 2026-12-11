@@ -19,6 +19,7 @@
 #include "ui/gainbar.h"
 #include "ui/icons.h"
 #include "ui/metadatadock.h"
+#include "ui/metrics.h"
 #include "ui/preferencesdialog.h"
 #include "ui/searchlineedit.h"
 #include "ui/spectrumview.h"
@@ -307,6 +308,63 @@ QFrame *makeDivider(Qt::Orientation orientation, QWidget *parent, bool subtle = 
     return line;
 }
 
+// The browser divider stays a hairline, but its handle is wide enough to grab.
+// The sheet leaves this handle transparent and the line is painted here, so the
+// grip can grow with the interface font without re-polishing the whole window.
+class HairlineSplitterHandle final : public QSplitterHandle
+{
+public:
+    HairlineSplitterHandle(Qt::Orientation orientation, QSplitter *parent)
+        : QSplitterHandle(orientation, parent)
+    {
+        setProperty("hairline", true);
+        setAttribute(Qt::WA_Hover);
+    }
+
+protected:
+    void enterEvent(QEnterEvent *event) override
+    {
+        hovered_ = true;
+        update();
+        QSplitterHandle::enterEvent(event);
+    }
+
+    void leaveEvent(QEvent *event) override
+    {
+        hovered_ = false;
+        update();
+        QSplitterHandle::leaveEvent(event);
+    }
+
+    void paintEvent(QPaintEvent *) override
+    {
+        // One crisp line down the middle of the grip; the surrounding area is
+        // transparent so the panes still read as separated by a hairline.
+        const QColor line = hovered_ ? palette().color(QPalette::Highlight)
+                                     : palette().color(QPalette::Mid);
+        QPainter painter(this);
+        painter.fillRect(orientation() == Qt::Horizontal
+                             ? QRect((width() - 1) / 2, 0, 1, height())
+                             : QRect(0, (height() - 1) / 2, width(), 1),
+                         line);
+    }
+
+private:
+    bool hovered_ = false;
+};
+
+class HairlineSplitter final : public QSplitter
+{
+public:
+    using QSplitter::QSplitter;
+
+protected:
+    QSplitterHandle *createHandle() override
+    {
+        return new HairlineSplitterHandle(orientation(), this);
+    }
+};
+
 // A thin grab bar under the visualization. Dragging it changes the canvas
 // height, which the window folds into the remembered per-channel height, so
 // the next multichannel file opens with the same room per lane.
@@ -315,7 +373,7 @@ class CanvasGrip final : public QWidget
 public:
     explicit CanvasGrip(QWidget *parent) : QWidget(parent)
     {
-        setFixedHeight(7);
+        applyFontMetrics();
         setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
         setCursor(Qt::SplitVCursor);
         setToolTip(tr("Drag to resize the visualization · double-click to reset"));
@@ -327,17 +385,28 @@ public:
     std::function<void()> resetRequested;
 
 protected:
+    void changeEvent(QEvent *event) override
+    {
+        QWidget::changeEvent(event);
+        if (event->type() == QEvent::FontChange)
+            applyFontMetrics();
+    }
+
     void paintEvent(QPaintEvent *) override
     {
         QPainter painter(this);
         auto color = (hovered_ || dragging_) ? palette().color(QPalette::Highlight)
                                              : palette().color(QPalette::Mid);
         color.setAlpha(hovered_ || dragging_ ? 205 : 120);
-        const qreal width = qMin<qreal>(44, this->width() * 0.2);
-        const QRectF capsule((this->width() - width) / 2.0, (height() - 3) / 2.0, width, 3);
+        // The band and its capsule follow the interface font so the grab area
+        // stays usable when the reader enlarges the text.
+        const qreal capsuleHeight = qMax<qreal>(3.0, metrics::scaled(3, font()));
+        const qreal width = qMin<qreal>(metrics::scaled(44, font()), this->width() * 0.2);
+        const QRectF capsule((this->width() - width) / 2.0, (height() - capsuleHeight) / 2.0,
+                             width, capsuleHeight);
         painter.setPen(Qt::NoPen);
         painter.setBrush(color);
-        painter.drawRoundedRect(capsule, 1.5, 1.5);
+        painter.drawRoundedRect(capsule, capsuleHeight / 2.0, capsuleHeight / 2.0);
     }
 
     void enterEvent(QEnterEvent *event) override
@@ -425,6 +494,11 @@ protected:
     }
 
 private:
+    void applyFontMetrics()
+    {
+        setFixedHeight(metrics::scaled(7, font()));
+    }
+
     bool hovered_ = false;
     bool dragging_ = false;
     qreal lastY_ = 0;
@@ -437,9 +511,8 @@ class PhaseCorrelationBar final : public QWidget
 public:
     explicit PhaseCorrelationBar(QWidget *parent) : QWidget(parent)
     {
-        setMinimumSize(108, 18);
-        setMaximumHeight(20);
         setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        applyFontMetrics();
     }
 
     void setTheme(const ThemeTokens &tokens)
@@ -456,6 +529,13 @@ public:
     }
 
 protected:
+    void changeEvent(QEvent *event) override
+    {
+        QWidget::changeEvent(event);
+        if (event->type() == QEvent::FontChange)
+            applyFontMetrics();
+    }
+
     void paintEvent(QPaintEvent *) override
     {
         QPainter p(this);
@@ -490,6 +570,15 @@ protected:
     }
 
 private:
+    void applyFontMetrics()
+    {
+        // The reading is centred in the bar, so the bar has to clear its own
+        // font box; a fixed 20 px cap clipped the numbers at large sizes.
+        const QFontMetrics metrics(font());
+        setFixedHeight(qMax(20, metrics.height() + 4));
+        setMinimumWidth(qMax(108, metrics.horizontalAdvance(QStringLiteral("+0.99")) + 24));
+    }
+
     std::optional<ThemeTokens> theme_;
     double value_ = std::numeric_limits<double>::quiet_NaN();
     QString text_ = QStringLiteral("—");
@@ -891,8 +980,12 @@ void MainWindow::buildUi()
         requestIndexPage();
     });
 
-    auto *browser = new QSplitter(Qt::Horizontal, content);
-    browser->setHandleWidth(1);
+    auto *browser = new HairlineSplitter(Qt::Horizontal, content);
+    browser_ = browser;
+    browser->setObjectName(QStringLiteral("browserSplitter"));
+    // A one-pixel handle is all the eye needs but far too small a target; the
+    // sheet insets the painted background so the extra width stays invisible.
+    browser->setHandleWidth(metrics::scaled(7, font()));
     browser->setChildrenCollapsible(false);
 
     // Left sidebar navigation (surface="secondary")
@@ -1619,12 +1712,12 @@ void MainWindow::buildTransport(QVBoxLayout *layout, QWidget *content)
         if (!canvasStrip_ || !waveform_)
             return;
         const int limit = canvasHeightLimit();
-        const int height = qBound(WaveformView::minCanvasHeight, canvasStrip_->height() + delta, limit);
+        const int height = qBound(waveform_->minimumCanvasHeight(), canvasStrip_->height() + delta, limit);
         canvasStrip_->setFixedHeight(height);
         const int lanes = qMax(1, waveform_->laneCount());
         preferences_.waveformLaneHeight =
             qBound(WaveformView::minLaneHeight,
-                   qRound(qreal(height - WaveformView::rulerHeight) / lanes),
+                   qRound(qreal(height - waveform_->rulerHeight()) / lanes),
                    WaveformView::maxLaneHeight);
     };
     grip->released = [this] {
@@ -1706,10 +1799,10 @@ void MainWindow::buildTransport(QVBoxLayout *layout, QWidget *content)
     clipBadge_ = new QPushButton(tr("CLIP"), transportBar);
     clipBadge_->setProperty("clipBadge", true);
     clipBadge_->setProperty("clipped", false);
-    // Wide enough for the warning glyph, the label and the heavier weight of the
-    // clipped state, so the badge never elides its own state.
-    clipBadge_->setFixedWidth(68);
-    clipBadge_->setIconSize(QSize(11, 11));
+    // The width is pinned in pinClipBadgeWidth() once the numeric font is
+    // applied: wide enough for the warning glyph, the label and the heavier
+    // weight of the clipped state at whatever size the reader chose.
+    clipBadge_->setIconSize(QSize(metrics::scaled(11, font()), metrics::scaled(11, font())));
     clipBadge_->setCursor(Qt::PointingHandCursor);
     clipBadge_->setAccessibleName(tr("Clip meter"));
     clipBadge_->setToolTip(tr("No clipping since the last reset · Click to reset peak hold"));
@@ -2284,6 +2377,10 @@ void MainWindow::changeEvent(QEvent *event)
         updateSpectrumCapture();
         if (winMax_)
             refreshIcons();
+    } else if (event->type() == QEvent::StyleChange && batch_) {
+        // Re-polishing a style sheet resets widget fonts to the application
+        // default, so the reader's typography has to be laid back over it.
+        applyFonts();
     }
 }
 
@@ -2945,6 +3042,11 @@ void MainWindow::refreshIcons()
 void MainWindow::applyTypography()
 {
     typography_.apply(preferences_.typography);
+    applyFonts();
+}
+
+void MainWindow::applyFonts()
+{
     batch_->setLanguage(typography_.languageTag());
     setFont(typography_.uiFont());
     for (auto *widget : {static_cast<QWidget *>(menuBar()), static_cast<QWidget *>(statusBar()),
@@ -2959,8 +3061,11 @@ void MainWindow::applyTypography()
     format_->setFont(typography_.numericFont());
     gainLabel_->setFont(typography_.numericFont());
     gainBar_->setFont(typography_.numericFont());
-    if (clipBadge_)
+    if (clipBadge_) {
         clipBadge_->setFont(typography_.numericFont());
+        clipBadge_->setIconSize(QSize(metrics::scaled(11, typography_.numericFont()),
+                                      metrics::scaled(11, typography_.numericFont())));
+    }
     if (search_)
         search_->setFont(typography_.numericFont());
     if (outputStatus_)
@@ -2973,6 +3078,9 @@ void MainWindow::applyTypography()
         spin->setFont(typography_.numericFont());
     if (playPause_)
         pinPlayPauseWidth();
+    pinClipBadgeWidth();
+    if (browser_)
+        browser_->setHandleWidth(metrics::scaled(7, typography_.uiFont()));
     const int rowHeight = typography_.rowHeight(table_->font());
     table_->verticalHeader()->setMinimumSectionSize(rowHeight);
     table_->verticalHeader()->setDefaultSectionSize(rowHeight);
@@ -2998,19 +3106,39 @@ void MainWindow::pinPlayPauseWidth()
     playPause_->setFixedWidth(qMax(72, width));
 }
 
+void MainWindow::pinClipBadgeWidth()
+{
+    // The badge swaps to a heavier weight while clipped. Measure both states
+    // under the numeric font, then hold the wider call, so the transport does
+    // not shift when the state flips and large fonts do not clip the label.
+    if (!clipBadge_)
+        return;
+    const QFont base = clipBadge_->font();
+    int width = 0;
+    for (const auto weight : {QFont::Medium, QFont::Bold}) {
+        QFont font = base;
+        font.setWeight(weight);
+        clipBadge_->setFont(font);
+        width = qMax(width, clipBadge_->sizeHint().width());
+    }
+    clipBadge_->setFont(base);
+    clipBadge_->setFixedWidth(qMax(metrics::scaled(68, base), width));
+}
+
 int MainWindow::canvasHeightLimit() const
 {
     // Leave the file list room to breathe: the canvas may grow with the lane
     // count, but never past a share of the window that would push the table
     // out of view.
-    return qMax(WaveformView::minCanvasHeight, int(height() * 0.6));
+    return qMax(waveform_ ? waveform_->minimumCanvasHeight() : WaveformView::minCanvasHeight,
+                int(height() * 0.6));
 }
 
 void MainWindow::applyCanvasHeight()
 {
     if (!canvasStrip_ || !waveform_)
         return;
-    const int height = qBound(WaveformView::minCanvasHeight, waveform_->preferredHeight(), canvasHeightLimit());
+    const int height = qBound(waveform_->minimumCanvasHeight(), waveform_->preferredHeight(), canvasHeightLimit());
     if (canvasStrip_->height() != height)
         canvasStrip_->setFixedHeight(height);
 }
@@ -3051,6 +3179,10 @@ void MainWindow::applyTheme()
         metadata_->setTheme(theme_.tokens);
     refreshIcons();
     updateTrayIcon();
+    // A new sheet re-polishes widgets and drops explicit fonts, so lay the
+    // typography back on top once the whole tree has seen the new sheet.
+    if (batch_)
+        applyFonts();
 }
 
 void MainWindow::setBorderlessWindow(bool enabled)

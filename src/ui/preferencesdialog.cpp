@@ -2,6 +2,7 @@
 
 #include "metadata/export.h"
 #include "platform/globalshortcut.h"
+#include "ui/metrics.h"
 
 #ifdef SOMIUM_HAS_ASIO
 #include "audio/asiodrivers.h"
@@ -273,8 +274,9 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
     dialog.setWindowTitle(tr("Somium Preferences"));
     dialog.setFont(parent->font());
     // The shortcut table and the path aliases both need room to be scannable;
-    // the tab widget grows with the largest page.
-    dialog.resize(820, 620);
+    // the tab widget grows with the largest page, and the initial size follows
+    // the interface font so a large-type dialog does not open pre-clipped.
+    dialog.resize(metrics::scaled(820, dialog.font()), metrics::scaled(620, dialog.font()));
     auto *layout = new QVBoxLayout(&dialog);
     auto *tabs = new QTabWidget(&dialog);
     layout->addWidget(tabs);
@@ -501,11 +503,11 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
     shortcutTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
     shortcutTable->setTextElideMode(Qt::ElideRight);
     shortcutTable->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
-    shortcutTable->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Fixed);
-    shortcutTable->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Fixed);
-    shortcutTable->setColumnWidth(1, 208);
-    shortcutTable->setColumnWidth(2, 132);
-    shortcutTable->setMinimumHeight(240);
+    // Let the editor and the default-keys column measure their own contents:
+    // fixed 208/132 px columns cut off key chords once the font grew.
+    shortcutTable->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
+    shortcutTable->horizontalHeader()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
+    shortcutTable->setMinimumHeight(metrics::scaled(240, shortcutTable->font()));
 
     const auto defaultText = [](const ShortcutBinding &binding) {
         QStringList labels;

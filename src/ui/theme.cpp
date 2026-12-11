@@ -633,6 +633,11 @@ QSplitter::handle:horizontal {
 QSplitter::handle:vertical {
     height: 1px;
 }
+/* The main splitter paints its own centred hairline over a wider grip, so the
+   sheet must not fill that grip with the handle colour. */
+QSplitterHandle[hairline="true"] {
+    background-color: transparent;
+}
 
 QDockWidget {
     background-color: @bgSecondary;
@@ -903,12 +908,12 @@ QTabBar::tab:hover:!selected {
 
 QScrollBar:vertical {
     background-color: transparent;
-    width: 10px;
+    width: 14px;
     margin: 0px;
 }
 QScrollBar::handle:vertical {
     background-color: @scrollHandle;
-    min-height: 24px;
+    min-height: 28px;
     border-radius: 0px;
     margin: 2px;
 }
@@ -922,12 +927,12 @@ QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {
 }
 QScrollBar:horizontal {
     background-color: transparent;
-    height: 10px;
+    height: 14px;
     margin: 0px;
 }
 QScrollBar::handle:horizontal {
     background-color: @scrollHandle;
-    min-width: 24px;
+    min-width: 28px;
     border-radius: 0px;
     margin: 2px;
 }
