@@ -14,6 +14,7 @@
 #include "ui/typography.h"
 
 #include <QFutureWatcher>
+#include <QElapsedTimer>
 #include <QMainWindow>
 #include <QPersistentModelIndex>
 #include <QPointer>
@@ -53,11 +54,13 @@ class QVBoxLayout;
 namespace somium {
 
 class BatchDock;
+class BreadcrumbBar;
 class ChannelMeter;
 class DockTitleBar;
 class FileModel;
 class FileFilterModel;
 class FolderBadgeDelegate;
+class FramelessOutline;
 class GainBar;
 class MetadataDock;
 class MidiInput;
@@ -66,6 +69,7 @@ class SearchLineEdit;
 class SpectrumView;
 class TextDelegate;
 class WaveformView;
+class WindowResizeBorder;
 
 class MainWindow final : public QMainWindow
 {
@@ -108,12 +112,14 @@ private:
     void rebuildFacetChips();
     void showThemeMenu(QMenu &menu);
     void setBorderlessWindow(bool enabled);
+    void setMuted(bool muted);
     void setFolderSidebarVisible(bool visible);
     void showPreferences();
     void updateMetadata();
     void buildTransport(QVBoxLayout *layout, QWidget *content);
     void pinPlayPauseWidth();
     void pinClipBadgeWidth();
+    void refreshGainLabel();
     void buildMonitorControls(QHBoxLayout *controls, QVBoxLayout *layout, QWidget *content);
     void buildPitchControls(QHBoxLayout *controls, QVBoxLayout *layout, QWidget *content);
     void buildRecordingControls(QHBoxLayout *controls, QWidget *content);
@@ -141,6 +147,17 @@ private:
     void updateTrayIcon();
     void hideToTray();
     void switchDirectory(const QString &directory);
+    // Directory history and the path strip that exposes it.
+    void recordDirectoryVisit(const QString &path);
+    void noteRecentFolder(const QString &path);
+    void navigateBack();
+    void navigateForward();
+    void navigateUp();
+    void showRecentFolders();
+    void syncPathStrip();
+    void updateNavigationState();
+    void updateFramelessOverlays();
+    void skipTrack(int direction);
     void refresh();
     void browseFolder();
     void refreshFolder(bool cacheOnly);
@@ -236,6 +253,22 @@ private:
     FileFilterModel *filtered_;
     QLineEdit *directory_ = nullptr;
     QPushButton *browseButton_ = nullptr;
+    QToolButton *backButton_ = nullptr;
+    QToolButton *forwardButton_ = nullptr;
+    QToolButton *upButton_ = nullptr;
+    QToolButton *recentButton_ = nullptr;
+    BreadcrumbBar *breadcrumb_ = nullptr;
+    QAction *backAction_ = nullptr;
+    QAction *forwardAction_ = nullptr;
+    QAction *upAction_ = nullptr;
+    QStringList directoryHistory_;
+    int directoryHistoryIndex_ = -1;
+    bool navigatingHistory_ = false;
+    FramelessOutline *frameOutline_ = nullptr;
+    std::unique_ptr<WindowResizeBorder> resizeBorder_;
+    bool frameless_ = false;
+    QElapsedTimer menuBarClick_;
+    QPoint menuBarClickPos_;
     QWidget *windowControls_ = nullptr;
     QToolButton *winMove_ = nullptr;
     QToolButton *winMin_ = nullptr;
@@ -260,6 +293,8 @@ private:
     QPushButton *dimMatches_ = nullptr;
     QPushButton *previousPage_ = nullptr;
     QPushButton *nextPage_ = nullptr;
+    QLabel *pageStatus_ = nullptr;
+    qint64 pageTotal_ = 0;
     QToolButton *indexRoots_ = nullptr;
     QPushButton *clearSimilarity_ = nullptr;
     QToolButton *facetButton_ = nullptr;
@@ -295,6 +330,11 @@ private:
     bool clippedState_ = false;
     ChannelMeter *channelMeter_ = nullptr;
     QPushButton *playPause_ = nullptr;
+    QPushButton *previousTrack_ = nullptr;
+    QPushButton *nextTrack_ = nullptr;
+    QToolButton *muteButton_ = nullptr;
+    bool muted_ = false;
+    int gainBeforeMute_ = 0;
     QPushButton *stopButton_ = nullptr;
     QToolButton *loopButton_ = nullptr;
     QPushButton *pointAButton_ = nullptr;

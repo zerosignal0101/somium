@@ -18,6 +18,8 @@ namespace somium {
 namespace {
 
 constexpr qsizetype maxStoredRows = 256;
+// The recent-folder menu is a shortlist, not a log.
+constexpr qsizetype maxRecentFolders = 12;
 // Dock and splitter state is a few hundred bytes; anything past this is a
 // corrupt or hand-edited session rather than a richer layout.
 constexpr qsizetype maxLayoutBytes = 64 * 1024;
@@ -203,6 +205,13 @@ Session Profile::loadSession(const QList<PathAlias> &aliases) const
         session.browserState.clear();
     }
     session.recursive = object.value(QStringLiteral("recursive")).toBool();
+    for (const auto &value : object.value(QStringLiteral("recent_folders")).toArray()) {
+        if (session.recentFolders.size() == maxRecentFolders)
+            break;
+        const auto path = absolutePath(value.toString(), aliases);
+        if (!path.isEmpty() && !session.recentFolders.contains(path))
+            session.recentFolders.append(path);
+    }
     const auto rows = object.value(QStringLiteral("rows")).toArray();
     for (const auto &value : rows) {
         if (session.cachedRows.size() == maxStoredRows)
@@ -257,6 +266,8 @@ bool Profile::saveSession(const Session &session) const
         {QStringLiteral("layout"), QString::fromLatin1(session.layout.toBase64())},
         {QStringLiteral("browser"), QString::fromLatin1(session.browserState.toBase64())},
         {QStringLiteral("recursive"), session.recursive},
+        {QStringLiteral("recent_folders"),
+         QJsonArray::fromStringList(session.recentFolders.mid(0, maxRecentFolders))},
         {QStringLiteral("rows"), rows},
     });
 }

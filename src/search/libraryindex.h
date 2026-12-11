@@ -30,6 +30,9 @@ struct IndexResult
     QList<AudioFile> files;
     QList<SearchMetadata> metadata;
     bool hasMore = false;
+    // Every verified match for the query, not just the rows on this page, so
+    // the window can report the range and the total while paging.
+    qint64 total = 0;
 };
 
 void updateLibraryIndex(QPromise<IndexState> &promise, const QString &databasePath, const QStringList &roots,

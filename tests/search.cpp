@@ -431,7 +431,8 @@ bool exerciseRemountedIndex()
     if (initial.files != 1 || initial.volumeLocations.value(indexFolder) != VolumeLocation{identity, QStringLiteral("Sounds")})
         return false;
     auto result = search(u"");
-    if (result.files.size() != 1 || result.files.first().offline || result.metadata.first().sampleRate != 48000)
+    if (result.files.size() != 1 || result.files.first().offline || result.metadata.first().sampleRate != 48000
+        || result.total != 1)
         return false;
 
     if (!root.rename(oldMount, newMount) || !root.mkpath(indexFolder) || !write(original, 96000))
@@ -594,7 +595,9 @@ bool benchmarkIndex()
         const auto result = promise.future().takeResult();
         qInfo("500,000-file indexed search returned %lld hits in %.2f ms",
               static_cast<long long>(result.files.size()), timer.nsecsElapsed() / 1e6);
-        if (!result.error.isEmpty() || result.files.size() != 500 || !result.hasMore)
+        // The page stops at 500 rows, but the readout has to name the whole
+        // matching set: 1000 rows carry the description qualifier.
+        if (!result.error.isEmpty() || result.files.size() != 500 || !result.hasMore || result.total != 1000)
             return false;
     }
     return true;

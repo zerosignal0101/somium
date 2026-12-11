@@ -255,7 +255,17 @@ public:
         startOutput(current, paused_);
     }
 
-    void setGain(int decibels) { gain_ = std::pow(10.0f, decibels / 20.0f); }
+    void setGain(int decibels)
+    {
+        gainDb_ = decibels;
+        gain_ = muted_ ? 0.0f : std::pow(10.0f, decibels / 20.0f);
+    }
+
+    void setMuted(bool muted)
+    {
+        muted_ = muted;
+        gain_ = muted_ ? 0.0f : std::pow(10.0f, gainDb_ / 20.0f);
+    }
 
     void setMonitorSettings(MonitorSettings settings)
     {
@@ -990,6 +1000,8 @@ private:
     int mixChannels_ = 2;
     int ticks_ = 0;
     float gain_ = 1;
+    int gainDb_ = 0;
+    bool muted_ = false;
     float meterPeak_ = 0;
     QList<float> channelPeak_;
     bool loop_ = false;
@@ -1068,10 +1080,11 @@ void Playback::audition(const QString &path, qint64 position, bool keepLoopRegio
         pitchSpeed_ = boundedPitchSpeed(*pitchSpeed);
     auto *target = worker();
     const auto request = ++request_;
-    QMetaObject::invokeMethod(target, [target, request, path, position, gain = gainDb_, loop = loop_,
+    QMetaObject::invokeMethod(target, [target, request, path, position, gain = gainDb_, muted = muted_, loop = loop_,
                                       time = timeRegion_, frames = frameRegion_, spectrum = spectrumEnabled_,
                                       loudness = loudnessEnabled_,
                                       monitoring = monitorSettings_, pitchSpeed = pitchSpeed_, paused] {
+        target->setMuted(muted);
         target->audition(request, path, position, gain, loop, time, frames, spectrum, loudness, monitoring,
                          pitchSpeed, std::nullopt, paused);
     }, Qt::QueuedConnection);
@@ -1087,8 +1100,10 @@ void Playback::trigger(const QString &path, FrameRange range, PitchSpeedSettings
     pitchSpeed_ = boundedPitchSpeed(pitchSpeed);
     auto *target = worker();
     const auto request = ++request_;
-    QMetaObject::invokeMethod(target, [target, request, path, range, gain = gainDb_, spectrum = spectrumEnabled_,
-                                      loudness = loudnessEnabled_, monitoring = monitorSettings_, pitchSpeed = pitchSpeed_] {
+    QMetaObject::invokeMethod(target, [target, request, path, range, gain = gainDb_, muted = muted_,
+                                      spectrum = spectrumEnabled_, loudness = loudnessEnabled_,
+                                      monitoring = monitorSettings_, pitchSpeed = pitchSpeed_] {
+        target->setMuted(muted);
         target->audition(request, path, 0, gain, false, {}, {}, spectrum, loudness, monitoring, pitchSpeed, range);
     }, Qt::QueuedConnection);
 }
@@ -1182,6 +1197,15 @@ void Playback::setGain(int decibels)
     gainDb_ = qBound(-60, decibels, 12);
     if (worker_)
         QMetaObject::invokeMethod(worker_, [target = worker_, gain = gainDb_] { target->setGain(gain); }, Qt::QueuedConnection);
+}
+
+void Playback::setMuted(bool muted)
+{
+    if (muted_ == muted)
+        return;
+    muted_ = muted;
+    if (worker_)
+        QMetaObject::invokeMethod(worker_, [target = worker_, muted] { target->setMuted(muted); }, Qt::QueuedConnection);
 }
 
 void Playback::setMonitorSettings(MonitorSettings settings)

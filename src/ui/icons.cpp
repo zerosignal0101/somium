@@ -181,6 +181,61 @@ QPixmap renderUiIcon(UiIcon kind, const QColor &color, int size, qreal dpr, bool
         p.drawRect(QRectF(4.0, 4.0, 8.0, 8.0));
         break;
     }
+    case UiIcon::SkipPrevious: {
+        // Filled pointing triangle against a bar, like the play glyph.
+        p.setPen(Qt::NoPen);
+        p.setBrush(color);
+        QPolygonF tri;
+        tri << QPointF(12.6, 2.8) << QPointF(5.2, 8.0) << QPointF(12.6, 13.2);
+        p.drawPolygon(tri);
+        p.drawRect(QRectF(3.0, 2.8, 1.6, 10.4));
+        break;
+    }
+    case UiIcon::SkipNext: {
+        p.setPen(Qt::NoPen);
+        p.setBrush(color);
+        QPolygonF tri;
+        tri << QPointF(3.4, 2.8) << QPointF(10.8, 8.0) << QPointF(3.4, 13.2);
+        p.drawPolygon(tri);
+        p.drawRect(QRectF(11.4, 2.8, 1.6, 10.4));
+        break;
+    }
+    case UiIcon::Speaker: {
+        QPainterPath cone;
+        cone.moveTo(2.4, 6.0);
+        cone.lineTo(5.0, 6.0);
+        cone.lineTo(8.2, 3.2);
+        cone.lineTo(8.2, 12.8);
+        cone.lineTo(5.0, 10.0);
+        cone.lineTo(2.4, 10.0);
+        cone.closeSubpath();
+        if (filled) {
+            p.setPen(Qt::NoPen);
+            p.setBrush(color);
+            p.drawPath(cone);
+            p.setPen(stroke);
+            p.setBrush(Qt::NoBrush);
+        } else {
+            p.drawPath(cone);
+        }
+        p.drawLine(QPointF(10.4, 6.2), QPointF(10.4, 9.8));
+        p.drawLine(QPointF(12.8, 4.6), QPointF(12.8, 11.4));
+        break;
+    }
+    case UiIcon::SpeakerMuted: {
+        QPainterPath cone;
+        cone.moveTo(2.4, 6.0);
+        cone.lineTo(5.0, 6.0);
+        cone.lineTo(8.2, 3.2);
+        cone.lineTo(8.2, 12.8);
+        cone.lineTo(5.0, 10.0);
+        cone.lineTo(2.4, 10.0);
+        cone.closeSubpath();
+        p.drawPath(cone);
+        p.drawLine(QPointF(10.6, 6.0), QPointF(13.8, 10.0));
+        p.drawLine(QPointF(13.8, 6.0), QPointF(10.6, 10.0));
+        break;
+    }
     case UiIcon::Loop: {
         // The checked state thickens the marks; the hue change alone would hide
         // the state from a reader who cannot separate the two fills.
@@ -443,6 +498,30 @@ QPixmap renderUiIcon(UiIcon kind, const QColor &color, int size, qreal dpr, bool
         p.drawLine(QPointF(9.4, 11.6), QPointF(13.2, 8.0));
         p.drawLine(QPointF(2.2, 5.0), QPointF(5.2, 5.0));
         p.drawLine(QPointF(2.2, 11.0), QPointF(5.2, 11.0));
+        break;
+    }
+    case UiIcon::NavigateBack: {
+        p.drawLine(QPointF(3.2, 8.0), QPointF(13.2, 8.0));
+        p.drawLine(QPointF(7.4, 4.2), QPointF(3.2, 8.0));
+        p.drawLine(QPointF(7.4, 11.8), QPointF(3.2, 8.0));
+        break;
+    }
+    case UiIcon::NavigateForward: {
+        p.drawLine(QPointF(2.8, 8.0), QPointF(12.8, 8.0));
+        p.drawLine(QPointF(8.6, 4.2), QPointF(12.8, 8.0));
+        p.drawLine(QPointF(8.6, 11.8), QPointF(12.8, 8.0));
+        break;
+    }
+    case UiIcon::NavigateUp: {
+        p.drawLine(QPointF(8.0, 13.2), QPointF(8.0, 3.2));
+        p.drawLine(QPointF(4.2, 7.0), QPointF(8.0, 3.2));
+        p.drawLine(QPointF(11.8, 7.0), QPointF(8.0, 3.2));
+        break;
+    }
+    case UiIcon::Clock: {
+        p.drawEllipse(QPointF(8.0, 8.0), 5.4, 5.4);
+        p.drawLine(QPointF(8.0, 4.8), QPointF(8.0, 8.2));
+        p.drawLine(QPointF(8.0, 8.2), QPointF(10.6, 9.8));
         break;
     }
     case UiIcon::WindowMove: {

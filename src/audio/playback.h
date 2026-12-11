@@ -35,6 +35,10 @@ public:
     void setLoopRegion(qint64 startMs, qint64 endMs);
     void setSelectionLoop(FrameRange range);
     void setGain(int decibels);
+    // Silence without discarding the fader position: unmuting returns to the
+    // remembered decibels, and a gain change made while muted is kept.
+    void setMuted(bool muted);
+    bool isMuted() const { return muted_; }
     void setMonitorSettings(MonitorSettings settings);
     void setOutputSettings(AudioOutputSettings settings);
     MonitorSettings monitorSettings() const { return monitorSettings_; }
@@ -71,6 +75,7 @@ private:
     PlaybackWorker *worker_ = nullptr;
     quint64 request_ = 0;
     int gainDb_ = 0;
+    bool muted_ = false;
     MonitorSettings monitorSettings_;
     AudioOutputSettings outputSettings_;
     bool loop_ = false;

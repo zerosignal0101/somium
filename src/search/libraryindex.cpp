@@ -788,6 +788,14 @@ void searchLibraryIndex(QPromise<IndexResult> &promise, const QString &databaseP
                 }
             }
         }
+        if (!promise.isCanceled() && result.error.isEmpty()) {
+            // The unfiltered listing still needs a total for the page readout;
+            // the caller only kept one page of rows, so count separately.
+            QSqlQuery count(connection.database);
+            if (count.exec(QStringLiteral("SELECT COUNT(*) FROM documents")) && count.next())
+                result.total = count.value(0).toLongLong();
+            count.finish();
+        }
         if (!promise.isCanceled())
             promise.addResult(std::move(result));
         return;
@@ -835,6 +843,7 @@ void searchLibraryIndex(QPromise<IndexResult> &promise, const QString &databaseP
     if (rows.lastError().isValid() && result.error.isEmpty())
         result.error = rows.lastError().text();
     result.hasMore = matches > maximum;
+    result.total = static_cast<qint64>(matches);
     while (page.size() > static_cast<size_t>(pageOffset)) {
         result.files.prepend(page.top().file);
         result.metadata.prepend(page.top().metadata);

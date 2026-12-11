@@ -52,6 +52,8 @@
 #include <QFileInfo>
 #include <QFileSystemModel>
 #include <QFileSystemWatcher>
+#include <QFocusEvent>
+#include <QFontMetrics>
 #include <QFormLayout>
 #include <QFrame>
 #include <QGridLayout>
@@ -606,6 +608,466 @@ private:
     QString text_ = QStringLiteral("—");
 };
 
+} // namespace
+
+// The directory strip carries a breadcrumb instead of one long path string:
+// each ancestor is its own segment, the leading ones fold into an ellipsis when
+// the path is wider than the strip, and the empty tail - or a double click -
+// hands the whole path back to an inline editor. The editor is the window's
+// folder field, so typing a path keeps working from the same place.
+class BreadcrumbBar final : public QWidget
+{
+public:
+    explicit BreadcrumbBar(QWidget *parent)
+        : QWidget(parent)
+    {
+        setObjectName(QStringLiteral("breadcrumbBar"));
+        setAccessibleName(tr("Folder path"));
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        setMouseTracking(true);
+        applyFontMetrics();
+
+        editor_ = new QLineEdit(this);
+        editor_->setAccessibleName(tr("Folder path"));
+        editor_->hide();
+        connect(editor_, &QLineEdit::returnPressed, this, [this] {
+            const auto text = editor_->text().trimmed();
+            hideEditor();
+            if (!text.isEmpty() && activated)
+                activated(text);
+        });
+        connect(editor_, &QLineEdit::editingFinished, this, [this] { hideEditor(); });
+        editor_->installEventFilter(this);
+    }
+
+    void setTheme(const ThemeTokens &tokens)
+    {
+        theme_ = tokens;
+        update();
+    }
+
+    QLineEdit *editor() const { return editor_; }
+
+    void setPath(const QString &path)
+    {
+        path_ = path;
+        setToolTip(path);
+        if (editor_->isVisible())
+            editor_->setText(path);
+        rebuild();
+        update();
+    }
+
+    void beginEditing()
+    {
+        if (path_.isEmpty() || editor_->isVisible())
+            return;
+        editor_->setText(path_);
+        editor_->setGeometry(rect().adjusted(1, 1, -1, -1));
+        editor_->show();
+        editor_->raise();
+        editor_->setFocus(Qt::OtherFocusReason);
+        editor_->selectAll();
+        update();
+    }
+
+    std::function<void(const QString &)> activated;
+
+protected:
+    void resizeEvent(QResizeEvent *event) override
+    {
+        QWidget::resizeEvent(event);
+        if (editor_->isVisible())
+            editor_->setGeometry(rect().adjusted(1, 1, -1, -1));
+        rebuild();
+    }
+
+    void changeEvent(QEvent *event) override
+    {
+        QWidget::changeEvent(event);
+        if (event->type() == QEvent::FontChange) {
+            applyFontMetrics();
+            rebuild();
+        }
+    }
+
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        const QColor background = theme_ ? theme_->bgElevated : palette().base().color();
+        const QColor border = editor_->isVisible() && editor_->hasFocus() && theme_ ? theme_->accentPrimary
+            : theme_ ? theme_->borderControl : palette().mid().color();
+        const QColor text = theme_ ? theme_->textSecondary : palette().text().color();
+        const QColor leafText = theme_ ? theme_->textPrimary : palette().windowText().color();
+        const QColor hover = theme_ ? theme_->rowHover : palette().highlight().color();
+        const QColor separator = theme_ ? theme_->textDimmed : palette().mid().color();
+
+        painter.setPen(QPen(border, 1.0));
+        painter.setBrush(background);
+        painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 4.0, 4.0);
+        if (path_.isEmpty())
+            return;
+
+        QFont leafFont = font();
+        leafFont.setWeight(QFont::DemiBold);
+        for (int index = 0; index < segments_.size(); ++index) {
+            const auto &segment = segments_.at(index);
+            const bool isLeaf = index == segments_.size() - 1;
+            if (!segment.ellipsis && index == hovered_) {
+                painter.setPen(Qt::NoPen);
+                painter.setBrush(hover);
+                painter.drawRoundedRect(QRectF(segment.rect).adjusted(0, 1, 0, -1), 2.0, 2.0);
+            }
+            painter.setFont(isLeaf && !segment.ellipsis ? leafFont : font());
+            painter.setPen(segment.ellipsis ? separator : (isLeaf ? leafText : text));
+            painter.drawText(segment.rect, Qt::AlignCenter, segment.text);
+            if (!isLeaf) {
+                const int separatorX = segment.rect.right() + separatorGap() / 2;
+                painter.setFont(font());
+                painter.setPen(separator);
+                painter.drawText(QRect(separatorX, segment.rect.top(), separatorGap(), segment.rect.height()),
+                                 Qt::AlignCenter, QStringLiteral("\u203A"));
+            }
+        }
+    }
+
+    void mouseMoveEvent(QMouseEvent *event) override
+    {
+        const int hit = segmentAt(event->position().toPoint());
+        if (hit != hovered_) {
+            hovered_ = hit;
+            update();
+        }
+        setCursor(hit >= 0 ? Qt::PointingHandCursor : Qt::IBeamCursor);
+        QWidget::mouseMoveEvent(event);
+    }
+
+    void leaveEvent(QEvent *event) override
+    {
+        if (hovered_ >= 0) {
+            hovered_ = -1;
+            update();
+        }
+        QWidget::leaveEvent(event);
+    }
+
+    void mousePressEvent(QMouseEvent *event) override
+    {
+        if (event->button() != Qt::LeftButton) {
+            if (event->button() == Qt::RightButton)
+                showPathMenu(event->position().toPoint());
+            QWidget::mousePressEvent(event);
+            return;
+        }
+        const int hit = segmentAt(event->position().toPoint());
+        if (hit < 0) {
+            beginEditing();
+            event->accept();
+            return;
+        }
+        const auto segment = segments_.at(hit);
+        if (segment.ellipsis) {
+            QMenu menu(this);
+            const auto folded = folded_.mid(std::max(0, hit));
+            for (const auto &[label, path] : folded)
+                menu.addAction(label, this, [this, path] { if (activated) activated(path); });
+            menu.exec(mapToGlobal(event->position().toPoint()));
+        } else if (activated && segment.path != path_) {
+            // Re-clicking the leaf folder should not rescan the listing.
+            activated(segment.path);
+        }
+        event->accept();
+    }
+
+    void mouseDoubleClickEvent(QMouseEvent *event) override
+    {
+        if (event->button() == Qt::LeftButton && segmentAt(event->position().toPoint()) < 0)
+            beginEditing();
+        QWidget::mouseDoubleClickEvent(event);
+    }
+
+    bool eventFilter(QObject *object, QEvent *event) override
+    {
+        if (object == editor_ && event->type() == QEvent::KeyPress) {
+            auto *key = static_cast<QKeyEvent *>(event);
+            if (key->key() == Qt::Key_Escape) {
+                hideEditor();
+                return true;
+            }
+        }
+        return QWidget::eventFilter(object, event);
+    }
+
+private:
+    void applyFontMetrics()
+    {
+        const QFontMetrics metrics(font());
+        // Match the inline editor's own padding so the strip does not jump when
+        // it swaps between the breadcrumb and the text field.
+        setFixedHeight(metrics.height() + metrics::scaled(10, font()));
+    }
+
+    int separatorGap() const
+    {
+        return QFontMetrics(font()).horizontalAdvance(QStringLiteral("\u203A")) + metrics::scaled(8, font());
+    }
+
+    int hitPadding() const { return metrics::scaled(7, font()); }
+
+    void hideEditor()
+    {
+        if (!editor_->isVisible())
+            return;
+        editor_->hide();
+        editor_->clearFocus();
+        update();
+    }
+
+    void showPathMenu(const QPoint &position)
+    {
+        QMenu menu(this);
+        menu.addAction(tr("Edit Path"), this, [this] { beginEditing(); });
+        menu.addAction(tr("Copy Path"), this, [this] { QApplication::clipboard()->setText(path_); });
+        menu.exec(mapToGlobal(position));
+    }
+
+    int segmentAt(const QPoint &position) const
+    {
+        for (int index = 0; index < segments_.size(); ++index) {
+            if (segments_.at(index).rect.contains(position))
+                return index;
+        }
+        return -1;
+    }
+
+    void rebuild()
+    {
+        segments_.clear();
+        folded_.clear();
+        hovered_ = -1;
+        if (path_.isEmpty() || width() <= 0)
+            return;
+        const QFontMetrics fm(font());
+        const int padding = hitPadding();
+        const int gap = separatorGap();
+        const int inner = width() - metrics::scaled(10, font());
+        const int ellipsisWidth = fm.horizontalAdvance(QStringLiteral("…")) + 2 * padding;
+        if (inner <= 2 * padding)
+            return;
+
+        QStringList chain;
+        for (QDir cursor(path_);;) {
+            chain.prepend(cursor.absolutePath());
+            if (!cursor.cdUp())
+                break;
+        }
+        struct Part
+        {
+            QString label;
+            QString path;
+            QString text;
+            int width;
+        };
+        QList<Part> parts;
+        const int cap = qMax(fm.horizontalAdvance(QStringLiteral("mmmmm")), (width() - gap) / 2);
+        for (const auto &entry : std::as_const(chain)) {
+            auto label = QFileInfo(entry).fileName();
+            if (label.isEmpty())
+                label = QDir::toNativeSeparators(entry);
+            const int available = qMax(ellipsisWidth - 2 * padding, cap - 2 * padding);
+            const auto shown = fm.elidedText(label, Qt::ElideMiddle, available);
+            parts.append({label, entry, shown, fm.horizontalAdvance(shown) + 2 * padding});
+        }
+
+        // The leaf anchors the trail. If even its elided form cannot fit, it
+        // takes whatever width the strip has and every ancestor drops away.
+        auto &leaf = parts.last();
+        if (leaf.width > inner) {
+            leaf.text = fm.elidedText(leaf.label, Qt::ElideMiddle,
+                                     qMax(fm.horizontalAdvance(QStringLiteral("…")), inner - 2 * padding));
+            leaf.width = fm.horizontalAdvance(leaf.text) + 2 * padding;
+        }
+        int first = parts.size() - 1;
+        int used = leaf.width;
+        for (int index = parts.size() - 2; index >= 0; --index) {
+            // Hiding anything before this segment costs one ellipsis, so only
+            // add an ancestor when the fold marker would still fit beside it.
+            const int reserve = index > 0 ? ellipsisWidth + gap : 0;
+            if (used + parts.at(index).width + gap + reserve > inner)
+                break;
+            used += parts.at(index).width + gap;
+            first = index;
+        }
+        bool folded = first > 0;
+        if (folded && used + ellipsisWidth + gap > inner) {
+            // No room for the marker: show the leaf alone rather than clip it.
+            first = parts.size() - 1;
+            folded = false;
+        }
+
+        int x = metrics::scaled(5, font());
+        if (folded) {
+            const QRect rect(x, 1, ellipsisWidth, height() - 2);
+            segments_.append({QStringLiteral("…"), {}, rect, true});
+            for (int index = 0; index < first; ++index)
+                folded_.append({parts.at(index).label, parts.at(index).path});
+            x = rect.right() + 1 + gap;
+        }
+        for (int index = first; index < parts.size(); ++index) {
+            const auto &part = parts.at(index);
+            const QRect rect(x, 1, part.width, height() - 2);
+            segments_.append({part.text, part.path, rect, false});
+            x = rect.right() + 1 + gap;
+        }
+    }
+
+    struct Segment
+    {
+        QString text;
+        QString path;
+        QRect rect;
+        bool ellipsis = false;
+    };
+
+    std::optional<ThemeTokens> theme_;
+    QString path_;
+    QList<Segment> segments_;
+    QList<QPair<QString, QString>> folded_;
+    QLineEdit *editor_ = nullptr;
+    int hovered_ = -1;
+};
+
+// The borderless frame has no decoration to separate it from a dark desktop,
+// so a one-pixel theme outline is painted over the window edge. It stays
+// transparent for the mouse and sits under the resize handles.
+class FramelessOutline final : public QWidget
+{
+public:
+    explicit FramelessOutline(QWidget *parent)
+        : QWidget(parent)
+    {
+        setAttribute(Qt::WA_TransparentForMouseEvents);
+        setAttribute(Qt::WA_NoSystemBackground);
+        setFocusPolicy(Qt::NoFocus);
+    }
+
+    void setColor(const QColor &color)
+    {
+        color_ = color;
+        update();
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        if (!color_.isValid())
+            return;
+        QPainter painter(this);
+        painter.setPen(color_);
+        painter.setBrush(Qt::NoBrush);
+        painter.drawRect(rect().adjusted(0, 0, -1, -1));
+    }
+
+private:
+    QColor color_;
+};
+
+// A frameless window loses the window manager's resize grip on every edge. A
+// ring of thin handles puts the native system resize back on all four sides
+// and corners while still leaving the window free of platform chrome.
+class ResizeHandle final : public QWidget
+{
+public:
+    ResizeHandle(QWidget *window, Qt::Edges edges)
+        : QWidget(window), window_(window), edges_(edges)
+    {
+        setAttribute(Qt::WA_NoSystemBackground);
+        setAccessibleName(tr("Resize window"));
+        if ((edges_ & Qt::LeftEdge && edges_ & Qt::TopEdge) || (edges_ & Qt::RightEdge && edges_ & Qt::BottomEdge))
+            setCursor(Qt::SizeFDiagCursor);
+        else if ((edges_ & Qt::RightEdge && edges_ & Qt::TopEdge) || (edges_ & Qt::LeftEdge && edges_ & Qt::BottomEdge))
+            setCursor(Qt::SizeBDiagCursor);
+        else if (edges_ & (Qt::LeftEdge | Qt::RightEdge))
+            setCursor(Qt::SizeHorCursor);
+        else
+            setCursor(Qt::SizeVerCursor);
+    }
+
+protected:
+    void mousePressEvent(QMouseEvent *event) override
+    {
+        if (event->button() == Qt::LeftButton) {
+            if (auto *handle = window_->windowHandle()) {
+                handle->startSystemResize(edges_);
+                event->accept();
+                return;
+            }
+        }
+        QWidget::mousePressEvent(event);
+    }
+
+private:
+    QWidget *window_;
+    Qt::Edges edges_;
+};
+
+class WindowResizeBorder final
+{
+public:
+    explicit WindowResizeBorder(QWidget *window)
+        : window_(window)
+    {
+        const std::array<Qt::Edges, 8> specs{
+            Qt::LeftEdge, Qt::RightEdge, Qt::TopEdge, Qt::BottomEdge,
+            Qt::LeftEdge | Qt::TopEdge, Qt::RightEdge | Qt::TopEdge,
+            Qt::LeftEdge | Qt::BottomEdge, Qt::RightEdge | Qt::BottomEdge,
+        };
+        for (const auto edges : specs)
+            handles_.append(new ResizeHandle(window_, edges));
+    }
+
+    void setActive(bool active)
+    {
+        active_ = active;
+        updateGeometry();
+    }
+
+    void updateGeometry()
+    {
+        const bool shown = active_ && window_->isVisible() && !window_->isMaximized() && !window_->isFullScreen();
+        for (auto *handle : std::as_const(handles_))
+            handle->setVisible(shown);
+        if (!shown)
+            return;
+        const int thickness = qMax(3, metrics::scaled(4, window_->font()));
+        const int corner = thickness * 2;
+        const int width = window_->width();
+        const int height = window_->height();
+        handles_.at(0)->setGeometry(0, 0, thickness, height);
+        handles_.at(1)->setGeometry(width - thickness, 0, thickness, height);
+        handles_.at(2)->setGeometry(0, 0, width, thickness);
+        handles_.at(3)->setGeometry(0, height - thickness, width, thickness);
+        handles_.at(4)->setGeometry(0, 0, corner, corner);
+        handles_.at(5)->setGeometry(width - corner, 0, corner, corner);
+        handles_.at(6)->setGeometry(0, height - corner, corner, corner);
+        handles_.at(7)->setGeometry(width - corner, height - corner, corner, corner);
+        // Edges first, then corners, so a corner keeps its diagonal cursor and
+        // wins the hit test where the two overlap.
+        for (int index = 0; index < handles_.size(); ++index) {
+            if (index >= 4)
+                handles_.at(index)->raise();
+        }
+    }
+
+private:
+    QWidget *window_;
+    QList<ResizeHandle *> handles_;
+    bool active_ = false;
+};
+
+namespace {
+
 QColor iconContrastOn(const QColor &fill)
 {
     // Icons sit on the fill the style sheet actually paints, which is the brand
@@ -867,6 +1329,7 @@ MainWindow::MainWindow(const Profile &profile, Session session, Preferences pref
     });
     updateStatus();
     updateTransport();
+    updateNavigationState();
 }
 
 MainWindow::~MainWindow()
@@ -957,8 +1420,15 @@ void MainWindow::buildUi()
     facetButton_->setText(tr("Facets"));
     previousPage_ = new QPushButton(tr("Prev"), searchContainer);
     nextPage_ = new QPushButton(tr("Next"), searchContainer);
+    // Paging without a position is guesswork: name the visible range and the
+    // total so a reader knows where the page sits in the library.
+    pageStatus_ = new QLabel(searchContainer);
+    pageStatus_->setProperty("role", QStringLiteral("secondary"));
+    pageStatus_->setAlignment(Qt::AlignCenter);
+    pageStatus_->setMinimumWidth(metrics::scaled(120, font()));
     previousPage_->hide();
     nextPage_->hide();
+    pageStatus_->hide();
     // The filter field carries the stretch, so the row is anchored from the
     // right and anything after Global keeps a fixed distance from the margin.
     // The one command that swaps with the mode - "Dim" while filtering a
@@ -968,8 +1438,10 @@ void MainWindow::buildUi()
     // and pulled Global over by its width, which read as the index button
     // pushing the whole cluster sideways.
     searchBar->addWidget(indexRoots_);
-    for (auto *button : {dimMatches_, globalSearch_, previousPage_, nextPage_})
+    for (auto *button : {dimMatches_, globalSearch_, previousPage_})
         searchBar->addWidget(button);
+    searchBar->addWidget(pageStatus_);
+    searchBar->addWidget(nextPage_);
     searchBar->addWidget(clearSimilarity_);
     searchBar->addWidget(facetButton_);
     searchOuter->addLayout(searchBar);
@@ -1120,8 +1592,6 @@ void MainWindow::buildUi()
     auto *directoryBar = new QHBoxLayout(dirStrip);
     directoryBar->setContentsMargins(8, 4, 8, 4);
     directoryBar->setSpacing(6);
-    directory_ = new QLineEdit(session_.directory, dirStrip);
-    directory_->setAccessibleName(tr("Folder path"));
     browseButton_ = new QPushButton(tr("Browse…"), dirStrip);
     browseButton_->setToolTip(tr("Browse Folder…"));
     recursive_ = new QCheckBox(tr("Subfolders"), dirStrip);
@@ -1136,10 +1606,57 @@ void MainWindow::buildUi()
     sidebarToggle_->setChecked(preferences_.foldersSidebarVisible);
     sidebarToggle_->setToolTip(tr("Show or hide the folder sidebar  (Ctrl+B)"));
     connect(sidebarToggle_, &QToolButton::clicked, this, &MainWindow::setFolderSidebarVisible);
+
+    // The path strip keeps the whole visit history reachable: back and forward
+    // step through it, up walks one level, and the breadcrumb itself jumps to
+    // any ancestor (or folds the ones that no longer fit behind an ellipsis).
+    const auto navButton = [dirStrip] {
+        auto *button = new QToolButton(dirStrip);
+        button->setProperty("flatAction", true);
+        button->setAutoRaise(true);
+        return button;
+    };
+    backButton_ = navButton();
+    backButton_->setToolTip(tr("Back  (Alt+Shift+Left)"));
+    backButton_->setAccessibleName(tr("Back"));
+    forwardButton_ = navButton();
+    forwardButton_->setToolTip(tr("Forward  (Alt+Shift+Right)"));
+    forwardButton_->setAccessibleName(tr("Forward"));
+    upButton_ = navButton();
+    upButton_->setToolTip(tr("Up one level  (Alt+Shift+Up)"));
+    upButton_->setAccessibleName(tr("Up One Level"));
+    recentButton_ = navButton();
+    recentButton_->setToolTip(tr("Recently opened folders"));
+    recentButton_->setAccessibleName(tr("Recent Folders"));
+    breadcrumb_ = new BreadcrumbBar(dirStrip);
+    // The editor inside the breadcrumb is the folder field: typing a path in
+    // place of the crumb keeps the old behaviour, and the crumb returns after
+    // Enter or Escape.
+    directory_ = breadcrumb_->editor();
+    directory_->setAccessibleName(tr("Folder path"));
+    directory_->setText(session_.directory);
+    breadcrumb_->setPath(session_.directory);
+    breadcrumb_->activated = [this](const QString &text) {
+        if (!text.isEmpty())
+            switchDirectory(QDir(session_.directory).absoluteFilePath(text));
+    };
+    directoryHistory_ = session_.directory.isEmpty() ? QStringList{} : QStringList{session_.directory};
+    directoryHistoryIndex_ = directoryHistory_.isEmpty() ? -1 : 0;
+
     directoryBar->addWidget(sidebarToggle_);
-    directoryBar->addWidget(directory_, 1);
+    directoryBar->addWidget(backButton_);
+    directoryBar->addWidget(forwardButton_);
+    directoryBar->addWidget(upButton_);
+    directoryBar->addWidget(breadcrumb_, 1);
+    directoryBar->addWidget(recentButton_);
     directoryBar->addWidget(browseButton_);
     directoryBar->addWidget(recursive_);
+    connect(backButton_, &QToolButton::clicked, this, &MainWindow::navigateBack);
+    connect(forwardButton_, &QToolButton::clicked, this, &MainWindow::navigateForward);
+    connect(upButton_, &QToolButton::clicked, this, &MainWindow::navigateUp);
+    connect(recentButton_, &QToolButton::clicked, this, [this] {
+        showRecentFolders();
+    });
     tablePaneLayout->addWidget(dirStrip);
     tablePaneLayout->addWidget(makeDivider(Qt::Horizontal, tablePane));
 
@@ -1337,10 +1854,9 @@ void MainWindow::buildUi()
         search_->setText(text);
         search_->setCursorPosition(static_cast<int>(start + field.size()));
     });
-    connect(directory_, &QLineEdit::returnPressed, this, [this] {
-        if (!directory_->text().isEmpty())
-            switchDirectory(QDir(session_.directory).absoluteFilePath(directory_->text()));
-    });
+    // The breadcrumb owns the folder editor; its returnPressed handler routes
+    // the typed text through the same resolution, so the window does not bind
+    // the field twice and scan the folder twice.
     connect(choose, &QPushButton::clicked, this, [this] {
         const auto path = QFileDialog::getExistingDirectory(this, tr("Browse Folder"), session_.directory);
         if (!path.isEmpty())
@@ -1417,6 +1933,25 @@ void MainWindow::buildUi()
     syncHistoryActions();
 
     auto *viewMenu = menuBar()->addMenu(tr("&View"));
+    // Directory travel lives at the top of View, where the path strip's own
+    // buttons point. Alt+Left/Right already step through waveform markers, so
+    // the history keys keep Shift to stay out of their way.
+    backAction_ = viewMenu->addAction(tr("Back"), this, &MainWindow::navigateBack);
+    bindShortcut(QStringLiteral("directory_back"), backAction_,
+                 {QKeySequence(Qt::ALT | Qt::SHIFT | Qt::Key_Left)});
+    forwardAction_ = viewMenu->addAction(tr("Forward"), this, &MainWindow::navigateForward);
+    bindShortcut(QStringLiteral("directory_forward"), forwardAction_,
+                 {QKeySequence(Qt::ALT | Qt::SHIFT | Qt::Key_Right)});
+    upAction_ = viewMenu->addAction(tr("Up One Level"), this, &MainWindow::navigateUp);
+    bindShortcut(QStringLiteral("directory_up"), upAction_,
+                 {QKeySequence(Qt::ALT | Qt::SHIFT | Qt::Key_Up)});
+    auto *editPath = viewMenu->addAction(tr("Edit Folder Path"), this, [this] {
+        if (breadcrumb_)
+            breadcrumb_->beginEditing();
+    });
+    bindShortcut(QStringLiteral("edit_folder_path"), editPath, {QKeySequence(Qt::CTRL | Qt::Key_L)});
+    viewMenu->addAction(tr("Recent Folders"), this, &MainWindow::showRecentFolders);
+    viewMenu->addSeparator();
     auto *themeMenu = viewMenu->addMenu(tr("Theme"));
     connect(themeMenu, &QMenu::aboutToShow, this, [this, themeMenu] { showThemeMenu(*themeMenu); });
     auto *borderless = viewMenu->addAction(tr("Borderless Window"));
@@ -1887,11 +2422,17 @@ void MainWindow::buildTransport(QVBoxLayout *layout, QWidget *content)
     controls->setContentsMargins(8, 5, 8, 5);
     controls->setSpacing(4);
 
+    previousTrack_ = new QPushButton(transportBar);
+    previousTrack_->setToolTip(tr("Previous track in the current list"));
+    previousTrack_->setAccessibleName(tr("Previous Track"));
     playPause_ = new QPushButton(tr("Play"), transportBar);
     playPause_->setProperty("accentRole", QStringLiteral("audio"));
     stopButton_ = new QPushButton(transportBar);
     stopButton_->setToolTip(tr("Stop"));
     stopButton_->setAccessibleName(tr("Stop"));
+    nextTrack_ = new QPushButton(transportBar);
+    nextTrack_->setToolTip(tr("Next track in the current list"));
+    nextTrack_->setAccessibleName(tr("Next Track"));
     loopButton_ = new QToolButton(transportBar);
     loopButton_->setText(tr("Loop"));
     loopButton_->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
@@ -1930,8 +2471,10 @@ void MainWindow::buildTransport(QVBoxLayout *layout, QWidget *content)
         setClippedState(false);
     });
 
+    controls->addWidget(previousTrack_);
     controls->addWidget(playPause_);
     controls->addWidget(stopButton_);
+    controls->addWidget(nextTrack_);
     controls->addWidget(loopButton_);
     controls->addWidget(makeDivider(Qt::Vertical, transportBar, true));
     controls->addWidget(pointAButton_);
@@ -1948,30 +2491,33 @@ void MainWindow::buildTransport(QVBoxLayout *layout, QWidget *content)
     auto *gainLayout = new QHBoxLayout(gain);
     gainLayout->setContentsMargins(0, 0, 0, 0);
     gainLayout->setSpacing(6);
+    // The fader bottoms out at −60 dB, which still leaks quiet material; the
+    // mute toggle silences the render without losing the fader position.
+    muteButton_ = new QToolButton(gain);
+    muteButton_->setProperty("flatAction", true);
+    muteButton_->setProperty("accentRole", QStringLiteral("audio"));
+    muteButton_->setCheckable(true);
+    muteButton_->setToolTip(tr("Mute playback"));
+    muteButton_->setAccessibleName(tr("Mute"));
     gainBar_ = new GainBar(gain);
     gainBar_->setMinimumWidth(160);
     gainLabel_ = new QLabel(gain);
     gainLabel_->setProperty("role", QStringLiteral("secondary"));
     gainLabel_->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-    gainLabel_->setMinimumWidth(52);
-    const auto showGain = [this](int gain) {
-        if (gain > 0)
-            gainLabel_->setText(tr("+%1 dB").arg(gain));
-        else if (gain < 0)
-            gainLabel_->setText(tr("\u2212%1 dB").arg(-gain));
-        else
-            gainLabel_->setText(tr("0 dB"));
-    };
     gainBar_->setValue(preferences_.volumeDb);
-    showGain(preferences_.volumeDb);
+    refreshGainLabel();
+    gainLayout->addWidget(muteButton_);
     gainLayout->addWidget(gainBar_, 1);
     gainLayout->addWidget(gainLabel_);
-    gain->setMinimumWidth(218);
+    gain->setMinimumWidth(metrics::scaled(246, font()));
     controls->addWidget(gain);
     controls->addWidget(clipBadge_);
 
     connect(playPause_, &QPushButton::clicked, this, &MainWindow::togglePlayback);
     connect(stopButton_, &QPushButton::clicked, this, &MainWindow::stopPlayback);
+    connect(previousTrack_, &QPushButton::clicked, this, [this] { skipTrack(-1); });
+    connect(nextTrack_, &QPushButton::clicked, this, [this] { skipTrack(1); });
+    connect(muteButton_, &QToolButton::toggled, this, &MainWindow::setMuted);
     connect(loopButton_, &QToolButton::toggled, this, [this](bool enabled) {
         preferences_.loopPlayback = enabled;
         playback_->setLoop(enabled);
@@ -1995,11 +2541,14 @@ void MainWindow::buildTransport(QVBoxLayout *layout, QWidget *content)
             statusBar()->showMessage(tr("Loop start set to %1")
                 .arg(timeText(waveform_->positionAtFrame(startFrame))), 1500);
     });
-    connect(gainBar_, &GainBar::valueChanged, this, [this, showGain](int gain) {
+    connect(gainBar_, &GainBar::valueChanged, this, [this](int gain) {
         volumeDirty_ = true;
         preferences_.volumeDb = gain;
         playback_->setGain(gain);
-        showGain(gain);
+        // Moving the fader is an explicit request to hear the new level.
+        if (muted_)
+            setMuted(false);
+        refreshGainLabel();
     });
     connect(&peaks_, &QFutureWatcher<WaveformPeaks>::resultReadyAt, this, [this](int index) {
         const auto result = peaks_.resultAt(index);
@@ -2487,6 +3036,7 @@ void MainWindow::showEvent(QShowEvent *event)
 {
     QMainWindow::showEvent(event);
     updateSpectrumCapture();
+    updateFramelessOverlays();
 }
 
 void MainWindow::hideEvent(QHideEvent *event)
@@ -2500,6 +3050,7 @@ void MainWindow::changeEvent(QEvent *event)
     QMainWindow::changeEvent(event);
     if (event->type() == QEvent::WindowStateChange) {
         updateSpectrumCapture();
+        updateFramelessOverlays();
         if (winMax_)
             refreshIcons();
     } else if (event->type() == QEvent::StyleChange && batch_) {
@@ -2513,10 +3064,36 @@ void MainWindow::resizeEvent(QResizeEvent *event)
 {
     QMainWindow::resizeEvent(event);
     applyCanvasHeight();
+    updateFramelessOverlays();
 }
 
 bool MainWindow::eventFilter(QObject *object, QEvent *event)
 {
+    if (frameless_ && object == menuBar()) {
+        // A borderless frame has no title bar; the blank stretch of the menu
+        // bar becomes the drag surface, and a quick second press there
+        // toggles maximize instead of starting another move.
+        if (event->type() == QEvent::MouseButtonPress) {
+            auto *press = static_cast<QMouseEvent *>(event);
+            const auto position = press->position().toPoint();
+            if (press->button() == Qt::LeftButton && !menuBar()->actionAt(position)) {
+                const bool doubleClick = menuBarClick_.isValid()
+                    && menuBarClick_.elapsed() <= QApplication::doubleClickInterval()
+                    && (position - menuBarClickPos_).manhattanLength() <= QApplication::startDragDistance();
+                if (doubleClick) {
+                    menuBarClick_.invalidate();
+                    isMaximized() ? showNormal() : showMaximized();
+                    refreshIcons();
+                } else {
+                    menuBarClick_.restart();
+                    menuBarClickPos_ = position;
+                    if (auto *handle = windowHandle())
+                        handle->startSystemMove();
+                }
+                return true;
+            }
+        }
+    }
     if (event->type() == QEvent::ShortcutOverride && playPauseAction_) {
         // A spin box forwards keys to an internal line edit that claims Space as
         // text input even though its validator rejects it. Release the key so the
@@ -3002,6 +3579,42 @@ void MainWindow::advancePlayback()
         audition(path, path == playingPath_);
 }
 
+void MainWindow::setMuted(bool muted)
+{
+    if (muted_ == muted)
+        return;
+    muted_ = muted;
+    if (muteButton_) {
+        const QSignalBlocker blocked(muteButton_);
+        muteButton_->setChecked(muted);
+        muteButton_->setToolTip(muted ? tr("Unmute playback") : tr("Mute playback"));
+        muteButton_->setAccessibleName(muted ? tr("Unmute") : tr("Mute"));
+    }
+    playback_->setMuted(muted);
+    refreshGainLabel();
+    refreshIcons();
+}
+
+void MainWindow::skipTrack(int direction)
+{
+    if (filtered_->matchCount() == 0)
+        return;
+    const auto current = filtered_->mapFromSource(files_->indexForPath(playingPath_));
+    auto candidate = filtered_->adjacentMatch(current, direction > 0);
+    // Offline rows stay searchable but cannot be auditioned, so step past them
+    // rather than replacing the playing track with a dead one.
+    while (candidate.isValid() && candidate.data(FileModel::offlineRole).toBool())
+        candidate = filtered_->adjacentMatch(candidate, direction > 0);
+    if (!candidate.isValid()) {
+        statusBar()->showMessage(direction > 0 ? tr("This is the last track in the list.")
+                                               : tr("This is the first track in the list."), 2500);
+        return;
+    }
+    table_->setCurrentIndex(candidate);
+    if (const auto path = selectedPath(); !path.isEmpty())
+        audition(path, path == playingPath_);
+}
+
 void MainWindow::loadWaveform()
 {
     peaks_.cancel();
@@ -3243,6 +3856,13 @@ void MainWindow::refreshIcons()
         playPause_->setIcon(uiIcon(playing ? UiIcon::Pause : UiIcon::Play, playing ? onAudio : t.textPrimary, 14));
     if (stopButton_)
         stopButton_->setIcon(uiIcon(UiIcon::Stop, t.textSecondary, 14));
+    if (previousTrack_)
+        previousTrack_->setIcon(uiIcon(UiIcon::SkipPrevious, t.textSecondary, 14));
+    if (nextTrack_)
+        nextTrack_->setIcon(uiIcon(UiIcon::SkipNext, t.textSecondary, 14));
+    if (muteButton_)
+        muteButton_->setIcon(uiIcon(muted_ ? UiIcon::SpeakerMuted : UiIcon::Speaker,
+                                    muted_ ? onAudio : t.textSecondary, 14));
     if (loopButton_) {
         const bool latched = loopButton_->isChecked();
         loopButton_->setIcon(uiIcon(UiIcon::Loop, latched ? onAudio : t.textSecondary, 14, latched));
@@ -3299,6 +3919,15 @@ void MainWindow::refreshIcons()
         const bool shown = sidebarToggle_->isChecked();
         sidebarToggle_->setIcon(uiIcon(UiIcon::Folder, shown ? onPrimary : t.textSecondary, 14));
     }
+    if (backButton_)
+        backButton_->setIcon(uiIcon(UiIcon::NavigateBack, t.textSecondary, 14));
+    if (forwardButton_)
+        forwardButton_->setIcon(uiIcon(UiIcon::NavigateForward, t.textSecondary, 14));
+    if (upButton_)
+        upButton_->setIcon(uiIcon(UiIcon::NavigateUp, t.textSecondary, 14));
+    if (recentButton_)
+        recentButton_->setIcon(uiIcon(UiIcon::Clock, t.textSecondary, 14));
+    updateNavigationState();
     for (auto *title : dockTitles_)
         title->applyTheme(t);
 }
@@ -3394,6 +4023,29 @@ void MainWindow::pinPlayPauseWidth()
     playPause_->setFixedWidth(qMax(72, width));
 }
 
+void MainWindow::refreshGainLabel()
+{
+    if (!gainLabel_)
+        return;
+    if (muted_) {
+        gainLabel_->setText(tr("Muted"));
+    } else {
+        const int gain = gainBar_ ? gainBar_->value() : preferences_.volumeDb;
+        if (gain > 0)
+            gainLabel_->setText(tr("+%1 dB").arg(gain));
+        else if (gain < 0)
+            gainLabel_->setText(tr("\u2212%1 dB").arg(-gain));
+        else
+            gainLabel_->setText(tr("0 dB"));
+    }
+    // "Muted" is wider than most numeric readings, and the label closes a
+    // fixed-width gain block, so hold the wider box at the current type size.
+    const QFontMetrics fm(gainLabel_->font());
+    gainLabel_->setMinimumWidth(qMax(metrics::scaled(52, font()),
+        qMax(fm.horizontalAdvance(tr("Muted")),
+             fm.horizontalAdvance(tr("\u2212%1 dB").arg(60)))) + 6);
+}
+
 void MainWindow::pinClipBadgeWidth()
 {
     // The badge swaps to a heavier weight while clipped. Measure both states
@@ -3449,6 +4101,10 @@ void MainWindow::applyTheme()
         channelMeter_->setTheme(theme_.tokens);
     if (gainBar_)
         gainBar_->setTheme(theme_.tokens);
+    if (breadcrumb_)
+        breadcrumb_->setTheme(theme_.tokens);
+    if (frameOutline_)
+        frameOutline_->setColor(theme_.tokens.borderFloating);
     if (search_)
         search_->setTheme(theme_.tokens);
     if (auto *corr = static_cast<PhaseCorrelationBar *>(correlationMeter_))
@@ -3529,6 +4185,16 @@ void MainWindow::setBorderlessWindow(bool enabled)
     }
     if (windowControls_)
         windowControls_->setVisible(enabled);
+    frameless_ = enabled;
+    if (!frameOutline_)
+        frameOutline_ = new FramelessOutline(this);
+    frameOutline_->setColor(theme_.tokens.borderFloating);
+    if (!resizeBorder_)
+        resizeBorder_ = std::make_unique<WindowResizeBorder>(this);
+    // The strip above the content is the window's own title bar here, so its
+    // blank area drags the window and a double press toggles maximize.
+    if (menuBar())
+        menuBar()->installEventFilter(this);
     const bool visible = isVisible();
     const auto state = windowState();
     setWindowFlag(Qt::FramelessWindowHint, enabled);
@@ -3536,6 +4202,20 @@ void MainWindow::setBorderlessWindow(bool enabled)
         setWindowState(state);
         show();
     }
+    updateFramelessOverlays();
+}
+
+void MainWindow::updateFramelessOverlays()
+{
+    if (frameOutline_) {
+        frameOutline_->setVisible(frameless_ && isVisible());
+        if (frameOutline_->isVisible()) {
+            frameOutline_->setGeometry(rect());
+            frameOutline_->raise();
+        }
+    }
+    if (resizeBorder_)
+        resizeBorder_->setActive(frameless_);
 }
 
 void MainWindow::showThemeMenu(QMenu &menu)
@@ -3866,8 +4546,12 @@ void MainWindow::openFiles(const QStringList &paths)
     if (audio) {
         const auto folder = QFileInfo(firstPath).absolutePath();
         if (!folder.isEmpty()) {
+            const bool moved = folder != session_.directory;
             session_.directory = folder;
-            directory_->setText(folder);
+            if (moved)
+                recordDirectoryVisit(folder);
+            noteRecentFolder(folder);
+            syncPathStrip();
             restoreFolderTree();
             openingFiles_ = false;
             refresh();
@@ -3879,6 +4563,7 @@ void MainWindow::switchDirectory(const QString &directory)
 {
     globalSearch_->setChecked(false);
     const auto absolute = QDir::cleanPath(directory);
+    const auto previous = session_.directory;
     if (absolute != session_.directory || openingFiles_) {
         rescanFolderMetadata_ = false;
         selectedMetadata_.cancel();
@@ -3888,9 +4573,125 @@ void MainWindow::switchDirectory(const QString &directory)
         search_->clear();
     }
     openingFiles_ = false;
-    directory_->setText(absolute);
+    if (absolute != previous)
+        recordDirectoryVisit(absolute);
+    noteRecentFolder(absolute);
+    syncPathStrip();
     restoreFolderTree();
     browseFolder();
+}
+
+void MainWindow::recordDirectoryVisit(const QString &path)
+{
+    if (path.isEmpty() || navigatingHistory_)
+        return;
+    if (directoryHistoryIndex_ >= 0 && directoryHistory_.value(directoryHistoryIndex_) == path)
+        return;
+    // A fresh visit after a step back discards the forward branch, exactly like
+    // a browser tab.
+    while (directoryHistory_.size() > directoryHistoryIndex_ + 1)
+        directoryHistory_.removeLast();
+    constexpr int maxHistory = 100;
+    if (directoryHistory_.size() >= maxHistory)
+        directoryHistory_.removeFirst();
+    directoryHistory_.append(path);
+    directoryHistoryIndex_ = directoryHistory_.size() - 1;
+    updateNavigationState();
+}
+
+void MainWindow::noteRecentFolder(const QString &path)
+{
+    if (path.isEmpty())
+        return;
+    session_.recentFolders.removeAll(path);
+    session_.recentFolders.prepend(path);
+    constexpr int maxRecent = 12;
+    while (session_.recentFolders.size() > maxRecent)
+        session_.recentFolders.removeLast();
+    updateNavigationState();
+}
+
+void MainWindow::syncPathStrip()
+{
+    if (directory_ && directory_->text() != session_.directory)
+        directory_->setText(session_.directory);
+    if (breadcrumb_)
+        breadcrumb_->setPath(session_.directory);
+    updateNavigationState();
+}
+
+void MainWindow::updateNavigationState()
+{
+    const bool canBack = directoryHistoryIndex_ > 0;
+    const bool canForward = directoryHistoryIndex_ >= 0
+        && directoryHistoryIndex_ + 1 < directoryHistory_.size();
+    QDir parent(session_.directory);
+    const bool canUp = !session_.directory.isEmpty() && parent.cdUp();
+    if (backButton_)
+        backButton_->setEnabled(canBack);
+    if (forwardButton_)
+        forwardButton_->setEnabled(canForward);
+    if (upButton_)
+        upButton_->setEnabled(canUp);
+    if (recentButton_)
+        recentButton_->setEnabled(!session_.recentFolders.isEmpty());
+    if (backAction_)
+        backAction_->setEnabled(canBack);
+    if (forwardAction_)
+        forwardAction_->setEnabled(canForward);
+    if (upAction_)
+        upAction_->setEnabled(canUp);
+}
+
+void MainWindow::navigateBack()
+{
+    if (directoryHistoryIndex_ <= 0)
+        return;
+    --directoryHistoryIndex_;
+    const QScopedValueRollback guard(navigatingHistory_, true);
+    switchDirectory(directoryHistory_.at(directoryHistoryIndex_));
+}
+
+void MainWindow::navigateForward()
+{
+    if (directoryHistoryIndex_ + 1 >= directoryHistory_.size())
+        return;
+    ++directoryHistoryIndex_;
+    const QScopedValueRollback guard(navigatingHistory_, true);
+    switchDirectory(directoryHistory_.at(directoryHistoryIndex_));
+}
+
+void MainWindow::navigateUp()
+{
+    QDir parent(session_.directory);
+    if (!parent.cdUp())
+        return;
+    switchDirectory(parent.absolutePath());
+}
+
+void MainWindow::showRecentFolders()
+{
+    QMenu menu(this);
+    int shown = 0;
+    for (const auto &path : std::as_const(session_.recentFolders)) {
+        if (path == session_.directory)
+            continue;
+        auto label = QDir::toNativeSeparators(path);
+        label.replace(u'&', QStringLiteral("&&"));
+        menu.addAction(label, this, [this, path] { switchDirectory(path); });
+        ++shown;
+    }
+    if (shown == 0)
+        menu.addAction(tr("No other folders yet"))->setEnabled(false);
+    menu.addSeparator();
+    auto *clear = menu.addAction(tr("Clear Recent Folders"), this, [this] {
+        session_.recentFolders.clear();
+        updateNavigationState();
+    });
+    clear->setEnabled(shown > 0);
+    if (!recentButton_)
+        return;
+    menu.exec(recentButton_->mapToGlobal(QPoint(0, recentButton_->height())));
 }
 
 void MainWindow::restoreFolderTree()
@@ -4343,6 +5144,8 @@ void MainWindow::setGlobalSearch(bool enabled)
     indexRoots_->setVisible(enabled);
     previousPage_->hide();
     nextPage_->hide();
+    pageStatus_->hide();
+    pageTotal_ = 0;
     searchError_->hide();
     search_->setPlaceholderText(enabled
         ? tr("Search indexed folders  (e.g. desc:metal hz:>=96000)")
@@ -4529,6 +5332,8 @@ void MainWindow::requestIndexPage()
         files_->setFiles({});
         previousPage_->hide();
         nextPage_->hide();
+        pageStatus_->hide();
+        pageTotal_ = 0;
         updateStatus();
         return;
     }
@@ -4556,6 +5361,21 @@ void MainWindow::applyIndexPage()
         previousPage_->setEnabled(indexOffset_ > 0);
         nextPage_->setVisible(result.hasMore || indexOffset_ > 0);
         nextPage_->setEnabled(result.hasMore);
+        pageTotal_ = result.total;
+        const qint64 rows = files_->rowCount();
+        // Only a result set that actually spans pages needs the readout; a
+        // single folder-sized page keeps the bar uncluttered.
+        const bool paged = pageTotal_ > indexPageSize || indexOffset_ > 0;
+        pageStatus_->setVisible(paged && rows > 0);
+        if (paged && rows > 0) {
+            const auto first = QLocale().toString(indexOffset_ + 1);
+            const auto last = QLocale().toString(indexOffset_ + rows);
+            const auto total = QLocale().toString(pageTotal_);
+            pageStatus_->setText(tr("%1–%2 of %3").arg(first, last, total));
+            const qint64 page = indexOffset_ / indexPageSize + 1;
+            const qint64 pages = (pageTotal_ + indexPageSize - 1) / indexPageSize;
+            pageStatus_->setToolTip(tr("Page %1 of %2").arg(QLocale().toString(page), QLocale().toString(pages)));
+        }
         trace(QStringLiteral("index.page_ready"), files_->rowCount());
     }
     updateStatus();
@@ -5233,7 +6053,9 @@ void MainWindow::updateStatus()
         } else if (!error.isEmpty() && !indexUpdating_) {
             statusBar()->showMessage(tr("Index unavailable. %1").arg(error));
         } else {
-            auto status = tr("%1 results · %2 indexed files").arg(files_->rowCount()).arg(currentIndexState_.files);
+            // The status line names the whole result set; the page readout in
+            // the search bar names the slice that is on screen.
+            auto status = tr("%1 results · %2 indexed files").arg(pageTotal_).arg(currentIndexState_.files);
             if (!similarSound_.isEmpty())
                 status += tr(" · Similar to %1").arg(QFileInfo(similarSound_).fileName());
             if (indexUpdating_)

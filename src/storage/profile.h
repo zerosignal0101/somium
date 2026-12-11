@@ -28,6 +28,9 @@ struct Session
     QByteArray browserState;
     bool recursive = false;
     QList<AudioFile> cachedRows;
+    // Folders opened during previous runs, most recent first, so the path strip
+    // can offer them again after a relaunch.
+    QStringList recentFolders;
     QString playbackPath;
     qint64 playbackPosition = 0;
     // Channels of the file that was open on exit, so the canvas can restore the

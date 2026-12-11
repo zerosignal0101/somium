@@ -81,6 +81,10 @@ The dark sheet hides the platform title buttons, and a borderless window leaves 
 
 An Xvfb run hid the sidebar, opened the metadata inspector, and floated it. A relaunch restored the hidden sidebar, the floating dock at its recorded position, and the main window at the size that run left behind. `app.typography` covers the session and preference round trip for the layout fields.
 
+The path strip paints its own breadcrumb instead of a text field: each ancestor is a segment, leading segments collapse behind an ellipsis when the path outgrows the strip, and the inline editor takes over on a click in the empty tail or on `Ctrl+L`-style typing. Visit history is per session and capped at 100 entries; the recent-folder shortlist (12 entries) lives in the session file and is remapped through the path aliases on load. Back, Forward, and Up are `Alt+Shift+Arrow` because `Alt+Arrow` already steps through waveform markers.
+
+A borderless window paints a one-pixel outline (`border.floating`) in an overlay that ignores the mouse, and puts eight thin native-resize handles around the frame, so all four edges and corners call `QWindow::startSystemResize`. The menu bar's blank area starts a system move, and a second press within the double-click interval toggles maximize. The handles hide while the window is maximized or full screen. A visual check under Xvfb confirmed the outline, the crumb navigation, the recent menu, and the mute state; the native move and resize paths need a real window manager.
+
 ## M1 playback
 
 The built-in decoder streams integer PCM and IEEE float WAV-family data. The lazy media module covers FLAC, MP3, Ogg/Vorbis, Opus, AAC/M4A, AIFF, and WavPack. Both paths return interleaved float32 PCM at the source rate. The playback worker applies layout-aware downmixing, gain, and device-rate conversion when required. Qt Multimedia supplies the initial desktop output adapter. Waveform extraction uses a separate low-priority worker and keeps up to 128 MiB of completed peak data on disk per profile. MP3 and raw AAC use a duration estimate until end of stream and decode forward from a known position for accurate sample addressing.
