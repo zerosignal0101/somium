@@ -5,6 +5,7 @@
 #include "audio/midifile.h"
 #include "audio/playback.h"
 #include "metadata/aiffmarkers.h"
+#include "metadata/filemetadata.h"
 #include "metadata/tagencoding.h"
 #include "platform/autostart.h"
 #include "platform/midiinput.h"
@@ -12,6 +13,7 @@
 #include "storage/usertags.h"
 #include "ui/batchdock.h"
 #include "ui/channelmeter.h"
+#include "ui/contenteditdialog.h"
 #include "ui/controlstyle.h"
 #include "ui/docktitlebar.h"
 #include "ui/filefiltermodel.h"
@@ -27,6 +29,7 @@
 #include "ui/textdelegate.h"
 #include "ui/theme.h"
 #include "ui/timeformat.h"
+#include "ui/usertagsdialog.h"
 #include "ui/waveformview.h"
 
 #include <QAbstractSpinBox>
@@ -69,6 +72,7 @@
 #include <QProgressBar>
 #include <QProgressDialog>
 #include <QPlainTextEdit>
+#include <QPointer>
 #include <QPushButton>
 #include <QRandomGenerator>
 #include <QResizeEvent>
@@ -89,6 +93,8 @@
 #include <QTimer>
 #include <QToolButton>
 #include <QTreeView>
+#include <QUndoCommand>
+#include <QUndoStack>
 #include <QVBoxLayout>
 #include <QWheelEvent>
 #include <QWindow>
@@ -99,10 +105,29 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <functional>
 #include <utility>
 
 namespace somium {
 namespace {
+
+// One undo step built from two closures. The stack covers waveform slices and
+// the settings lists, so each entry can say what it will restore.
+class CallbackCommand final : public QUndoCommand
+{
+public:
+    CallbackCommand(const QString &text, std::function<void()> undo, std::function<void()> redo)
+        : QUndoCommand(text), undo_(std::move(undo)), redo_(std::move(redo))
+    {
+    }
+
+    void undo() override { undo_(); }
+    void redo() override { redo_(); }
+
+private:
+    std::function<void()> undo_;
+    std::function<void()> redo_;
+};
 
 // QFileSystemModel reports every directory as having children, even when it
 // holds no subdirectories, so QTreeView paints a branch indicator that expands
@@ -614,6 +639,7 @@ MainWindow::MainWindow(const Profile &profile, Session session, Preferences pref
       indexReconcile_(new QTimer(this)),
       indexVolumePoll_(new QTimer(this))
 {
+    history_ = new QUndoStack(this);
     scanPool_.setMaxThreadCount(2);
     scanPool_.setThreadPriority(QThread::LowPriority);
     searchPool_.setMaxThreadCount(1);
@@ -1247,7 +1273,7 @@ void MainWindow::buildUi()
     layout->addWidget(browser, 1);
     setCentralWidget(content);
 
-    batch_ = new BatchDock(profile_, preferences_, this);
+    batch_ = new BatchDock(profile_, preferences_, history_, this);
     addDockWidget(Qt::LeftDockWidgetArea, batch_);
     batch_->hide();
     connect(batch_, &BatchDock::outputsChanged, this, [this](const QStringList &paths) {
@@ -1368,6 +1394,27 @@ void MainWindow::buildUi()
     fileMenu->addSeparator();
     auto *quit = fileMenu->addAction(tr("Quit Completely"), qApp, &QCoreApplication::quit);
     bindShortcut(QStringLiteral("quit"), quit, {QKeySequence(Qt::CTRL | Qt::Key_Q)});
+
+    auto *editMenu = menuBar()->addMenu(tr("&Edit"));
+    undoAction_ = editMenu->addAction(tr("Undo"), this, [this] { history_->undo(); });
+    bindShortcut(QStringLiteral("undo_slice"), undoAction_, {QKeySequence::Undo});
+    redoAction_ = editMenu->addAction(tr("Redo"), this, [this] { history_->redo(); });
+    auto redoKeys = QKeySequence::keyBindings(QKeySequence::Redo);
+    if (redoKeys.isEmpty())
+        redoKeys.append(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_Z));
+    bindShortcut(QStringLiteral("redo"), redoAction_, redoKeys);
+    const auto syncHistoryActions = [this] {
+        const bool canUndo = history_->canUndo();
+        const bool canRedo = history_->canRedo();
+        undoAction_->setEnabled(canUndo);
+        redoAction_->setEnabled(canRedo);
+        undoAction_->setText(canUndo ? tr("Undo %1").arg(history_->undoText()) : tr("Undo"));
+        redoAction_->setText(canRedo ? tr("Redo %1").arg(history_->redoText()) : tr("Redo"));
+    };
+    connect(history_, &QUndoStack::indexChanged, this, syncHistoryActions);
+    connect(history_, &QUndoStack::undoTextChanged, this, syncHistoryActions);
+    connect(history_, &QUndoStack::redoTextChanged, this, syncHistoryActions);
+    syncHistoryActions();
 
     auto *viewMenu = menuBar()->addMenu(tr("&View"));
     auto *themeMenu = viewMenu->addMenu(tr("Theme"));
@@ -1568,10 +1615,21 @@ void MainWindow::buildUi()
     auto *selectionMenu = menuBar()->addMenu(tr("&Selection"));
     auto *restoreRange = selectionMenu->addAction(tr("Restore Previous Selection"), waveform_, &WaveformView::restoreSelection);
     auto *clearRange = selectionMenu->addAction(tr("Clear Selection"), waveform_, &WaveformView::clearSelection);
-    auto *undoSlice = selectionMenu->addAction(tr("Undo Slice Edit"), waveform_, &WaveformView::undoSliceEdit);
-    bindShortcut(QStringLiteral("undo_slice"), undoSlice, {QKeySequence::Undo});
     auto *removeSlice = selectionMenu->addAction(tr("Remove Slice at Playhead"), waveform_, &WaveformView::removeSliceNearPlayhead);
-    auto *clearSlices = selectionMenu->addAction(tr("Clear Temporary Slices"), waveform_, &WaveformView::clearSlices);
+    auto *clearSlices = selectionMenu->addAction(tr("Clear Temporary Slices"), this, [this] {
+        const auto count = waveform_->sliceRanges().size();
+        if (count < 2)
+            return;
+        QMessageBox box(this);
+        box.setIcon(QMessageBox::Question);
+        box.setWindowTitle(tr("Clear Temporary Slices"));
+        box.setText(tr("Clear all %n temporary slice(s)? You can undo this with Edit → Undo.", nullptr, count));
+        auto *clear = box.addButton(tr("Clear Slices"), QMessageBox::DestructiveRole);
+        box.addButton(QMessageBox::Cancel);
+        box.exec();
+        if (box.clickedButton() == clear)
+            waveform_->clearSlices();
+    });
     auto *mapping = selectionMenu->addAction(tr("Instant Mapping…"), this, &MainWindow::openTriggerMapping);
     bindShortcut(QStringLiteral("instant_mapping"), mapping);
     auto *playOnce = selectionMenu->addAction(tr("Play Selection Once"), this, &MainWindow::playSelectionOnce);
@@ -1627,7 +1685,6 @@ void MainWindow::buildUi()
         const bool hasSlices = !waveform_->sliceRanges().isEmpty();
         restoreRange->setEnabled(waveform_->canRestoreSelection());
         clearRange->setEnabled(hasRange);
-        undoSlice->setEnabled(waveform_->canUndoSliceEdit());
         removeSlice->setEnabled(hasSlices);
         loopRange->setEnabled(hasRange);
         loopStart->setEnabled(duration_ > 0);
@@ -1707,6 +1764,21 @@ void MainWindow::buildTransport(QVBoxLayout *layout, QWidget *content)
     waveform_->setLaneHeight(preferences_.waveformLaneHeight);
     waveform_->setSnap(preferences_.waveformSnap);
     connect(waveform_, &WaveformView::preferredHeightChanged, this, &MainWindow::applyCanvasHeight);
+    connect(waveform_, &WaveformView::slicesChanged, this, [this] {
+        const auto ranges = waveform_->sliceRanges();
+        if (resettingTimeline_ || applyingSliceHistory_) {
+            sliceBaseline_ = ranges;
+            return;
+        }
+        if (ranges == sliceBaseline_)
+            return;
+        const auto previous = sliceBaseline_;
+        sliceBaseline_ = ranges;
+        sliceCommandsInHistory_ = true;
+        history_->push(new CallbackCommand(tr("Slice Edit"),
+            [this, previous] { applySliceHistory(previous); },
+            [this, ranges] { applySliceHistory(ranges); }));
+    });
     connect(waveform_, &WaveformView::clipDragRequested, this, [this](quint64 request, FrameRange) {
         startClipExport(false, false, request);
     });
@@ -2659,7 +2731,7 @@ void MainWindow::audition(const QString &path, bool restart, std::optional<Frame
         pointBButton_->setChecked(false);
         format_->setText(tr("—"));
         files_->setPlayingPath({});
-        waveform_->resetTimeline();
+        resetWaveformTimeline();
         waveformReady_ = false;
         channelMeter_->reset();
     }
@@ -2713,21 +2785,36 @@ void MainWindow::stopPlayback()
 
 void MainWindow::openTriggerMapping()
 {
+    if (mappingDialog_) {
+        mappingDialog_->show();
+        mappingDialog_->raise();
+        mappingDialog_->activateWindow();
+        return;
+    }
     struct Sound
     {
         QString path;
         QString name;
         FrameRange range;
     };
+    struct Mapping
+    {
+        QList<Sound> files;
+        QList<Sound> slices;
+        QString slicePath;
+    };
+    // The window stays open while the main surface keeps working, so the
+    // sounds it maps are held by value instead of by reference to this frame.
+    const auto model = std::make_shared<Mapping>();
+    model->slicePath = playingPath_;
     static const QString keys = QStringLiteral("ASDFGHJKLQWERTYUIOPZXCVBNM");
-    QList<Sound> fileSounds;
     const auto selected = selectedFiles();
     if (selected.size() > 1 || globalMode_) {
         for (const auto &file : selected) {
-            if (fileSounds.size() == keys.size())
+            if (model->files.size() == keys.size())
                 break;
             if (!file.offline)
-                fileSounds.append({file.path, QFileInfo(file.path).fileName(), {}});
+                model->files.append({file.path, QFileInfo(file.path).fileName(), {}});
         }
     } else {
         for (int row = 0; row < qMin(filtered_->matchCount(), int(keys.size())); ++row) {
@@ -2735,78 +2822,78 @@ void MainWindow::openTriggerMapping()
             if (!source.isValid())
                 continue;
             const auto &file = files_->files().at(source.row());
-            fileSounds.append({file.path, QFileInfo(file.path).fileName(), {}});
+            model->files.append({file.path, QFileInfo(file.path).fileName(), {}});
         }
     }
-    QList<Sound> slices;
-    if (!playingPath_.isEmpty()) {
+    if (!model->slicePath.isEmpty()) {
         const auto ranges = waveform_->sliceRanges();
         for (qsizetype index = 0; index < qMin(ranges.size(), keys.size()); ++index)
-            slices.append({playingPath_, tr("Slice %1").arg(index + 1), ranges.at(index)});
+            model->slices.append({model->slicePath, tr("Slice %1").arg(index + 1), ranges.at(index)});
     }
-    if (fileSounds.isEmpty() && slices.isEmpty()) {
+    if (model->files.isEmpty() && model->slices.isEmpty()) {
         statusBar()->showMessage(tr("There are no files or slices to map."), 5000);
         return;
     }
     if (!midi_)
         midi_ = new MidiInput(this);
-    QDialog dialog(this);
-    dialog.setWindowTitle(tr("Instant Mapping"));
-    dialog.resize(510, 420);
-    auto *layout = new QVBoxLayout(&dialog);
+    auto *dialog = new QDialog(this);
+    dialog->setWindowTitle(tr("Instant Mapping"));
+    dialog->setWindowModality(Qt::NonModal);
+    dialog->resize(510, 420);
+    mappingDialog_ = dialog;
+    auto *layout = new QVBoxLayout(dialog);
     auto *options = new QFormLayout;
-    auto *sources = new QComboBox(&dialog);
-    if (!fileSounds.isEmpty())
+    auto *sources = new QComboBox(dialog);
+    if (!model->files.isEmpty())
         sources->addItem(tr("Files"), false);
-    if (!slices.isEmpty())
-        sources->addItem(tr("Temporary Slices"), true);
+    sources->addItem(tr("Temporary Slices"), true);
     options->addRow(tr("Source"), sources);
-    auto *devices = new QComboBox(&dialog);
-    auto *baseNote = new QSpinBox(&dialog);
+    auto *devices = new QComboBox(dialog);
+    auto *baseNote = new QSpinBox(dialog);
     baseNote->setRange(0, 128 - keys.size());
     baseNote->setValue(36);
     options->addRow(tr("MIDI Input"), devices);
     options->addRow(tr("First MIDI Note"), baseNote);
     layout->addLayout(options);
-    auto *status = new QLabel(&dialog);
+    auto *status = new QLabel(dialog);
     status->setWordWrap(true);
     status->setTextFormat(Qt::PlainText);
     layout->addWidget(status);
-    auto *mapping = new QTableWidget(0, 3, &dialog);
-    mapping->setHorizontalHeaderLabels({tr("Key"), tr("MIDI Note"), tr("Sound")});
-    mapping->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    mapping->setSelectionBehavior(QAbstractItemView::SelectRows);
-    mapping->verticalHeader()->hide();
-    mapping->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
-    mapping->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
-    mapping->horizontalHeader()->setStretchLastSection(true);
-    layout->addWidget(mapping, 1);
-    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, &dialog);
+    auto *table = new QTableWidget(0, 3, dialog);
+    table->setHorizontalHeaderLabels({tr("Key"), tr("MIDI Note"), tr("Sound")});
+    table->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    table->setSelectionBehavior(QAbstractItemView::SelectRows);
+    table->verticalHeader()->hide();
+    table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
+    table->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
+    table->horizontalHeader()->setStretchLastSection(true);
+    layout->addWidget(table, 1);
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, dialog);
     auto *refreshDevices = buttons->addButton(tr("Refresh MIDI Inputs"), QDialogButtonBox::ActionRole);
     layout->addWidget(buttons);
-    const auto currentSounds = [&]() -> const QList<Sound> & {
-        return sources->currentData().toBool() ? slices : fileSounds;
+    const auto currentSounds = [sources, model]() -> const QList<Sound> & {
+        return sources->currentData().toBool() ? model->slices : model->files;
     };
-    const auto updateRows = [&] {
-        const auto &sounds = currentSounds();
-        mapping->setRowCount(sounds.size());
+    const auto updateRows = [sources, model, table, baseNote] {
+        const auto &sounds = sources->currentData().toBool() ? model->slices : model->files;
+        table->setRowCount(sounds.size());
         for (qsizetype index = 0; index < sounds.size(); ++index) {
-            mapping->setItem(index, 0, new QTableWidgetItem(QString(keys.at(index))));
-            mapping->setItem(index, 1, new QTableWidgetItem(QString::number(baseNote->value() + index)));
+            table->setItem(index, 0, new QTableWidgetItem(QString(keys.at(index))));
+            table->setItem(index, 1, new QTableWidgetItem(QString::number(baseNote->value() + index)));
             auto *sound = new QTableWidgetItem(sounds.at(index).name);
             sound->setToolTip(sounds.at(index).path);
-            mapping->setItem(index, 2, sound);
+            table->setItem(index, 2, sound);
         }
     };
-    const auto trigger = [&](int index) {
+    const auto trigger = [this, currentSounds, table](int index) {
         const auto &sounds = currentSounds();
         if (index < 0 || index >= sounds.size())
             return;
-        mapping->selectRow(index);
+        table->selectRow(index);
         const auto &sound = sounds.at(index);
         audition(sound.path, true, sound.range);
     };
-    const auto refresh = [&] {
+    const auto refresh = [this, devices, status] {
         midi_->close();
         const QSignalBlocker block(devices);
         devices->clear();
@@ -2816,7 +2903,7 @@ void MainWindow::openTriggerMapping()
             devices->addItem(device.name, device.id);
         status->setText(error);
     };
-    connect(devices, &QComboBox::currentIndexChanged, &dialog, [&] {
+    connect(devices, &QComboBox::currentIndexChanged, dialog, [this, devices, status] {
         const auto id = devices->currentData().toInt();
         QString error;
         if (id >= 0)
@@ -2825,22 +2912,39 @@ void MainWindow::openTriggerMapping()
             midi_->close();
         status->setText(error);
     });
-    connect(midi_, &MidiInput::noteOn, &dialog, [&](int note) { trigger(note - baseNote->value()); });
-    connect(midi_, &MidiInput::disconnected, status, &QLabel::setText);
-    connect(mapping, &QTableWidget::cellDoubleClicked, &dialog, [trigger](int row, int) { trigger(row); });
-    connect(refreshDevices, &QPushButton::clicked, &dialog, refresh);
-    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
-    connect(sources, &QComboBox::currentIndexChanged, &dialog, updateRows);
-    connect(baseNote, &QSpinBox::valueChanged, &dialog, updateRows);
+    connect(midi_, &MidiInput::noteOn, dialog, [trigger, baseNote](int note) { trigger(note - baseNote->value()); });
+    connect(midi_, &MidiInput::disconnected, dialog, [status](const QString &text) { status->setText(text); });
+    connect(table, &QTableWidget::cellDoubleClicked, dialog, [trigger](int row, int) { trigger(row); });
+    connect(refreshDevices, &QPushButton::clicked, dialog, refresh);
+    connect(buttons, &QDialogButtonBox::rejected, dialog, &QDialog::reject);
+    connect(sources, &QComboBox::currentIndexChanged, dialog, updateRows);
+    connect(baseNote, &QSpinBox::valueChanged, dialog, updateRows);
+    // Slices can be added or moved while this window is open; keep the list in
+    // step as long as it still maps the file that supplied the slices.
+    connect(waveform_, &WaveformView::slicesChanged, dialog, [this, model, sources, updateRows] {
+        if (resettingTimeline_ || playingPath_ != model->slicePath)
+            return;
+        model->slices.clear();
+        const auto ranges = waveform_->sliceRanges();
+        for (qsizetype index = 0; index < qMin(ranges.size(), keys.size()); ++index)
+            model->slices.append({model->slicePath, tr("Slice %1").arg(index + 1), ranges.at(index)});
+        if (sources->currentData().toBool())
+            updateRows();
+    });
     for (qsizetype index = 0; index < keys.size(); ++index) {
-        auto *shortcut = new QShortcut(QKeySequence(QString(keys.at(index))), &dialog);
+        auto *shortcut = new QShortcut(QKeySequence(QString(keys.at(index))), dialog);
         shortcut->setAutoRepeat(false);
-        connect(shortcut, &QShortcut::activated, &dialog, [trigger, index] { trigger(index); });
+        connect(shortcut, &QShortcut::activated, dialog, [trigger, index] { trigger(index); });
     }
+    connect(dialog, &QDialog::finished, this, [this, dialog] {
+        if (midi_)
+            midi_->close();
+        mappingDialog_ = nullptr;
+        dialog->deleteLater();
+    });
     updateRows();
     refresh();
-    dialog.exec();
-    midi_->close();
+    dialog->show();
 }
 
 void MainWindow::advancePlayback()
@@ -2918,6 +3022,27 @@ void MainWindow::loadWaveform()
             }));
         }
     }
+}
+
+void MainWindow::resetWaveformTimeline()
+{
+    const bool dropSliceHistory = sliceCommandsInHistory_;
+    resettingTimeline_ = true;
+    waveform_->resetTimeline();
+    resettingTimeline_ = false;
+    sliceBaseline_.clear();
+    if (dropSliceHistory) {
+        history_->clear();
+        sliceCommandsInHistory_ = false;
+    }
+}
+
+void MainWindow::applySliceHistory(const QList<FrameRange> &ranges)
+{
+    applyingSliceHistory_ = true;
+    waveform_->setSliceRanges(ranges);
+    applyingSliceHistory_ = false;
+    sliceBaseline_ = waveform_->sliceRanges();
 }
 
 void MainWindow::scheduleWaveformDetail()
@@ -4102,16 +4227,21 @@ void MainWindow::showSavedSearches()
         const auto entry = std::find_if(saved.begin(), saved.end(), [&name](const SavedSearch &record) {
             return record.name == name;
         });
-        if (entry != saved.end())
-            *entry = search;
-        else if (saved.size() < 500)
-            saved.append(search);
-        profile_.savePreferences(preferences_);
+        if (entry != saved.end()) {
+            const auto answer = QMessageBox::question(this, tr("Replace Saved Search"),
+                tr("A saved search named “%1” already exists. Replace it? You can undo this with Edit → Undo.").arg(name),
+                QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel);
+            if (answer == QMessageBox::Yes)
+                rewriteSavedSearch(int(entry - saved.begin()), search, tr("Replace Saved Search"));
+        } else if (saved.size() < 500) {
+            addSavedSearch(search);
+        }
     });
     if (!preferences_.savedSearches.isEmpty()) {
         menu.addSeparator();
         auto *remove = menu.addMenu(tr("Remove Saved Search"));
-        for (const auto &search : std::as_const(preferences_.savedSearches)) {
+        for (int index = 0; index < preferences_.savedSearches.size(); ++index) {
+            const auto search = preferences_.savedSearches.at(index);
             menu.addAction(search.name, this, [this, search] {
                 globalSearch_->setChecked(search.global);
                 activeFacets_ = search.facets;
@@ -4121,13 +4251,79 @@ void MainWindow::showSavedSearches()
                 if (search.sortColumn >= -1 && search.sortColumn < FileModel::ColumnCount)
                     table_->sortByColumn(search.sortColumn, search.descending ? Qt::DescendingOrder : Qt::AscendingOrder);
             });
-            remove->addAction(search.name, this, [this, name = search.name] {
-                preferences_.savedSearches.removeIf([&name](const SavedSearch &entry) { return entry.name == name; });
-                profile_.savePreferences(preferences_);
+            auto *action = remove->addAction(search.name, this, [this, index = index, name = search.name] {
+                const auto answer = QMessageBox::question(this, tr("Remove Saved Search"),
+                    tr("Remove the saved search “%1”? You can undo this with Edit → Undo.").arg(name),
+                    QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel);
+                if (answer == QMessageBox::Yes)
+                    removeSavedSearch(index);
             });
+            action->setToolTip(tr("Remove “%1”").arg(search.name));
         }
     }
     menu.exec(savedSearches_->mapToGlobal(QPoint(0, savedSearches_->height())));
+}
+
+void MainWindow::persistSavedSearches()
+{
+    if (!profile_.savePreferences(preferences_))
+        statusBar()->showMessage(tr("Could not save the saved searches."), 6000);
+}
+
+void MainWindow::addSavedSearch(const SavedSearch &search)
+{
+    history_->push(new CallbackCommand(tr("Save Search"),
+        [this, name = search.name] {
+            preferences_.savedSearches.removeIf([&name](const SavedSearch &entry) { return entry.name == name; });
+            persistSavedSearches();
+        },
+        [this, search] {
+            auto &saved = preferences_.savedSearches;
+            const auto entry = std::find_if(saved.begin(), saved.end(), [&search](const SavedSearch &record) {
+                return record.name == search.name;
+            });
+            if (entry == saved.end())
+                saved.append(search);
+            else
+                *entry = search;
+            persistSavedSearches();
+        }));
+}
+
+void MainWindow::rewriteSavedSearch(int index, const SavedSearch &search, const QString &text)
+{
+    const auto previous = preferences_.savedSearches.value(index);
+    const auto apply = [this, index](const SavedSearch &record) {
+        auto &saved = preferences_.savedSearches;
+        const auto entry = std::find_if(saved.begin(), saved.end(), [&record](const SavedSearch &candidate) {
+            return candidate.name == record.name;
+        });
+        if (entry != saved.end())
+            *entry = record;
+        else
+            saved.insert(qMin(index, int(saved.size())), record);
+        persistSavedSearches();
+    };
+    history_->push(new CallbackCommand(text,
+        [apply, previous] { apply(previous); },
+        [apply, search] { apply(search); }));
+}
+
+void MainWindow::removeSavedSearch(int index)
+{
+    const auto record = preferences_.savedSearches.value(index);
+    if (record.name.isEmpty())
+        return;
+    history_->push(new CallbackCommand(tr("Remove Saved Search"),
+        [this, index, record] {
+            auto &saved = preferences_.savedSearches;
+            saved.insert(qMin(index, int(saved.size())), record);
+            persistSavedSearches();
+        },
+        [this, name = record.name] {
+            preferences_.savedSearches.removeIf([&name](const SavedSearch &entry) { return entry.name == name; });
+            persistSavedSearches();
+        }));
 }
 
 void MainWindow::setGlobalSearch(bool enabled)
@@ -4397,6 +4593,7 @@ void MainWindow::showFileMenu(const QPoint &position)
     const auto selection = selectedFiles();
     const auto cell = item.data().toString();
     QMenu menu(table_);
+    menu.setToolTipsVisible(true);
     menu.addAction(tr("Copy This Cell Value"), this, [cell] { QApplication::clipboard()->setText(cell); });
     auto *single = menu.addMenu(tr("Copy Metadata"));
     for (const auto format : {MetadataFormat::Text, MetadataFormat::Json, MetadataFormat::Markdown, MetadataFormat::Summary}) {
@@ -4446,19 +4643,27 @@ void MainWindow::showFileMenu(const QPoint &position)
     auto *edit = menu.addAction(tr("Edit Embedded Metadata…"), this, [this, editPaths] {
         editEmbeddedMetadata(editPaths);
     });
-    const auto editFormat = tagWriteFormat(editPaths.value(0));
-    edit->setEnabled(editPaths.size() == selection.size() && editFormat != TagFormat::Unsupported
-        && std::all_of(editPaths.cbegin(), editPaths.cend(), [editFormat](const QString &path) {
-            return tagWriteFormat(path) == editFormat;
-        }));
+    const bool allOnline = editPaths.size() == selection.size() && !editPaths.isEmpty();
+    const bool anyWritable = std::any_of(editPaths.cbegin(), editPaths.cend(), [](const QString &path) {
+        return tagWriteFormat(path) != TagFormat::Unsupported;
+    });
+    const bool allWritable = allOnline && std::all_of(editPaths.cbegin(), editPaths.cend(), [](const QString &path) {
+        return tagWriteFormat(path) != TagFormat::Unsupported;
+    });
+    edit->setEnabled(anyWritable);
+    if (!allOnline)
+        edit->setToolTip(tr("Some selected files are offline; only files that are present can be edited."));
+    else if (!allWritable)
+        edit->setToolTip(tr("Each writable format is edited on its own tab; other files are skipped."));
+    else
+        edit->setToolTip(tr("Edit one field across the selection."));
     auto *verify = menu.addAction(tr("Verify Embedded Metadata…"), this, [this, editPaths] {
         startMetadataOperation(tr("Verifying embedded metadata…"), editPaths.size(),
             [editPaths](const TagWriteCallbacks &callbacks) { return verifyEmbeddedTags(editPaths, callbacks); });
     });
-    verify->setEnabled(editPaths.size() == selection.size() && !editPaths.isEmpty()
-        && std::all_of(editPaths.cbegin(), editPaths.cend(), [](const auto &path) {
-        return tagWriteFormat(path) != TagFormat::Unsupported;
-    }));
+    verify->setEnabled(allWritable);
+    if (!allWritable)
+        verify->setToolTip(tr("Verification requires files whose format can store embedded tags."));
     auto *headers = menu.addAction(tr("Include Column Headers"));
     headers->setCheckable(true);
     headers->setChecked(preferences_.metadataExportHeaders);
@@ -4816,63 +5021,65 @@ void MainWindow::editEmbeddedMetadata(const QStringList &paths)
         statusBar()->showMessage(tr("A metadata update is in progress."), 4000);
         return;
     }
-    if (paths.isEmpty())
-        return;
-    const auto format = tagWriteFormat(paths.constFirst());
-    QDialog dialog(this);
-    dialog.setWindowTitle(tr("Edit Embedded Metadata"));
-    auto *layout = new QFormLayout(&dialog);
-    auto *field = new QComboBox(&dialog);
-    for (const auto &info : writeableTags(format))
-        field->addItem(info.label, int(info.field));
-    auto *value = new QPlainTextEdit(&dialog);
-    value->setTabChangesFocus(true);
-    value->setMaximumHeight(110);
-    auto *clear = new QCheckBox(tr("Clear the selected field"), &dialog);
-    auto *backup = new QCheckBox(tr("Keep an original backup beside each file"), &dialog);
-    backup->setChecked(true);
-    auto *diagnostic = new QLabel(&dialog);
-    diagnostic->setWordWrap(true);
-    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel, &dialog);
-    const auto selection = paths.size() == 1 ? QFileInfo(paths.constFirst()).fileName()
-                                            : tr("%n selected file(s)", nullptr, paths.size());
-    auto *target = new QLabel(selection, &dialog);
-    target->setTextFormat(Qt::PlainText);
-    target->setWordWrap(true);
-    layout->addRow(tr("Apply to"), target);
-    layout->addRow(tr("Field"), field);
-    layout->addRow(tr("Value"), value);
-    layout->addRow(clear);
-    layout->addRow(backup);
-    layout->addRow(diagnostic);
-    layout->addRow(buttons);
-    auto *save = buttons->button(QDialogButtonBox::Save);
-    const auto syncValue = [=] {
-        value->setEnabled(!clear->isChecked());
-        save->setEnabled(clear->isChecked() || !value->toPlainText().isEmpty());
-        diagnostic->clear();
-    };
-    connect(clear, &QCheckBox::toggled, &dialog, syncValue);
-    connect(value, &QPlainTextEdit::textChanged, &dialog, syncValue);
-    connect(field, &QComboBox::currentIndexChanged, &dialog, syncValue);
-    syncValue();
-    value->setFocus();
-    TagEdits edits;
-    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
-    connect(buttons, &QDialogButtonBox::accepted, &dialog, [&] {
-        edits = {{static_cast<TagField>(field->currentData().toInt()), clear->isChecked() ? QString{} : value->toPlainText()}};
-        const auto error = validateTagEdits(format, edits);
-        if (error.isEmpty())
-            dialog.accept();
-        else
-            diagnostic->setText(error);
-    });
-    if (dialog.exec() != QDialog::Accepted)
+    QStringList unique;
+    QSet<QString> seen;
+    for (const auto &path : paths) {
+        if (!seen.contains(path)) {
+            seen.insert(path);
+            unique.append(path);
+        }
+    }
+    if (unique.isEmpty())
         return;
 
-    startMetadataOperation(tr("Writing embedded metadata…"), paths.size(),
-        [journal = profile_.metadataJournal(), paths, edits, keep = backup->isChecked()](const TagWriteCallbacks &callbacks) {
-            return writeTags(journal, paths, edits, keep, callbacks);
+    QList<TagEditTarget> targets;
+    int skipped = 0;
+    for (const auto &path : std::as_const(unique)) {
+        const auto format = tagWriteFormat(path);
+        if (format == TagFormat::Unsupported) {
+            ++skipped;
+            continue;
+        }
+        const auto group = std::find_if(targets.begin(), targets.end(), [format](const TagEditTarget &target) {
+            return target.format == format;
+        });
+        if (group == targets.end())
+            targets.append({format, {path}});
+        else
+            group->paths.append(path);
+    }
+    if (targets.isEmpty()) {
+        statusBar()->showMessage(tr("The selected files do not support embedded metadata editing."), 6000);
+        return;
+    }
+
+    const auto fallback = tagEncodingForFile(preferences_, unique.constFirst());
+    const auto language = typography_.languageTag();
+    EmbeddedMetadataDialog dialog(this, targets,
+        [fallback, language](const QString &path) {
+            QHash<QString, QString> values;
+            const auto properties = mediaProperties(path, fallback, language);
+            for (const auto &tag : properties.tags) {
+                const auto value = tag.value.toString();
+                const auto existing = values.constFind(tag.key);
+                if (existing == values.cend())
+                    values.insert(tag.key, value);
+                else if (existing->isEmpty() && !value.isEmpty())
+                    values.insert(tag.key, value);
+            }
+            return values;
+        }, skipped);
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+    const auto groups = dialog.edits();
+    if (groups.isEmpty())
+        return;
+    int count = 0;
+    for (const auto &group : groups)
+        count += int(group.paths.size());
+    startMetadataOperation(tr("Writing embedded metadata…"), count,
+        [journal = profile_.metadataJournal(), groups, keep = dialog.keepBackup()](const TagWriteCallbacks &callbacks) {
+            return writeTagGroups(journal, groups, keep, callbacks);
         });
 }
 
@@ -4884,42 +5091,12 @@ void MainWindow::editUserTags(const QStringList &paths)
         statusBar()->showMessage(tr("A user tag update is in progress."), 4000);
         return;
     }
-    QDialog dialog(this);
-    dialog.setWindowTitle(tr("Edit User Tags"));
-    auto *layout = new QFormLayout(&dialog);
-    auto *tags = new QLineEdit(&dialog);
-    tags->setPlaceholderText(tr("Separate tags with commas"));
-    auto *remove = new QCheckBox(tr("Remove these tags"), &dialog);
-    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel, &dialog);
-    auto *errorLabel = new QLabel(&dialog);
-    errorLabel->setTextFormat(Qt::PlainText);
-    errorLabel->setWordWrap(true);
-    auto *save = buttons->button(QDialogButtonBox::Save);
-    save->setEnabled(false);
-    layout->addRow(tr("Apply to"), new QLabel(tr("%n selected file(s)", nullptr, paths.size()), &dialog));
-    layout->addRow(tr("Tags"), tags);
-    layout->addRow(remove);
-    layout->addRow(errorLabel);
-    layout->addRow(buttons);
-    connect(tags, &QLineEdit::textChanged, &dialog, [save, errorLabel](const QString &text) {
-        save->setEnabled(!text.trimmed().isEmpty());
-        errorLabel->clear();
-    });
-    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
-    QStringList names;
-    connect(buttons, &QDialogButtonBox::accepted, &dialog, [&] {
-        QString error;
-        names = normalizeUserTags(tags->text().split(u','), error);
-        if (!names.isEmpty())
-            dialog.accept();
-        else
-            errorLabel->setText(error.isEmpty() ? tr("Enter at least one tag.") : error);
-    });
+    UserTagsDialog dialog(this, profile_.userTagDatabase(), paths);
     if (dialog.exec() != QDialog::Accepted)
         return;
-    statusBar()->showMessage(tr("Updating user tags for %n file(s)…", nullptr, paths.size()));
+    statusBar()->showMessage(tr("Updating user tags for %n file(s)…", nullptr, int(paths.size())));
     userTagEdit_.setFuture(QtConcurrent::run(
-        [database = profile_.userTagDatabase(), paths, names, removing = remove->isChecked()] {
+        [database = profile_.userTagDatabase(), paths, names = dialog.tags(), removing = dialog.removeTags()] {
             QString error;
             if (changeUserTags(database, paths, names, removing, error))
                 return QString{};

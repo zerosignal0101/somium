@@ -164,18 +164,25 @@ int main(int argc, char *argv[])
     if (waveform.selection() != somium::FrameRange{12000, 24000})
         return 1;
 
-    // A single cut point can be dragged, removed and restored, leaving its
-    // neighbours alone.
+    // A single cut point can be dragged and removed. The window records each
+    // edit as an undo step, so the ranges must round-trip through the view.
     mouse(QEvent::MouseButtonPress, {100, 60}, Qt::LeftButton, Qt::NoModifier);
     mouse(QEvent::MouseMove, {150, 60}, Qt::LeftButton, Qt::NoModifier);
     mouse(QEvent::MouseButtonRelease, {150, 60}, Qt::LeftButton, Qt::NoModifier);
-    if (waveform.sliceRanges() != QList<somium::FrameRange>{{0, 18000}, {18000, 36000}, {36000, 48000}})
+    const QList<somium::FrameRange> sliced{{0, 18000}, {18000, 36000}, {36000, 48000}};
+    if (waveform.sliceRanges() != sliced)
         return 1;
     mouse(QEvent::MouseButtonPress, {300, 60}, Qt::RightButton, Qt::NoModifier);
     if (waveform.sliceRanges() != QList<somium::FrameRange>{{0, 18000}, {18000, 48000}})
         return 1;
-    waveform.undoSliceEdit();
-    if (waveform.sliceRanges() != QList<somium::FrameRange>{{0, 18000}, {18000, 36000}, {36000, 48000}})
+    waveform.setSliceRanges(sliced);
+    if (waveform.sliceRanges() != sliced)
+        return 1;
+    waveform.clearSlices();
+    if (!waveform.sliceRanges().isEmpty())
+        return 1;
+    waveform.setSliceRanges(sliced);
+    if (waveform.sliceRanges() != sliced)
         return 1;
 
     // A and B are independent points: setting one keeps the other.

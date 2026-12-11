@@ -16,13 +16,33 @@
 #include <QMimeData>
 #include <QPushButton>
 #include <QTimer>
+#include <QUndoCommand>
+#include <QUndoStack>
 #include <QVBoxLayout>
 #include <QtConcurrentRun>
 
 #include <algorithm>
+#include <utility>
 
 namespace somium {
 namespace {
+
+class TargetRemovalCommand final : public QUndoCommand
+{
+public:
+    TargetRemovalCommand(BatchDock *dock, int row, BatchTarget target)
+        : QUndoCommand(BatchDock::tr("Remove Batch Target")), dock_(dock), row_(row), target_(std::move(target))
+    {
+    }
+
+    void undo() override { dock_->insertTargetAt(row_, target_); }
+    void redo() override { dock_->removeTargetAt(row_); }
+
+private:
+    BatchDock *dock_;
+    int row_;
+    BatchTarget target_;
+};
 
 class DropTargets final : public QListWidget
 {
@@ -159,8 +179,9 @@ std::optional<BatchTarget> targetDialog(QWidget *parent, BatchTarget target, boo
 
 } // namespace
 
-BatchDock::BatchDock(const Profile &profile, Preferences &preferences, QWidget *parent)
-    : QDockWidget(tr("Batch Targets"), parent), profile_(profile), preferences_(preferences), journal_(profile.batchJournal())
+BatchDock::BatchDock(const Profile &profile, Preferences &preferences, QUndoStack *history, QWidget *parent)
+    : QDockWidget(tr("Batch Targets"), parent), profile_(profile), preferences_(preferences), history_(history),
+      journal_(profile.batchJournal())
 {
     setObjectName(QStringLiteral("batchTargets"));
     pool_.setMaxThreadCount(1);
@@ -214,16 +235,16 @@ BatchDock::BatchDock(const Profile &profile, Preferences &preferences, QWidget *
     connect(targets_, &QListWidget::itemDoubleClicked, this, [this] { editTarget(false); });
     connect(targets_, &QListWidget::currentRowChanged, this, [this] { updateActions(); });
     connect(remove_, &QPushButton::clicked, this, [this] {
-        const auto row = targets_->currentRow();
+        const int row = targets_->currentRow();
         if (row < 0)
             return;
-        const auto removed = preferences_.batchTargets.takeAt(row);
-        if (!profile_.savePreferences(preferences_)) {
-            preferences_.batchTargets.insert(row, removed);
-            status_->setText(tr("Could not save Batch Targets."));
-            return;
-        }
-        rebuildTargets(row);
+        const auto target = preferences_.batchTargets.at(row);
+        const auto answer = QMessageBox::question(this, tr("Remove Batch Target"),
+            tr("Remove the “%1” target? Its settings will be discarded. You can undo this with Edit → Undo.")
+                .arg(target.name),
+            QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel);
+        if (answer == QMessageBox::Yes)
+            history_->push(new TargetRemovalCommand(this, row, target));
     });
     connect(jobList_, &QListWidget::currentRowChanged, this, [this](int row) {
         if (!running_ && row >= 0 && row < jobs_.size())
@@ -338,6 +359,31 @@ void BatchDock::editTarget(bool add)
         return;
     }
     rebuildTargets(add ? preferences_.batchTargets.size() - 1 : row);
+}
+
+void BatchDock::removeTargetAt(int row)
+{
+    if (row < 0 || row >= preferences_.batchTargets.size())
+        return;
+    const auto removed = preferences_.batchTargets.takeAt(row);
+    if (!profile_.savePreferences(preferences_)) {
+        preferences_.batchTargets.insert(row, removed);
+        status_->setText(tr("Could not save Batch Targets."));
+        return;
+    }
+    rebuildTargets(row);
+}
+
+void BatchDock::insertTargetAt(int row, const BatchTarget &target)
+{
+    const auto position = qBound(0, row, int(preferences_.batchTargets.size()));
+    preferences_.batchTargets.insert(position, target);
+    if (!profile_.savePreferences(preferences_)) {
+        preferences_.batchTargets.removeAt(position);
+        status_->setText(tr("Could not save Batch Targets."));
+        return;
+    }
+    rebuildTargets(position);
 }
 
 void BatchDock::rebuildTargets(int row)

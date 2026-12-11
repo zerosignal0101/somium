@@ -62,12 +62,13 @@ public:
     FrameRange selection() const { return selection_; }
     FrameRange detailRange() const;
     QList<FrameRange> sliceRanges() const;
+    // Replaces the set of cut points from the ranges they delimit, so an
+    // application-level undo can put back the exact slice layout.
+    void setSliceRanges(const QList<FrameRange> &ranges);
     bool canRestoreSelection() const { return !selectionHistory_.isEmpty(); }
-    bool canUndoSliceEdit() const { return !sliceHistory_.isEmpty(); }
     bool takeClipDrag(quint64 request);
     void applySnappedPoints(quint64 revision, const QList<qint64> &original, const QList<qint64> &snapped);
     void restoreSelection();
-    void undoSliceEdit();
     void clearSelection();
     void removeSliceNearPlayhead();
     void clearSlices();
@@ -114,7 +115,6 @@ private:
     void panView(qint64 frames);
     void followPlayhead(qint64 frame);
     void commitSelection(FrameRange range);
-    void pushSliceHistory();
     void navigateTo(qreal x);
 
     WaveformPeaks peaks_;
@@ -122,7 +122,6 @@ private:
     std::optional<ThemeTokens> theme_;
     QList<AudioMarker> markers_;
     QList<FrameRange> selectionHistory_;
-    QList<QList<qint64>> sliceHistory_;
     QList<qint64> slices_;
     FrameRange view_;
     FrameRange selection_;

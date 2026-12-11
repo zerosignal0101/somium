@@ -10,6 +10,7 @@
 class QLabel;
 class QListWidget;
 class QPushButton;
+class QUndoStack;
 
 namespace somium {
 
@@ -18,11 +19,14 @@ class BatchDock final : public QDockWidget
     Q_OBJECT
 
 public:
-    BatchDock(const Profile &profile, Preferences &preferences, QWidget *parent);
+    BatchDock(const Profile &profile, Preferences &preferences, QUndoStack *history, QWidget *parent);
     ~BatchDock() override;
     void setLanguage(QString language);
     void enqueue(int target, const QStringList &paths);
     bool enqueue(const BatchTarget &target, const QStringList &paths, QString &error);
+    // Undo plumbing for the removal command: apply the change and persist it.
+    void removeTargetAt(int row);
+    void insertTargetAt(int row, const BatchTarget &target);
 
 signals:
     void outputsChanged(const QStringList &directories);
@@ -36,6 +40,7 @@ private:
 
     const Profile &profile_;
     Preferences &preferences_;
+    QUndoStack *history_;
     QString journal_;
     QString language_;
     QThreadPool pool_;

@@ -571,6 +571,55 @@ QString validateTagEdits(TagFormat format, const TagEdits &edits)
     return tr("The selected file format does not support metadata editing.");
 }
 
+QStringList tagFieldKeys(TagField field)
+{
+    switch (field) {
+    case TagField::Description:
+        return {u"description"_s, u"desc"_s};
+    case TagField::Originator:
+        return {u"originator"_s, u"orig"_s};
+    case TagField::OriginatorReference:
+        return {u"originator_reference"_s};
+    case TagField::OriginationDate:
+        return {u"origination_date"_s};
+    case TagField::OriginationTime:
+        return {u"origination_time"_s};
+    case TagField::TimeReference:
+        return {u"time_reference"_s};
+    case TagField::Umid:
+        return {u"umid"_s};
+    case TagField::Project:
+        return {u"project"_s};
+    case TagField::Scene:
+        return {u"scene"_s};
+    case TagField::Take:
+        return {u"take"_s};
+    case TagField::Tape:
+        return {u"tape"_s};
+    case TagField::Note:
+        return {u"note"_s};
+    case TagField::Title:
+        return {u"title"_s};
+    case TagField::Artist:
+        return {u"artist"_s};
+    case TagField::Album:
+        return {u"album"_s};
+    case TagField::AlbumArtist:
+        return {u"album_artist"_s, u"albumartist"_s};
+    case TagField::Genre:
+        return {u"genre"_s};
+    case TagField::Date:
+        return {u"date"_s, u"year"_s};
+    case TagField::TrackNumber:
+        return {u"track_number"_s, u"track"_s, u"tracknumber"_s};
+    case TagField::Comment:
+        return {u"comment"_s};
+    case TagField::Copyright:
+        return {u"copyright"_s};
+    }
+    return {};
+}
+
 TagWriteResult recoverTagWrite(const QString &journal, const TagWriteCallbacks &callbacks)
 {
     TagWriteResult result;
@@ -588,15 +637,28 @@ TagWriteResult recoverTagWrite(const QString &journal, const TagWriteCallbacks &
 TagWriteResult writeTags(const QString &journal, const QStringList &paths, const TagEdits &edits,
                          bool backup, const TagWriteCallbacks &callbacks)
 {
+    return writeTagGroups(journal, {{tagWriteFormat(paths.value(0)), paths, edits}}, backup, callbacks);
+}
+
+TagWriteResult writeTagGroups(const QString &journal, const QList<TagWriteGroup> &groups, bool backup,
+                              const TagWriteCallbacks &callbacks)
+{
     TagWriteResult result;
-    if (paths.isEmpty() || edits.isEmpty())
-        return result;
-    const auto format = tagWriteFormat(paths.constFirst());
-    auto error = validateTagEdits(format, edits);
-    if (!error.isEmpty()) {
-        result.errors.append(error);
-        return result;
+    QList<TagWriteGroup> active;
+    qsizetype total = 0;
+    for (const auto &group : groups) {
+        if (group.paths.isEmpty() || group.edits.isEmpty())
+            continue;
+        const auto error = validateTagEdits(group.format, group.edits);
+        if (!error.isEmpty()) {
+            result.errors.append(error);
+            return result;
+        }
+        total += group.paths.size();
+        active.append(group);
     }
+    if (active.isEmpty())
+        return result;
     if (!QDir().mkpath(QFileInfo(journal).absolutePath())) {
         result.errors.append(tr("Could not create the metadata journal directory."));
         return result;
@@ -606,35 +668,40 @@ TagWriteResult writeTags(const QString &journal, const QStringList &paths, const
         result.errors.append(tr("Another Somium session is editing metadata."));
         return result;
     }
+    QString error;
     if (!recover(journal, callbacks, result, error)) {
         result.errors.append(error.isEmpty() ? tr("Metadata recovery could not finish.") : error);
         result.recoveryPending = true;
         return result;
     }
-    QSet<QString> seen;
-    qsizetype processed = 0;
+    qsizetype completed = 0;
     if (callbacks.progress)
-        callbacks.progress(0, int(paths.size()));
-    for (const auto &input : paths) {
-        if (canceled(callbacks))
+        callbacks.progress(0, int(total));
+    for (const auto &group : std::as_const(active)) {
+        if (canceled(callbacks) || result.recoveryPending)
             break;
-        const auto path = QDir::cleanPath(QFileInfo(input).absoluteFilePath());
-        if (!seen.contains(path)) {
-            seen.insert(path);
-            error.clear();
-            if (!writeOne(journal, path, format, edits, backup, callbacks, result, error)) {
-                if (!canceled(callbacks))
-                    result.errors.append(tr("%1\n%2").arg(path, error.isEmpty() ? tr("Could not update metadata.") : error));
+        QSet<QString> seen;
+        for (const auto &input : group.paths) {
+            if (canceled(callbacks))
+                break;
+            const auto path = QDir::cleanPath(QFileInfo(input).absoluteFilePath());
+            if (!seen.contains(path)) {
+                seen.insert(path);
                 error.clear();
-                if (!recover(journal, callbacks, result, error)) {
-                    result.errors.append(tr("%1\n%2").arg(path, error.isEmpty() ? tr("Metadata recovery could not finish.") : error));
-                    result.recoveryPending = true;
-                    break;
+                if (!writeOne(journal, path, group.format, group.edits, backup, callbacks, result, error)) {
+                    if (!canceled(callbacks))
+                        result.errors.append(tr("%1\n%2").arg(path, error.isEmpty() ? tr("Could not update metadata.") : error));
+                    error.clear();
+                    if (!recover(journal, callbacks, result, error)) {
+                        result.errors.append(tr("%1\n%2").arg(path, error.isEmpty() ? tr("Metadata recovery could not finish.") : error));
+                        result.recoveryPending = true;
+                        break;
+                    }
                 }
             }
+            if (callbacks.progress)
+                callbacks.progress(int(++completed), int(total));
         }
-        if (callbacks.progress)
-            callbacks.progress(int(++processed), int(paths.size()));
     }
     result.canceled = canceled(callbacks);
     return result;

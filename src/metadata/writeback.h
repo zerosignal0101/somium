@@ -28,6 +28,10 @@ struct TagFieldInfo
 TagFormat tagWriteFormat(const QString &path);
 QList<TagFieldInfo> writeableTags(TagFormat format);
 QString validateTagEdits(TagFormat format, const TagEdits &edits);
+// The metadata keys a reader may use for this field, most specific first. The
+// editor uses them to show the value a file already carries in the field the
+// user is about to overwrite.
+QStringList tagFieldKeys(TagField field);
 
 enum class TagWriteBoundary { StageCreated, Prepared, Replaced, RecoveryStarted, OriginalReleased };
 
@@ -51,6 +55,19 @@ struct TagWriteResult
 
 TagWriteResult writeTags(const QString &journal, const QStringList &paths, const TagEdits &edits,
                          bool backup, const TagWriteCallbacks &callbacks = {});
+// One editing pass over a selection that may mix container formats. Each group
+// carries the fields that format accepts; unsupported or empty groups are
+// skipped. The journal lock and recovery run once for the whole pass, and the
+// progress callback counts every file across all groups.
+struct TagWriteGroup
+{
+    TagFormat format = TagFormat::Unsupported;
+    QStringList paths;
+    TagEdits edits;
+};
+
+TagWriteResult writeTagGroups(const QString &journal, const QList<TagWriteGroup> &groups, bool backup,
+                              const TagWriteCallbacks &callbacks = {});
 TagWriteResult recoverTagWrite(const QString &journal, const TagWriteCallbacks &callbacks = {});
 TagWriteResult verifyEmbeddedTags(const QStringList &paths, const TagWriteCallbacks &callbacks = {});
 

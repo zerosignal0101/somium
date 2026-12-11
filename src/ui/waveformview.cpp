@@ -155,7 +155,6 @@ void WaveformView::resetTimeline()
     dragSelection_ = {};
     loopStartFrame_ = loopEndFrame_ = -1;
     loopChips_[0] = loopChips_[1] = {};
-    sliceHistory_.clear();
     slices_.clear();
     frames_ = 0;
     sampleRate_ = 0;
@@ -482,6 +481,25 @@ void WaveformView::clearSlices()
     update();
 }
 
+void WaveformView::setSliceRanges(const QList<FrameRange> &ranges)
+{
+    QList<qint64> points;
+    for (qsizetype index = 0; index + 1 < ranges.size(); ++index) {
+        const auto point = ranges.at(index).end;
+        if (point <= 0 || (frames_ > 0 && point >= frames_))
+            continue;
+        if (!points.isEmpty() && point <= points.constLast())
+            continue;
+        points.append(point);
+    }
+    if (points == slices_)
+        return;
+    ++editRevision_;
+    slices_ = std::move(points);
+    emit slicesChanged();
+    update();
+}
+
 void WaveformView::applySnappedPoints(quint64 revision, const QList<qint64> &original, const QList<qint64> &snapped)
 {
     if (revision != editRevision_ || original == snapped || original.size() != snapped.size())
@@ -585,24 +603,6 @@ int WaveformView::loopChipAt(const QPointF &position) const
     return 0;
 }
 
-void WaveformView::pushSliceHistory()
-{
-    constexpr int historyLimit = 32;
-    if (sliceHistory_.size() == historyLimit)
-        sliceHistory_.removeFirst();
-    sliceHistory_.append(slices_);
-}
-
-void WaveformView::undoSliceEdit()
-{
-    ++editRevision_;
-    if (sliceHistory_.isEmpty())
-        return;
-    slices_ = sliceHistory_.takeLast();
-    emit slicesChanged();
-    update();
-}
-
 void WaveformView::removeSliceNearPlayhead()
 {
     if (!view_.valid() || slices_.isEmpty())
@@ -622,7 +622,6 @@ void WaveformView::removeSliceNearPlayhead()
     }
     if (best < 0)
         return;
-    pushSliceHistory();
     ++editRevision_;
     slices_.removeOne(best);
     emit slicesChanged();
@@ -694,7 +693,6 @@ void WaveformView::mousePressEvent(QMouseEvent *event)
             const auto frame = frameAt(position.x());
             const auto item = std::lower_bound(slices_.cbegin(), slices_.cend(), frame);
             if (frame > 0 && frame < frames_ && (item == slices_.cend() || *item != frame)) {
-                pushSliceHistory();
                 ++editRevision_;
                 slices_.insert(std::distance(slices_.cbegin(), item), frame);
                 emit slicesChanged();
@@ -709,7 +707,6 @@ void WaveformView::mousePressEvent(QMouseEvent *event)
         // temporary slices can be pruned without losing the rest.
         if (event->button() == Qt::RightButton && event->modifiers() == Qt::NoModifier) {
             if (const auto slice = sliceAt(position.x())) {
-                pushSliceHistory();
                 ++editRevision_;
                 slices_.removeOne(*slice);
                 emit slicesChanged();
@@ -750,7 +747,6 @@ void WaveformView::mousePressEvent(QMouseEvent *event)
         // else along its length.
         if (view_.valid() && position.y() < plotBottom()) {
             if (const auto slice = sliceAt(position.x())) {
-                pushSliceHistory();
                 ++editRevision_;
                 sliceDragValue_ = *slice;
                 slices_.removeOne(*slice);

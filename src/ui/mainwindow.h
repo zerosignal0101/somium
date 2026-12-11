@@ -16,6 +16,7 @@
 #include <QFutureWatcher>
 #include <QMainWindow>
 #include <QPersistentModelIndex>
+#include <QPointer>
 #include <QSet>
 #include <QThreadPool>
 
@@ -46,6 +47,7 @@ class QSlider;
 class QSpinBox;
 class QSplitter;
 class QStackedWidget;
+class QUndoStack;
 class QVBoxLayout;
 
 namespace somium {
@@ -175,6 +177,12 @@ private:
     void startPresetMetadataExport(QList<AudioFile> selection, const MetadataExportPreset &preset, bool toFile);
     void editEmbeddedMetadata(const QStringList &paths);
     void editUserTags(const QStringList &paths);
+    void resetWaveformTimeline();
+    void applySliceHistory(const QList<FrameRange> &ranges);
+    void rewriteSavedSearch(int index, const SavedSearch &search, const QString &text);
+    void removeSavedSearch(int index);
+    void addSavedSearch(const SavedSearch &search);
+    void persistSavedSearches();
     void finishUserTagEdit();
     void recoverEmbeddedMetadata();
     void startMetadataOperation(const QString &label, int count,
@@ -265,6 +273,14 @@ private:
     QList<DockTitleBar *> dockTitles_;
     Playback *playback_;
     MidiInput *midi_ = nullptr;
+    QPointer<QWidget> mappingDialog_;
+    QUndoStack *history_ = nullptr;
+    QAction *undoAction_ = nullptr;
+    QAction *redoAction_ = nullptr;
+    QList<FrameRange> sliceBaseline_;
+    bool applyingSliceHistory_ = false;
+    bool resettingTimeline_ = false;
+    bool sliceCommandsInHistory_ = false;
     bool triggeredPlayback_ = false;
     WaveformView *waveform_ = nullptr;
     SpectrumView *spectrum_ = nullptr;

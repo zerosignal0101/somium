@@ -321,6 +321,11 @@ bool exerciseIndex()
         || loadUserTags(userTagPath, tagError, needlePath).value(needlePath).size() != 2 || !tagError.isEmpty()
         || update({first, nested, second}).files != 2)
         return false;
+    const auto known = userTagNames(userTagPath, tagError);
+    const auto selectedTags = loadUserTagsForPaths(userTagPath, {needlePath, root.filePath(loop)}, tagError);
+    if (!tagError.isEmpty() || !known.contains(QStringLiteral("Foley Kit")) || !known.contains(QStringLiteral("录音"))
+        || selectedTags.size() != 1 || selectedTags.value(needlePath).size() != 2)
+        return false;
     const auto userQuery = uR"(tag:"Foley Kit" tag:录音)";
     if (search(userQuery).files.size() != 1)
         return false;

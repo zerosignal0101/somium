@@ -105,6 +105,60 @@ UserTags loadUserTags(const QString &databasePath, QString &error, const QString
     return result;
 }
 
+UserTags loadUserTagsForPaths(const QString &databasePath, const QStringList &paths, QString &error)
+{
+    UserTags result;
+    if (databasePath.isEmpty() || paths.isEmpty() || !QFileInfo::exists(databasePath))
+        return result;
+    TagConnection connection(databasePath, true);
+    if (!connection.database.isOpen()) {
+        error = connection.database.lastError().text();
+        return result;
+    }
+    constexpr qsizetype batch = 400;
+    QSqlQuery query(connection.database);
+    query.setForwardOnly(true);
+    for (qsizetype offset = 0; offset < paths.size(); offset += batch) {
+        const auto count = qMin(batch, paths.size() - offset);
+        QString statement = QStringLiteral("SELECT path, tag FROM user_tags WHERE path IN (");
+        statement += QStringLiteral("?,").repeated(count).chopped(1) + QStringLiteral(") ORDER BY path, folded");
+        if (!query.prepare(statement)) {
+            error = query.lastError().text();
+            return {};
+        }
+        for (qsizetype index = 0; index < count; ++index)
+            query.addBindValue(QDir::cleanPath(paths.at(offset + index)));
+        if (!query.exec()) {
+            error = query.lastError().text();
+            return {};
+        }
+        while (query.next())
+            result[query.value(0).toString()].append(query.value(1).toString());
+    }
+    return result;
+}
+
+QStringList userTagNames(const QString &databasePath, QString &error)
+{
+    QStringList names;
+    if (databasePath.isEmpty() || !QFileInfo::exists(databasePath))
+        return names;
+    TagConnection connection(databasePath, true);
+    if (!connection.database.isOpen()) {
+        error = connection.database.lastError().text();
+        return names;
+    }
+    QSqlQuery query(connection.database);
+    query.setForwardOnly(true);
+    if (!query.exec(QStringLiteral("SELECT tag FROM user_tags GROUP BY folded ORDER BY folded LIMIT 5000"))) {
+        error = query.lastError().text();
+        return names;
+    }
+    while (query.next())
+        names.append(query.value(0).toString());
+    return names;
+}
+
 bool changeUserTags(const QString &databasePath, const QStringList &paths, const QStringList &tags,
                     bool remove, QString &error)
 {

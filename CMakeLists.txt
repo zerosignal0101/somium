@@ -74,6 +74,7 @@ qt_add_executable(somium WIN32
     src/storage/usertags.cpp
     src/ui/batchdock.cpp
     src/ui/channelmeter.cpp
+    src/ui/contenteditdialog.cpp
     src/ui/controlstyle.cpp
     src/ui/docktitlebar.cpp
     src/ui/filemodel.cpp
@@ -89,6 +90,7 @@ qt_add_executable(somium WIN32
     src/ui/textdelegate.cpp
     src/ui/theme.cpp
     src/ui/typography.cpp
+    src/ui/usertagsdialog.cpp
     src/ui/waveformview.cpp
 )
 target_include_directories(somium PRIVATE src)

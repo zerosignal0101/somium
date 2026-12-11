@@ -492,6 +492,49 @@ bool exerciseMetadataWrite(const QDir &root)
         && !QFileInfo::exists(journal);
 }
 
+bool exerciseGroupedWrite(const QDir &root)
+{
+    using namespace somium;
+    const auto journal = root.filePath(u"grouped.json"_s);
+    const auto first = root.filePath(u"grouped-a.wav"_s);
+    const auto second = root.filePath(u"grouped-b.wav"_s);
+    const auto plain = root.filePath(u"grouped.txt"_s);
+    const auto audio = QByteArray::fromHex("78563412abcdef6480fe86411d028822");
+    const auto original = waveForEditing(audio);
+    if (!write(first, original) || !write(second, original) || !write(plain, "not audio"))
+        return false;
+
+    // A field key has to reach the value the readers report, otherwise the
+    // editor would have nothing to echo for the field being overwritten.
+    const auto descriptionKeys = tagFieldKeys(TagField::Description);
+    if (descriptionKeys.isEmpty() || descriptionKeys.constFirst() != u"description"_s)
+        return false;
+
+    const QList<TagWriteGroup> mixed{
+        {TagFormat::Wave, {first, second}, {{TagField::Description, u"Grouped"_s}}},
+        {TagFormat::Unsupported, {plain}, {{TagField::Title, u"Skip"_s}}},
+    };
+    const auto rejected = writeTagGroups(journal, mixed, false);
+    if (rejected.errors.isEmpty() || read(first) != original || read(second) != original)
+        return false;
+
+    const auto result = writeTagGroups(journal,
+        {{TagFormat::Wave, {first, second}, {{TagField::Description, u"Grouped"_s}}}}, false);
+    if (!writeResultOk(result, {first, second}) || read(plain) != "not audio")
+        return false;
+    for (const auto &path : {first, second}) {
+        const auto properties = mediaProperties(path, TagEncoding::Automatic, u"zh-Hans"_s);
+        QString value;
+        for (const auto &tag : properties.tags) {
+            if (tag.key == descriptionKeys.constFirst())
+                value = tag.value.toString();
+        }
+        if (value != u"Grouped")
+            return false;
+    }
+    return true;
+}
+
 bool killAtBoundary(const QStringList &arguments)
 {
     QProcess child;
@@ -899,7 +942,7 @@ int main(int argc, char *argv[])
     }
 #if defined(Q_OS_LINUX) || defined(Q_OS_WIN)
     if (!exerciseMetadataWrite(QDir(directory.path())) || !exerciseMetadataRecovery(QDir(directory.path()))
-        || !exerciseLateConflict(QDir(directory.path()))
+        || !exerciseLateConflict(QDir(directory.path())) || !exerciseGroupedWrite(QDir(directory.path()))
         || !exerciseFlacWrite(QDir(directory.path()))) {
         qCritical("Metadata write-back or recovery fixture failed.");
         return 1;
