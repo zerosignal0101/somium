@@ -284,11 +284,12 @@ public:
         info_.frames = input_->durationIn({1, info_.rate});
         const auto *container = input_->format->iformat->name;
         const auto exactDuration = input_->isContainer("mov") || av_match_name(container, "wav,flac,ogg,aiff,wv,ape");
-        // MP3 is demuxed into fixed-size frames with valid timestamps, so a
-        // timestamp seek lands within a frame or two instead of decoding every
-        // sample from the last read position. Its duration is still only an
-        // estimate until the decoder reaches the end, so keep it inexact.
-        fastSeek_ = exactDuration || av_match_name(container, "mp3");
+        // These demuxers seek by timestamp, so a jump can land near the target
+        // instead of decoding from the last read position. Raw ADTS stays
+        // sequential: its bitrate-estimated index makes the last frame after a
+        // seek decode differently. Tracker modules render faster than they play.
+        fastSeek_ = exactDuration || input_->isContainer("matroska")
+            || av_match_name(container, "mp3,tta,asf,dsf,iff");
         info_.exactFrames = input_->declaredFrames > 0 || (stream.duration > 0 && exactDuration);
         if (info_.frames <= 0 || info_.frames > std::numeric_limits<qint64>::max() / 2)
             return AVERROR_INVALIDDATA;

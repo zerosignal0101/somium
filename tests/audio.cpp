@@ -883,7 +883,9 @@ bool exerciseDsdFormats(const QDir &root, const QString &program)
     using namespace somium;
     constexpr quint32 dsdRate = 2822400;
     constexpr quint32 blockSize = 4096;
-    constexpr quint32 blocks = 64;
+    // Longer than the one-second seek preroll, so the final comparisons below
+    // exercise the timestamp-seek path instead of a straight decode.
+    constexpr quint32 blocks = 320;
     constexpr qint64 frames = blockSize * blocks - 321;
     std::array<QByteArray, 2> planar{QByteArray(blockSize * blocks, '\0'), QByteArray(blockSize * blocks, '\0')};
     QByteArray interleaved(frames * 2, Qt::Uninitialized);
