@@ -70,6 +70,7 @@
 #include <QPushButton>
 #include <QRandomGenerator>
 #include <QResizeEvent>
+#include <QScopedValueRollback>
 #include <QSet>
 #include <QShortcut>
 #include <QSignalBlocker>
@@ -3047,11 +3048,29 @@ void MainWindow::applyTypography()
 
 void MainWindow::applyFonts()
 {
+    if (applyingFonts_)
+        return;
+    const QScopedValueRollback guard(applyingFonts_, true);
+    // A styled control resolves its font from the application default, not from
+    // the window it sits in, so setting only this window left every button,
+    // header and tab label at the 9 pt default while the labels around them
+    // grew. Install the reader's size as the application font first.
+    if (qApp->font() != typography_.uiFont())
+        qApp->setFont(typography_.uiFont());
     batch_->setLanguage(typography_.languageTag());
     setFont(typography_.uiFont());
+    // Children that were polished while the default font was active keep that
+    // face as their own (the style sheet hands it back on every polish), and an
+    // inherited font cannot dislodge it. Walk the tree once and pin the reader's
+    // font on each widget; the numeric faces below win over this pass.
+    const auto uiFont = typography_.uiFont();
+    for (auto *widget : findChildren<QWidget *>()) {
+        if (widget->font() != uiFont)
+            widget->setFont(uiFont);
+    }
     for (auto *widget : {static_cast<QWidget *>(menuBar()), static_cast<QWidget *>(statusBar()),
                          static_cast<QWidget *>(metadata_)})
-        widget->setFont(typography_.uiFont());
+        widget->setFont(uiFont);
     if (track_) {
         QFont trackFont = typography_.uiFont();
         trackFont.setWeight(QFont::Medium);
@@ -3081,6 +3100,12 @@ void MainWindow::applyFonts()
     pinClipBadgeWidth();
     if (browser_)
         browser_->setHandleWidth(metrics::scaled(7, typography_.uiFont()));
+    // A `font-weight` rule makes the style cache a face per widget; rebuild it
+    // from the font just pinned, or the header keeps the old weight and size.
+    for (auto *header : findChildren<QHeaderView *>()) {
+        header->style()->unpolish(header);
+        header->style()->polish(header);
+    }
     const int rowHeight = typography_.rowHeight(table_->font());
     table_->verticalHeader()->setMinimumSectionSize(rowHeight);
     table_->verticalHeader()->setDefaultSectionSize(rowHeight);

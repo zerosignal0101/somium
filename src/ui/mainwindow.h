@@ -341,6 +341,7 @@ private:
     bool metadataExportPending_ = false;
     bool clipExportPending_ = false;
     bool statusErrorShowing_ = false;
+    bool applyingFonts_ = false;
     int pendingSeeks_ = 0;
 };
 
