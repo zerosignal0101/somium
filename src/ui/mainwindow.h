@@ -53,6 +53,7 @@ class BatchDock;
 class ChannelMeter;
 class FileModel;
 class FileFilterModel;
+class FolderBadgeDelegate;
 class GainBar;
 class MetadataDock;
 class MidiInput;
@@ -135,6 +136,9 @@ private:
     void inspectFilterMetadata(bool force = false, bool refreshCache = false);
     void refreshSelectedMetadata();
     void showFavorites();
+    void setFolderIndexed(const QString &path, bool indexed);
+    void setFolderFavorite(const QString &path, bool favorite);
+    void updateFolderMarkers();
     void applySearchText();
     void showFacets();
     void showSavedSearches();
@@ -221,6 +225,7 @@ private:
     QToolButton *winClose_ = nullptr;
     QFileSystemModel *folderModel_ = nullptr;
     QTreeView *folderTree_ = nullptr;
+    FolderBadgeDelegate *folderBadges_ = nullptr;
     bool folderTreePathLoading_ = false;
     bool folderTreeRetryPending_ = false;
     bool folderTreeRevealPending_ = false;

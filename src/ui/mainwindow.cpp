@@ -14,6 +14,7 @@
 #include "ui/channelmeter.h"
 #include "ui/filefiltermodel.h"
 #include "ui/filemodel.h"
+#include "ui/folderbadgedelegate.h"
 #include "ui/gainbar.h"
 #include "ui/icons.h"
 #include "ui/metadatadock.h"
@@ -241,6 +242,22 @@ private:
 };
 
 constexpr int indexPageSize = 500;
+
+// Saved folders keep the path exactly as the profile received it, so compare
+// cleaned paths: a legacy root stored with a trailing separator still marks and
+// toggles the folder the tree actually shows.
+bool isFolderIn(const QStringList &folders, const QString &path)
+{
+    const auto clean = QDir::cleanPath(path);
+    return std::any_of(folders.cbegin(), folders.cend(),
+                       [&clean](const QString &folder) { return QDir::cleanPath(folder) == clean; });
+}
+
+void removeFolder(QStringList &folders, const QString &path)
+{
+    const auto clean = QDir::cleanPath(path);
+    folders.removeIf([&clean](const QString &folder) { return QDir::cleanPath(folder) == clean; });
+}
 
 const auto facetDefinitions = std::to_array<std::pair<const char *, const char *>>({
     {"Lossless", "lossless:yes"}, {"Lossy", "lossless:no"},
@@ -810,6 +827,7 @@ void MainWindow::buildUi()
         applySearchText();
     });
     indexRoots_->setText(tr("Index Folders"));
+    indexRoots_->setToolTip(tr("Index folders — add or remove them from the folder tree"));
     indexRoots_->hide();
     facetButton_ = new QToolButton(searchContainer);
     facetButton_->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
@@ -912,6 +930,9 @@ void MainWindow::buildUi()
     navigationLayout->addWidget(folderTree_, 1);
     folderTree_->setAccessibleName(tr("Folders"));
     folderTree_->setModel(folderModel_);
+    folderBadges_ = new FolderBadgeDelegate(&theme_.tokens, folderTree_);
+    folderTree_->setItemDelegate(folderBadges_);
+    updateFolderMarkers();
     folderTree_->setDragDropMode(QAbstractItemView::DragOnly);
     folderTree_->setHeaderHidden(true);
     folderTree_->setIndentation(16);
@@ -947,15 +968,15 @@ void MainWindow::buildUi()
             return;
         QMenu menu(folderTree_);
         menu.addAction(tr("Open Folder"), this, [this, path] { switchDirectory(path); });
-        const bool saved = preferences_.favoriteFolders.contains(path);
-        menu.addAction(saved ? tr("Remove from Favorites") : tr("Add to Favorites"), this, [this, path, saved] {
-            if (saved)
-                preferences_.favoriteFolders.removeAll(path);
-            else
-                preferences_.favoriteFolders.append(path);
-            if (!profile_.savePreferences(preferences_))
-                statusBar()->showMessage(tr("Could not save favorite folders."), 5000);
-        });
+        menu.addSeparator();
+        // Index and favorite membership are edited here, on the folder itself,
+        // so both the tree badges and the menus stay in step with one action.
+        const bool indexed = isFolderIn(preferences_.indexRoots, path);
+        menu.addAction(indexed ? tr("Remove from Index") : tr("Add to Index"), this,
+                       [this, path, indexed] { setFolderIndexed(path, !indexed); });
+        const bool saved = isFolderIn(preferences_.favoriteFolders, path);
+        menu.addAction(saved ? tr("Remove from Favorites") : tr("Add to Favorites"), this,
+                       [this, path, saved] { setFolderFavorite(path, !saved); });
         menu.exec(folderTree_->viewport()->mapToGlobal(point));
     });
 
@@ -2979,6 +3000,11 @@ void MainWindow::applyTheme()
         if (table_)
             table_->viewport()->update();
     }
+    if (folderBadges_) {
+        folderBadges_->setTheme(&theme_.tokens);
+        if (folderTree_)
+            folderTree_->viewport()->update();
+    }
     if (metadata_)
         metadata_->setTheme(theme_.tokens);
     refreshIcons();
@@ -3626,15 +3652,9 @@ void MainWindow::refreshSelectedMetadata()
 void MainWindow::showFavorites()
 {
     QMenu menu(favorites_);
-    const bool saved = preferences_.favoriteFolders.contains(session_.directory);
-    menu.addAction(saved ? tr("Remove Current Folder from Favorites") : tr("Add Current Folder to Favorites"), this, [this, saved] {
-        if (saved)
-            preferences_.favoriteFolders.removeAll(session_.directory);
-        else
-            preferences_.favoriteFolders.append(session_.directory);
-        if (!profile_.savePreferences(preferences_))
-            statusBar()->showMessage(tr("Could not save favorite folders."), 5000);
-    });
+    const bool saved = isFolderIn(preferences_.favoriteFolders, session_.directory);
+    menu.addAction(saved ? tr("Remove Current Folder from Favorites") : tr("Add Current Folder to Favorites"), this,
+                   [this, saved] { setFolderFavorite(session_.directory, !saved); });
     if (!preferences_.favoriteFolders.isEmpty())
         menu.addSeparator();
     for (const auto &path : std::as_const(preferences_.favoriteFolders)) {
@@ -3812,21 +3832,76 @@ void MainWindow::setGlobalSearch(bool enabled)
     search_->setFocus();
 }
 
+void MainWindow::updateFolderMarkers()
+{
+    if (folderBadges_)
+        folderBadges_->setMarkedFolders(preferences_.indexRoots, preferences_.favoriteFolders);
+    if (folderTree_)
+        folderTree_->viewport()->update();
+}
+
+void MainWindow::setFolderIndexed(const QString &path, bool indexed)
+{
+    const auto clean = QDir::cleanPath(path);
+    if (clean.isEmpty() || isFolderIn(preferences_.indexRoots, clean) == indexed)
+        return;
+    if (indexed) {
+        preferences_.indexRoots.append(clean);
+    } else {
+        removeFolder(preferences_.indexRoots, clean);
+        for (auto entry = preferences_.indexVolumeLocations.begin();
+             entry != preferences_.indexVolumeLocations.end();) {
+            if (QDir::cleanPath(entry.key()) == clean)
+                entry = preferences_.indexVolumeLocations.erase(entry);
+            else
+                ++entry;
+        }
+    }
+    if (!profile_.savePreferences(preferences_)) {
+        statusBar()->showMessage(tr("Could not save index folders."), 5000);
+        return;
+    }
+    updateFolderMarkers();
+    indexOffset_ = 0;
+    if (!indexed && globalMode_)
+        files_->setFiles({});
+    rebuildIndex();
+    statusBar()->showMessage(indexed ? tr("Indexing %1").arg(QDir::toNativeSeparators(clean))
+                                     : tr("Removed %1 from the index").arg(QDir::toNativeSeparators(clean)),
+                             4000);
+}
+
+void MainWindow::setFolderFavorite(const QString &path, bool favorite)
+{
+    const auto clean = QDir::cleanPath(path);
+    if (clean.isEmpty() || isFolderIn(preferences_.favoriteFolders, clean) == favorite)
+        return;
+    if (favorite)
+        preferences_.favoriteFolders.append(clean);
+    else
+        removeFolder(preferences_.favoriteFolders, clean);
+    if (!profile_.savePreferences(preferences_)) {
+        statusBar()->showMessage(tr("Could not save favorite folders."), 5000);
+        return;
+    }
+    updateFolderMarkers();
+    statusBar()->showMessage(favorite
+        ? tr("Added %1 to Favorites").arg(QDir::toNativeSeparators(clean))
+        : tr("Removed %1 from Favorites").arg(QDir::toNativeSeparators(clean)), 4000);
+}
+
 void MainWindow::showIndexRoots(const QPoint &position)
 {
+    // Roots are added and removed from the folder tree's context menu, next to
+    // the folder they belong to; this menu reports the current set and keeps
+    // the index-wide switches.
     QMenu menu(indexRoots_);
-    menu.addAction(tr("Add Index Folder…"), this, [this] {
-        const auto folder = QFileDialog::getExistingDirectory(this, tr("Add Index Folder"), session_.directory);
-        if (folder.isEmpty())
-            return;
-        const auto clean = QDir::cleanPath(folder);
-        if (!preferences_.indexRoots.contains(clean)) {
-            preferences_.indexRoots.append(clean);
-            profile_.savePreferences(preferences_);
-            indexOffset_ = 0;
-            rebuildIndex();
-        }
-    });
+    auto *count = menu.addAction(tr("%n index folder(s)", nullptr,
+                                    static_cast<int>(preferences_.indexRoots.size())));
+    count->setEnabled(false);
+    auto *hint = menu.addAction(tr("Add or remove index folders from the folder tree"));
+    hint->setEnabled(false);
+    menu.addSeparator();
     if (!preferences_.indexRoots.isEmpty()) {
         auto *acoustics = menu.addAction(tr("Analyze Acoustics for Similarity Search"));
         acoustics->setCheckable(true);
@@ -3840,17 +3915,6 @@ void MainWindow::showIndexRoots(const QPoint &position)
             }
             rebuildIndex();
         });
-        auto *remove = menu.addMenu(tr("Remove Index Folder"));
-        for (const auto &root : std::as_const(preferences_.indexRoots)) {
-            remove->addAction(root, this, [this, root] {
-                preferences_.indexRoots.removeAll(root);
-                preferences_.indexVolumeLocations.remove(root);
-                profile_.savePreferences(preferences_);
-                indexOffset_ = 0;
-                files_->setFiles({});
-                rebuildIndex();
-            });
-        }
         menu.addAction(tr("Refresh Index"), this, &MainWindow::rebuildIndex);
     }
     menu.exec(indexRoots_->mapToGlobal(position));

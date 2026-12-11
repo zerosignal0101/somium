@@ -35,7 +35,7 @@ Choose a folder in the tree or enter its path. **Include subfolders** lists file
 
 Choose the folder scan mode from the status bar. **Detail** lists basic fields first, then reads and caches tags in the background. **Cache** opens the saved snapshot for the folder and recursion setting. Use **Refresh** to populate or update it. **Bullet** reads names and filesystem attributes for deep folders. Use **Refresh Selected Metadata** to inspect specific files or **Rescan Folder and Metadata** to re-read every file. The same status-bar menu can pause or throttle folder and index workers.
 
-Press `Ctrl+K` to search across indexed folders. Choose roots from **Index Folders**. The SQLite index keeps cached metadata when a root goes offline. Try `(laser | plasma) impact` or combine **Facets** for channels, format class, duration, sample rate, and description. Use **Saved Searches** to store or reopen the current query and its facets.
+Press `Ctrl+K` to search across indexed folders. Right-click a folder in the tree to add it to the index or to Favorites; member folders carry a small badge in the tree. **Index Folders** shows how many roots are indexed and holds the acoustics and refresh switches. The SQLite index keeps cached metadata when a root goes offline. Try `(laser | plasma) impact` or combine **Facets** for channels, format class, duration, sample rate, and description. Use **Saved Searches** to store or reopen the current query and its facets.
 
 Offline results can still be searched, inspected, and exported as metadata. When a recognized volume returns, Somium refreshes the affected results and uses its new mount path if it moved.
 
@@ -86,7 +86,7 @@ Run `somium --portable` from a writable installation to keep preferences, the li
 
 Before moving a profile between Windows and Ubuntu, add the corresponding library roots in **Preferences → Path Aliases**. For example, map `D:/Sounds` to `/media/Sounds`. On launch Somium remaps saved folders, including favorites, index roots, and batch presets, then reconciles the library using local paths.
 
-Use **Favorites** above the folder tree to save and reopen folders. `F5` refreshes the list, `Shift+F5` rereads selected metadata, and `Ctrl+F5` rescans the folder and its metadata. The file table supports `F2` rename, `Delete` to move to Trash, and the standard cut, copy, and paste shortcuts. Use **File → Paste Files into This Folder** when the destination is empty. Paste runs through Batch Targets with collision-safe filenames and a retryable queue.
+Use **Favorites** above the folder tree to reopen saved folders; add or remove one from the folder tree's context menu. `F5` refreshes the list, `Shift+F5` rereads selected metadata, and `Ctrl+F5` rescans the folder and its metadata. The file table supports `F2` rename, `Delete` to move to Trash, and the standard cut, copy, and paste shortcuts. Use **File → Paste Files into This Folder** when the destination is empty. Paste runs through Batch Targets with collision-safe filenames and a retryable queue.
 
 Open **File → Preferences** to configure UI and numeric fonts, weight, point size, row density, and the ordered font fallback list. Select a CJK locale for Han glyphs in the file table and metadata inspector. For browsing with Simplified Chinese glyphs, install a suitable font such as Noto Sans CJK SC and select **Simplified Chinese**.
 
