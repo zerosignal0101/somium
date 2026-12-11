@@ -2,6 +2,7 @@
 
 #include <QApplication>
 #include <QFontMetricsF>
+#include <QImage>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QToolTip>
@@ -833,19 +834,16 @@ void WaveformView::paintEvent(QPaintEvent *event)
             painter.drawLine(QPointF(hoverX_, 18), QPointF(hoverX_, height()));
             painter.fillRect(QRectF(hoverX_ - 3, 0, 7, 3), hover);
         }
-        // The loop boundaries read as part of the region: a 2px accent spine
-        // with a soft halo and an A/B chip in the lane's top row. They are
-        // drawn ahead of the playhead, so the pointer always keeps the top
-        // layer and its position never hides behind a boundary.
+        // The loop boundaries read as part of the region: a crisp 2px accent
+        // spine and an A/B chip in the lane's top row. They are drawn ahead of
+        // the playhead, so the pointer always keeps the top layer and its
+        // position never hides behind a boundary.
         const auto drawLoopBoundary = [&](qint64 frame, char letter) {
             if (frame < renderRange.first || frame > renderRange.end)
                 return;
             const qreal dpr = toDevice.m11();
             const qreal spineX = std::floor(plot.left() + (columns - 1) * frameFraction(frame));
             const qreal coreW = qMax(2.0, std::round(2.0 * dpr));
-            QColor halo = loopEdge;
-            halo.setAlpha(55);
-            painter.fillRect(fromDevice.mapRect(QRectF(spineX - coreW, plot.top(), coreW * 3, plot.height())), halo);
             painter.fillRect(fromDevice.mapRect(QRectF(spineX, plot.top(), coreW, plot.height())), loopEdge);
 
             // The spine is placed on the device grid, so its x has to come
@@ -858,12 +856,16 @@ void WaveformView::paintEvent(QPaintEvent *event)
             badgeFont.setBold(true);
             const QFontMetricsF metrics(badgeFont);
             const auto glyph = QString(QChar(letter));
-            const qreal badgeW = qMax(13.0, metrics.horizontalAdvance(glyph) + 7.0);
+            const QRectF ink = metrics.boundingRect(glyph);
+            const qreal badgeW = qMax(13.0, ink.width() + 7.0);
             const qreal badgeH = 12.0;
             const qreal spineWidth = coreW / dpr;
             // A sits left of its spine and B right of its, so a pair reads as
-            // brackets around the region rather than two stacked chips.
-            qreal left = letter == 'A' ? x - spineWidth - badgeW : x + spineWidth;
+            // brackets around the region. Both keep the same shoulder from the
+            // spine, with B leaning one pixel further out to balance the
+            // letter's open right side.
+            const qreal shoulder = 2.0;
+            qreal left = letter == 'A' ? x - shoulder - badgeW : x + spineWidth + shoulder + 1.0;
             left = qBound(0.0, left, width() - badgeW);
             // The chip sits just under the ruler so it never covers the tick
             // labels, but still rides the top of the lane where the eye lands.
@@ -874,10 +876,45 @@ void WaveformView::paintEvent(QPaintEvent *event)
             painter.setBrush(loopEdge);
             painter.drawRoundedRect(badge, 2.5, 2.5);
             painter.restore();
-            painter.setFont(badgeFont);
-            painter.setPen(theme_ ? theme_->bgCanvas : palette().base().color());
-            painter.drawText(badge, Qt::AlignCenter, glyph);
-            painter.setFont(font());
+
+            // Hinted text metrics round the origin to whole pixels, so centring
+            // a single glyph on its font box still left it riding a pixel off
+            // centre, and a different side for each letter. Rasterise the
+            // letter once at device resolution, measure the ink it actually
+            // covered, and blit that ink on the chip's centre instead.
+            QImage glyphImage(qCeil(badgeW * dpr) + 8, qCeil(badgeH * dpr) + 8, QImage::Format_ARGB32_Premultiplied);
+            glyphImage.fill(Qt::transparent);
+            {
+                QPainter glyphPainter(&glyphImage);
+                glyphPainter.setRenderHint(QPainter::TextAntialiasing, true);
+                glyphPainter.scale(dpr, dpr);
+                glyphPainter.setFont(badgeFont);
+                glyphPainter.setPen(theme_ ? theme_->bgCanvas : palette().base().color());
+                glyphPainter.drawText(QRectF(0, 0, glyphImage.width() / dpr, glyphImage.height() / dpr),
+                                      Qt::AlignCenter, glyph);
+            }
+            int minX = glyphImage.width();
+            int minY = glyphImage.height();
+            int maxX = -1;
+            int maxY = -1;
+            for (int row = 0; row < glyphImage.height(); ++row) {
+                const auto *line = reinterpret_cast<const QRgb *>(glyphImage.constScanLine(row));
+                for (int column = 0; column < glyphImage.width(); ++column) {
+                    if (qAlpha(line[column]) <= 32)
+                        continue;
+                    minX = qMin(minX, column);
+                    maxX = qMax(maxX, column);
+                    minY = qMin(minY, row);
+                    maxY = qMax(maxY, row);
+                }
+            }
+            if (maxX >= minX && maxY >= minY) {
+                const QPointF centre = toDevice.map(badge.center());
+                const QPointF corner(std::round(centre.x() - (minX + maxX + 1) / 2.0),
+                                     std::round(centre.y() - (minY + maxY + 1) / 2.0));
+                painter.drawImage(fromDevice.mapRect(QRectF(corner, QSizeF(glyphImage.width(), glyphImage.height()))),
+                                  glyphImage);
+            }
         };
         if (loopStartFrame >= 0)
             drawLoopBoundary(loopStartFrame, 'A');
