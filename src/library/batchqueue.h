@@ -28,6 +28,12 @@ struct BatchResult
 void runBatchQueue(QPromise<BatchResult> &promise, const QString &journal, const Preferences &preferences,
                    const QString &language, const QStringList &retryIds, bool processWaiting = true);
 bool enqueueBatch(const QString &journal, const BatchTarget &target, const QStringList &paths, QString &error);
+// Removing a queued entry discards its checkpoint and any staged output. A
+// running worker may still own the entry, so the dock asks it to stop first.
+bool removeBatchJob(const QString &journal, const QString &id, QString &error);
+// While a worker runs, the marker is its only cooperative signal: it checks
+// between files and between jobs, then deletes the entry it was asked to drop.
+bool cancelBatchJob(const QString &journal, const QString &id, QString &error);
 bool clearCompletedBatchJobs(const QString &journal, QString &error);
 
 } // namespace somium

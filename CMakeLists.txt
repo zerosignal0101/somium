@@ -72,11 +72,13 @@ qt_add_executable(somium WIN32
     src/search/libraryindex.cpp
     src/storage/profile.cpp
     src/storage/usertags.cpp
+    src/ui/activitystatus.cpp
     src/ui/batchdock.cpp
     src/ui/channelmeter.cpp
     src/ui/contenteditdialog.cpp
     src/ui/controlstyle.cpp
     src/ui/docktitlebar.cpp
+    src/ui/errorbanner.cpp
     src/ui/filemodel.cpp
     src/ui/filefiltermodel.cpp
     src/ui/folderbadgedelegate.cpp

@@ -240,6 +240,51 @@ bool clipboardPaste(const QDir &root)
         }) && read(input) == bytes && QDir(sourceDir).entryList(QDir::Files).size() == 1;
 }
 
+bool queueRemoval(const QDir &root)
+{
+    if (!root.mkpath(QStringLiteral("source")) || !root.mkpath(QStringLiteral("target")))
+        return false;
+    const Profile profile(root.filePath(QStringLiteral("profile")));
+    const auto source = root.filePath(QStringLiteral("source/tone.wav"));
+    if (!write(source, stereoWave()))
+        return false;
+    const BatchTarget target{QStringLiteral("Removable"), root.filePath(QStringLiteral("target")),
+        QStringLiteral("copy-{name}")};
+    QString error;
+    if (!enqueueBatch(profile.batchJournal(), target, {source}, error)
+        || !enqueueBatch(profile.batchJournal(), target, {source}, error))
+        return false;
+    const auto queued = run(profile, {}, false);
+    if (queued.jobs.size() != 2)
+        return false;
+    for (const auto &job : queued.jobs) {
+        if (job.state != BatchState::Waiting || job.id.isEmpty())
+            return false;
+    }
+    const auto journal = QDir(profile.batchJournal());
+    if (!removeBatchJob(profile.batchJournal(), queued.jobs.constFirst().id, error))
+        return false;
+    if (journal.entryList({QStringLiteral("*.json")}, QDir::Files).size() != 1)
+        return false;
+    if (removeBatchJob(profile.batchJournal(), queued.jobs.constFirst().id, error))
+        return false;
+    const auto remaining = run(profile, {}, false);
+    if (remaining.jobs.size() != 1 || remaining.jobs.constFirst().id != queued.jobs.constLast().id)
+        return false;
+    // A marker is how a running worker is asked to drop an entry; a later run
+    // must consume it and leave neither the record nor its manifest behind.
+    if (!cancelBatchJob(profile.batchJournal(), queued.jobs.constLast().id, error))
+        return false;
+    const auto canceled = run(profile);
+    if (!canceled.error.isEmpty() || !canceled.jobs.isEmpty())
+        return false;
+    if (!journal.entryList({QStringLiteral("*.json")}, QDir::Files).isEmpty()
+        || !journal.entryList({QStringLiteral("*.files")}, QDir::Files).isEmpty()
+        || !journal.entryList({QStringLiteral("*.cancel")}, QDir::Files).isEmpty())
+        return false;
+    return QDir(root.filePath(QStringLiteral("target"))).entryList(QDir::Files).isEmpty();
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -263,6 +308,10 @@ int main(int argc, char **argv)
     }
     if (!clipboardPaste(root)) {
         qCritical("Clipboard paste naming or same-folder cut verification failed.");
+        return 1;
+    }
+    if (!queueRemoval(root)) {
+        qCritical("Batch queue removal or cancellation failed.");
         return 1;
     }
     return 0;

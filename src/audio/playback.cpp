@@ -316,6 +316,8 @@ public:
             return;
         }
         recordingFormat_ = {0, sinkRate_, output_->channels(), 0, outputSpeakerMask(output_->channels())};
+        recordedFrames_ = 0;
+        reportedRecordingFrames_ = 0;
         recording_ = std::make_unique<PlaybackRecording>(std::move(target), recordingFormat_,
             [this](QString path, QString error) {
                 QMetaObject::invokeMethod(this, [this, path = std::move(path), error = std::move(error)] {
@@ -362,6 +364,9 @@ signals:
     void failed(quint64 request, const QString &error);
     void recordingFinishing();
     void recordingFinished(const QString &path, const QString &error);
+    // Accepted output frames since the capture started, reported while the
+    // writer runs so the transport can show elapsed time and file size.
+    void recordingProgress(qint64 frames);
 
 private:
     void assignRegion(FrameRange timeRegion, FrameRange frameRegion)
@@ -905,9 +910,19 @@ private:
                 emit started(request_);
             }
             meterPeak_ = qMax(meterPeak_, peak);
-            if (recording_ && !recordingStopping_ && accepted > 0
-                && !recording_->append(std::span(prepared_.data(), accepted * channels)))
-                stopRecording();
+            if (recording_ && !recordingStopping_ && accepted > 0) {
+                if (!recording_->append(std::span(prepared_.data(), accepted * channels))) {
+                    stopRecording();
+                } else {
+                    recordedFrames_ += accepted;
+                    // Four updates a second is enough to read the elapsed time
+                    // and size without making the writer the GUI thread's load.
+                    if (recordedFrames_ - reportedRecordingFrames_ >= qMax<qint64>(1, sinkRate_ / 4)) {
+                        reportedRecordingFrames_ = recordedFrames_;
+                        emit recordingProgress(recordedFrames_);
+                    }
+                }
+            }
             captureSpectrum(accepted, channels);
             if (loudness_ && accepted > 0) {
                 loudness_->add(std::span(prepared_.data(), accepted * channels));
@@ -1018,6 +1033,8 @@ private:
     AudioStream recordingFormat_;
     std::unique_ptr<PlaybackRecording> recording_;
     bool recordingStopping_ = false;
+    qint64 recordedFrames_ = 0;
+    qint64 reportedRecordingFrames_ = 0;
     int pitchReady_ = 0;
     bool pitchEnded_ = false;
     qint64 loudnessFramesUntilReport_ = 0;
@@ -1063,6 +1080,7 @@ PlaybackWorker *Playback::worker()
         connect(worker_, &PlaybackWorker::failed, this, &Playback::failed);
         connect(worker_, &PlaybackWorker::recordingFinishing, this, &Playback::recordingFinishing);
         connect(worker_, &PlaybackWorker::recordingFinished, this, &Playback::recordingFinished);
+        connect(worker_, &PlaybackWorker::recordingProgress, this, &Playback::recordingProgress);
         thread_.start(QThread::HighPriority);
     }
     return worker_;

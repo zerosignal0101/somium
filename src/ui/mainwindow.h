@@ -22,6 +22,7 @@
 #include <QThreadPool>
 
 #include <atomic>
+#include <array>
 #include <memory>
 
 class QAction;
@@ -40,7 +41,6 @@ class QTemporaryDir;
 class QTimer;
 class QTreeView;
 class QToolButton;
-class QProgressBar;
 class QProgressDialog;
 class QPoint;
 class QPushButton;
@@ -54,9 +54,11 @@ class QVBoxLayout;
 namespace somium {
 
 class BatchDock;
+class ActivityStatus;
 class BreadcrumbBar;
 class ChannelMeter;
 class DockTitleBar;
+class ErrorBanner;
 class FileModel;
 class FileFilterModel;
 class FolderBadgeDelegate;
@@ -99,6 +101,17 @@ protected:
     void resizeEvent(QResizeEvent *event) override;
 
 private:
+    // Background work that deserves the status strip. The one visible task is
+    // chosen by updateActivity() in this order, so a recording is never hidden
+    // behind a waveform scan, and an index refresh yields to both.
+    enum class Activity { Recording, Waveform, ClipExport, MetadataExport, UserTags, Index };
+    struct ActivityState
+    {
+        QString text;
+        int percent = -1;
+        bool active = false;
+    };
+
     void buildUi();
     void bindShortcut(const QString &id, QAction *action, const QList<QKeySequence> &defaults = {});
     bool applyRecallShortcut(const QString &shortcut);
@@ -142,6 +155,9 @@ private:
     void updateTransport();
     void showStatusError(const QString &message);
     void clearStatusError();
+    void setActivity(Activity task, const QString &text, int percent = -1);
+    void clearActivity(Activity task);
+    void updateActivity();
     void configureTray();
     void syncTray();
     void updateTrayIcon();
@@ -408,7 +424,12 @@ private:
     bool volumeDirty_ = false;
     bool metadataExportPending_ = false;
     bool clipExportPending_ = false;
-    bool statusErrorShowing_ = false;
+    ActivityStatus *activity_ = nullptr;
+    ErrorBanner *errorBanner_ = nullptr;
+    std::array<ActivityState, 6> activities_{};
+    int playbackRate_ = 0;
+    int playbackChannels_ = 0;
+    qint64 recordedFrames_ = 0;
     bool applyingFonts_ = false;
     int pendingSeeks_ = 0;
 };

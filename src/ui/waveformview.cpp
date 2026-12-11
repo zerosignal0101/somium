@@ -95,6 +95,27 @@ void WaveformView::setDetailPeaks(WaveformPeaks peaks)
     }
 }
 
+void WaveformView::setLoading(const QString &text, int percent)
+{
+    const auto progress = percent < 0 ? -1 : qBound(0, percent, 100);
+    if (loading_ && loadingText_ == text && loadingPercent_ == progress)
+        return;
+    loading_ = true;
+    loadingText_ = text;
+    loadingPercent_ = progress;
+    update();
+}
+
+void WaveformView::clearLoading()
+{
+    if (!loading_)
+        return;
+    loading_ = false;
+    loadingText_.clear();
+    loadingPercent_ = -1;
+    update();
+}
+
 FrameRange WaveformView::detailRange() const
 {
     if (view_.valid() && view_.length() <= qint64(sampleRate_) * 8 && view_.length() < frames_ / 2)
@@ -1561,6 +1582,36 @@ void WaveformView::paintEvent(QPaintEvent *event)
             const auto x = std::floor(railPlot.left() + railPlot.width() * (double(railPosition) / frames_));
             painter.fillRect(QRectF(x, railTop + 1, 1, navigatorBand - 1), playheadColor);
         }
+    }
+
+    // Until the first peaks land the lanes are empty. A centred notice names
+    // what the worker is doing and carries its percentage when one is known,
+    // so a long file no longer looks like a silent, broken canvas.
+    if (loading_ && peaks_.bins == 0) {
+        const auto text = loadingPercent_ >= 0
+            ? QStringLiteral("%1  %2%").arg(loadingText_).arg(loadingPercent_) : loadingText_;
+        auto noticeFont = font();
+        noticeFont.setPointSizeF(qMax(7.0, noticeFont.pointSizeF() + 0.5));
+        const QFontMetricsF noticeMetrics(noticeFont);
+        const qreal padX = 14;
+        const qreal padY = 7;
+        const qreal boxWidth = qMin<qreal>(width() - 16,
+            noticeMetrics.horizontalAdvance(text) + padX * 2);
+        const qreal boxHeight = noticeMetrics.height() + padY * 2;
+        const QRectF box((width() - boxWidth) / 2.0,
+                         rulerBand + (plotHeight - boxHeight) / 2.0, boxWidth, boxHeight);
+        QColor noticeFill = theme_ ? theme_->bgElevated : palette().alternateBase().color();
+        noticeFill.setAlpha(theme_ && theme_->dark ? 220 : 235);
+        painter.save();
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        painter.setPen(theme_ ? theme_->borderControl : palette().mid().color());
+        painter.setBrush(noticeFill);
+        painter.drawRoundedRect(box.adjusted(0.5, 0.5, -0.5, -0.5), 4, 4);
+        painter.setFont(noticeFont);
+        painter.setPen(theme_ ? theme_->textSecondary : palette().text().color());
+        painter.drawText(box.adjusted(padX, 0, -padX, 0), Qt::AlignCenter,
+                         noticeMetrics.elidedText(text, Qt::ElideRight, boxWidth - padX * 2));
+        painter.restore();
     }
 }
 

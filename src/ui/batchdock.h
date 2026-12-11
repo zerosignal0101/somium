@@ -9,6 +9,7 @@
 
 class QLabel;
 class QListWidget;
+class QProgressBar;
 class QPushButton;
 class QUndoStack;
 
@@ -35,6 +36,7 @@ private:
     void editTarget(bool add);
     void rebuildTargets(int row);
     void updateActions();
+    void removeOrCancelJob();
     void run(bool processWaiting, const QStringList &retryIds = {});
     void showJobs(const BatchResult &result);
 
@@ -48,11 +50,13 @@ private:
     QList<BatchJob> jobs_;
     QListWidget *targets_;
     QListWidget *jobList_;
+    QProgressBar *progress_;
     QLabel *status_;
     QPushButton *edit_;
     QPushButton *remove_;
     QPushButton *retry_;
     QPushButton *pause_;
+    QPushButton *removeJob_;
     QPushButton *clear_;
     bool running_ = false;
     bool processing_ = false;

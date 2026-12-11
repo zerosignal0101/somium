@@ -11,11 +11,13 @@
 #include "platform/midiinput.h"
 #include "platform/filemanager.h"
 #include "storage/usertags.h"
+#include "ui/activitystatus.h"
 #include "ui/batchdock.h"
 #include "ui/channelmeter.h"
 #include "ui/contenteditdialog.h"
 #include "ui/controlstyle.h"
 #include "ui/docktitlebar.h"
+#include "ui/errorbanner.h"
 #include "ui/filefiltermodel.h"
 #include "ui/filemodel.h"
 #include "ui/folderbadgedelegate.h"
@@ -71,10 +73,9 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPalette>
-#include <QProgressBar>
-#include <QProgressDialog>
 #include <QPlainTextEdit>
 #include <QPointer>
+#include <QProgressDialog>
 #include <QPushButton>
 #include <QRandomGenerator>
 #include <QResizeEvent>
@@ -1182,7 +1183,10 @@ MainWindow::MainWindow(const Profile &profile, Session session, Preferences pref
             indexChanges_->start();
             return;
         }
+        clearActivity(Activity::Index);
         currentIndexState_ = state;
+        if (!state.error.isEmpty())
+            showStatusError(tr("Search index unavailable. %1").arg(state.error));
         if (currentIndexState_.error.isEmpty()) {
             bool learnedVolume = false;
             for (auto entry = state.volumeLocations.cbegin(); entry != state.volumeLocations.cend(); ++entry) {
@@ -1193,9 +1197,11 @@ MainWindow::MainWindow(const Profile &profile, Session session, Preferences pref
                 }
             }
             if (learnedVolume && !profile_.savePreferences(preferences_))
-                statusBar()->showMessage(tr("Could not save the indexed volume identities."), 6000);
+                showStatusError(tr("Could not save the indexed volume identities."));
             watchIndexPaths();
             trace(QStringLiteral("index.updated"), currentIndexState_.files);
+            if (!globalMode_)
+                statusBar()->showMessage(tr("Search index updated · %1 files").arg(state.files), 4000);
         }
         if (globalMode_)
             requestIndexPage();
@@ -1249,11 +1255,12 @@ MainWindow::MainWindow(const Profile &profile, Session session, Preferences pref
             return;
         metadataExportPending_ = false;
         metadataExport_.setFuture({});
+        clearActivity(Activity::MetadataExport);
         if (future.isCanceled() || future.resultCount() == 0)
             return;
         const auto result = future.result();
         if (!result.error.isEmpty()) {
-            statusBar()->showMessage(tr("Could not export metadata. %1").arg(result.error), 6000);
+            showStatusError(tr("Could not export metadata. %1").arg(result.error));
             return;
         }
         if (result.destination.isEmpty())
@@ -1268,6 +1275,7 @@ MainWindow::MainWindow(const Profile &profile, Session session, Preferences pref
             return;
         clipExportPending_ = false;
         clipExport_.setFuture({});
+        clearActivity(Activity::ClipExport);
         auto dragFolder = std::exchange(clipDragFolder_, {});
         if (future.isCanceled() || future.resultCount() == 0) {
             if (dragFolder)
@@ -1281,7 +1289,7 @@ MainWindow::MainWindow(const Profile &profile, Session session, Preferences pref
         if (!result.error.isEmpty()) {
             const auto message = result.paths.isEmpty() ? tr("Could not export audio. %1")
                 : tr("Exported %n clip(s) before an error. %1", nullptr, result.paths.size());
-            statusBar()->showMessage(message.arg(result.error), 7000);
+            showStatusError(message.arg(result.error));
         } else if (dragFolder) {
             statusBar()->clearMessage();
             if (waveform_->takeClipDrag(clipDragRequest_) && isVisible()
@@ -1359,25 +1367,23 @@ void MainWindow::buildUi()
 {
     setWindowTitle(QApplication::applicationName());
     setWindowIcon(appIcon());
-    // Errors are persistent, but any later status message replaces them.
-    // Reset the red treatment when the bar leaves the error state, including
-    // when a timed message expires and clears itself.
-    connect(statusBar(), &QStatusBar::messageChanged, this, [this](const QString &) {
-        auto *bar = statusBar();
-        if (statusErrorShowing_ || bar->property("status").toString() != QStringLiteral("error"))
-            return;
-        bar->setProperty("status", {});
-        bar->setToolTip({});
-        bar->setAccessibleDescription({});
-        bar->style()->unpolish(bar);
-        bar->style()->polish(bar);
-    });
     auto *content = new QWidget(this);
     content->setProperty("surface", QStringLiteral("secondary"));
     auto *layout = new QVBoxLayout(content);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(0);
+    // The status strip stays visible while any tracked background task runs,
+    // and only the recording task offers a stop action of its own.
+    activity_ = new ActivityStatus(statusBar());
+    statusBar()->addPermanentWidget(activity_);
+    connect(activity_, &ActivityStatus::cancelRequested, this, [this] {
+        if (activities_[int(Activity::Recording)].active && recording_)
+            playback_->stopRecording();
+    });
     buildTransport(layout, content);
+    errorBanner_ = new ErrorBanner(content);
+    connect(errorBanner_, &ErrorBanner::dismissed, this, &MainWindow::updateStatus);
+    layout->addWidget(errorBanner_);
 
     // Search & filter command bar (surface="secondary")
     auto *searchContainer = new QWidget(content);
@@ -1961,7 +1967,7 @@ void MainWindow::buildUi()
         setBorderlessWindow(enabled);
         preferences_.borderlessWindow = enabled;
         if (!profile_.savePreferences(preferences_))
-            statusBar()->showMessage(tr("Could not save the window appearance."), 5000);
+            showStatusError(tr("Could not save the window appearance."));
     });
     auto *split = viewMenu->addAction(tr("Separate Waveform Channels"));
     split->setCheckable(true);
@@ -2010,7 +2016,7 @@ void MainWindow::buildUi()
         preferences_.keepInTray = checked;
         syncTray();
         if (!profile_.savePreferences(preferences_))
-            statusBar()->showMessage(tr("Could not save preferences."), 4000);
+            showStatusError(tr("Could not save preferences."));
     });
     auto *escapeHides = viewMenu->addAction(tr("Escape hides window"));
     escapeHides->setCheckable(true);
@@ -2018,7 +2024,7 @@ void MainWindow::buildUi()
     connect(escapeHides, &QAction::toggled, this, [this](bool checked) {
         preferences_.escapeHides = checked;
         if (!profile_.savePreferences(preferences_))
-            statusBar()->showMessage(tr("Could not save preferences."), 4000);
+            showStatusError(tr("Could not save preferences."));
     });
 
     scanModeButton_ = new QToolButton(statusBar());
@@ -2054,7 +2060,7 @@ void MainWindow::buildUi()
                 browseFolder();
             }
             if (!saved)
-                statusBar()->showMessage(tr("Could not save preferences."), 4000);
+                showStatusError(tr("Could not save preferences."));
         });
     }
     scanMenu->addSeparator();
@@ -2065,6 +2071,11 @@ void MainWindow::buildUi()
         scan_.setSuspended(paused);
         searchMetadata_.setSuspended(paused);
         indexState_.setSuspended(paused);
+        if (paused)
+            clearActivity(Activity::Index);
+        else if (indexUpdating_ && !preferences_.indexRoots.isEmpty())
+            setActivity(Activity::Index, preferences_.indexAcoustics
+                ? tr("Updating search index · analyzing audio…") : tr("Updating search index…"), -1);
         updateStatus();
     });
     auto *throttleScans = scanMenu->addAction(tr("Throttle Background Scans"));
@@ -2074,7 +2085,7 @@ void MainWindow::buildUi()
         preferences_.throttleScans = enabled;
         throttleScans_->store(enabled, std::memory_order_relaxed);
         if (!profile_.savePreferences(preferences_))
-            statusBar()->showMessage(tr("Could not save preferences."), 4000);
+            showStatusError(tr("Could not save preferences."));
     });
     scanMode->setMenu(scanMenu);
     statusBar()->addPermanentWidget(scanMode);
@@ -2097,7 +2108,7 @@ void MainWindow::buildUi()
             if (!setAutostartEnabled(enabled)) {
                 const QSignalBlocker blocked(autostart);
                 autostart->setChecked(autostartEnabled());
-                statusBar()->showMessage(tr("Could not update startup settings."), 4000);
+                showStatusError(tr("Could not update startup settings."));
             }
         });
     }
@@ -2212,7 +2223,7 @@ void MainWindow::buildUi()
         if (preset && *preset != preferences_.clipPreset) {
             preferences_.clipPreset = *preset;
             if (!profile_.savePreferences(preferences_))
-                statusBar()->showMessage(tr("Could not save preferences."), 4000);
+                showStatusError(tr("Could not save preferences."));
         }
     });
     connect(selectionMenu, &QMenu::aboutToShow, this, [=, this] {
@@ -2557,8 +2568,25 @@ void MainWindow::buildTransport(QVBoxLayout *layout, QWidget *content)
             position_ = qMin(position_, duration_);
         }
         waveform_->setPeaks(result);
+        waveform_->clearLoading();
         waveformReady_ = true;
         updateTransport();
+    });
+    connect(&peaks_, &QFutureWatcher<WaveformPeaks>::progressValueChanged, this, [this](int value) {
+        if (!activities_[int(Activity::Waveform)].active)
+            return;
+        const int maximum = peaks_.progressMaximum();
+        const int percent = maximum > 0 ? qBound(0, value * 100 / maximum, 100) : -1;
+        waveform_->setLoading(tr("Analyzing waveform…"), percent);
+        setActivity(Activity::Waveform, tr("Analyzing waveform…"), percent);
+    });
+    connect(&peaks_, &QFutureWatcher<WaveformPeaks>::finished, this, [this] {
+        // setFuture() may deliver the previous, cancelled future while the
+        // replacement is already running; that scan owns the strip now.
+        if (peaks_.isRunning())
+            return;
+        waveform_->clearLoading();
+        clearActivity(Activity::Waveform);
     });
     connect(&markers_, &QFutureWatcher<QList<AudioMarker>>::finished, this, [this] {
         const auto future = markers_.future();
@@ -2570,6 +2598,8 @@ void MainWindow::buildTransport(QVBoxLayout *layout, QWidget *content)
         if (request != playback_->request())
             return;
         duration_ = duration;
+        playbackRate_ = rate;
+        playbackChannels_ = channels;
         waveform_->setChannelCount(channels);
         waveform_->setTimeline(rate, frames);
         channelMeter_->setChannels(channels);
@@ -2833,7 +2863,7 @@ void MainWindow::buildMonitorControls(QHBoxLayout *controls, QVBoxLayout *layout
         playback_->setLoudnessEnabled(visible);
         preferences_.loudnessPanelVisible = visible;
         if (!profile_.savePreferences(preferences_))
-            statusBar()->showMessage(tr("Could not save preferences."), 4000);
+            showStatusError(tr("Could not save preferences."));
     });
     {
         // Reopen the drawer at the remembered state without treating the
@@ -2927,7 +2957,7 @@ void MainWindow::buildPitchControls(QHBoxLayout *controls, QVBoxLayout *layout, 
         preferences_.pitchPanelVisible = visible;
         refreshIcons();
         if (!profile_.savePreferences(preferences_))
-            statusBar()->showMessage(tr("Could not save preferences."), 4000);
+            showStatusError(tr("Could not save preferences."));
     });
     {
         const QSignalBlocker blocked(toggle);
@@ -2979,7 +3009,7 @@ void MainWindow::buildRecordingControls(QHBoxLayout *controls, QWidget *content)
         if (!chosen.isEmpty()) {
             preferences_.recordingDirectory = chosen;
             if (!profile_.savePreferences(preferences_))
-                statusBar()->showMessage(tr("Could not save the recording folder preference."), 6000);
+                showStatusError(tr("Could not save the recording folder preference."));
         }
     });
     auto *format = new QActionGroup(menu);
@@ -2992,7 +3022,7 @@ void MainWindow::buildRecordingControls(QHBoxLayout *controls, QWidget *content)
         connect(action, &QAction::triggered, this, [this, encoding] {
             preferences_.recordingFormat = encoding;
             if (!profile_.savePreferences(preferences_))
-                statusBar()->showMessage(tr("Could not save the recording format preference."), 6000);
+                showStatusError(tr("Could not save the recording format preference."));
         });
     }
 
@@ -3006,6 +3036,8 @@ void MainWindow::buildRecordingControls(QHBoxLayout *controls, QWidget *content)
             return;
         }
         recording_ = true;
+        recordedFrames_ = 0;
+        setActivity(Activity::Recording, tr("Recording 00:00 · 0 B"), -1);
         const auto time = QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd HH-mm-ss"));
         const auto stem = QFileInfo(playingPath_).completeBaseName().toStdU32String();
         const auto filename = QString::fromUcs4(stem.data(), qMin<qsizetype>(45, stem.size()));
@@ -3015,20 +3047,37 @@ void MainWindow::buildRecordingControls(QHBoxLayout *controls, QWidget *content)
     });
     connect(playback_, &Playback::recordingFinishing, this, [this] {
         recordingFinishing_ = true;
+        setActivity(Activity::Recording, tr("Finalizing recording…"), -1);
         updateTransport();
+    });
+    connect(playback_, &Playback::recordingProgress, this, [this](qint64 frames) {
+        if (!recording_)
+            return;
+        recordedFrames_ = frames;
+        const double seconds = playbackRate_ > 0 ? double(frames) / playbackRate_ : 0;
+        // The profile's format fixes the depth the writer uses, so the size is
+        // a straight frame count rather than a guess at the encoder's overhead.
+        const int bits = preferences_.recordingFormat == RecordingFormat::Flac ? 24 : 32;
+        const qint64 bytes = playbackChannels_ > 0 ? frames * playbackChannels_ * (bits / 8) : 0;
+        setActivity(Activity::Recording, tr("Recording %1 · %2")
+            .arg(clockText(seconds, 0), QLocale().formattedDataSize(bytes)), -1);
     });
     connect(playback_, &Playback::recordingFinished, this, [this](const QString &path, const QString &error) {
         recording_ = false;
         recordingFinishing_ = false;
+        recordedFrames_ = 0;
+        clearActivity(Activity::Recording);
         updateTransport();
         if (path.isEmpty()) {
-            statusBar()->showMessage(error, 7000);
+            showStatusError(error.isEmpty() ? tr("The recording could not be saved.") : error);
             return;
         }
+        if (!error.isEmpty())
+            showStatusError(tr("%1 Saved to %2").arg(error, QDir::toNativeSeparators(path)));
         if (!openingFiles_ && QFileInfo(path).absolutePath() == session_.directory)
             refresh();
-        statusBar()->showMessage(error.isEmpty() ? tr("Saved recording to %1").arg(QDir::toNativeSeparators(path))
-                                               : tr("%1 Saved to %2").arg(error, QDir::toNativeSeparators(path)), 10000);
+        if (error.isEmpty())
+            statusBar()->showMessage(tr("Saved recording to %1").arg(QDir::toNativeSeparators(path)), 10000);
     });
 }
 
@@ -3623,6 +3672,8 @@ void MainWindow::loadWaveform()
     waveform_->setMarkers({});
     scheduleWaveformDetail();
     if (!playingPath_.isEmpty()) {
+        waveform_->setLoading(tr("Analyzing waveform…"));
+        setActivity(Activity::Waveform, tr("Analyzing waveform…"), -1);
         peaks_.setFuture(QtConcurrent::run(&peaksPool_, &extractPeaks, playingPath_, profile_.waveformCache()));
         if (isWavePath(playingPath_) || isAiffPath(playingPath_) || isMidiPath(playingPath_)) {
             const auto language = typography_.languageTag();
@@ -3634,6 +3685,9 @@ void MainWindow::loadWaveform()
                                         : readWaveMarkers(path, fallback, language);
             }));
         }
+    } else {
+        waveform_->clearLoading();
+        clearActivity(Activity::Waveform);
     }
 }
 
@@ -3681,7 +3735,7 @@ void MainWindow::startClipExport(bool slices, bool chooseFolder, quint64 dragReq
     if (dragRequest) {
         dragFolder = std::make_shared<QTemporaryDir>(QDir::temp().filePath(QStringLiteral("somium-clips-XXXXXX")));
         if (!dragFolder->isValid()) {
-            statusBar()->showMessage(tr("Could not prepare the clip. %1").arg(dragFolder->errorString()), 6000);
+            showStatusError(tr("Could not prepare the clip. %1").arg(dragFolder->errorString()));
             return;
         }
         folder = dragFolder->path();
@@ -3703,6 +3757,7 @@ void MainWindow::startClipExport(bool slices, bool chooseFolder, quint64 dragReq
     clipDragFolder_ = dragFolder;
     clipDragRequest_ = dragRequest;
     statusBar()->showMessage(dragFolder ? tr("Preparing clip… Keep holding the mouse button.") : tr("Exporting audio…"));
+    setActivity(Activity::ClipExport, dragFolder ? tr("Preparing clip…") : tr("Exporting audio…"), -1);
     const PitchSpeedSettings processing = exportPitchSpeed_->isChecked()
         ? PitchSpeedSettings{pitchSemitones_->value(), pitchCents_->value(), speedPercent_->value()} : PitchSpeedSettings{};
     clipExport_.setFuture(QtConcurrent::run(&exportPool_,
@@ -3752,39 +3807,56 @@ void MainWindow::updateTransport()
 void MainWindow::showStatusError(const QString &message)
 {
     const auto detail = message.trimmed();
-    if (detail.isEmpty())
+    if (detail.isEmpty() || !errorBanner_)
         return;
-    auto *bar = statusBar();
-    statusErrorShowing_ = true;
-    bar->setProperty("status", QStringLiteral("error"));
-    // The bar is a single line, so keep the full detail in its tooltip while
-    // the visible text stays readable.
-    bar->setToolTip(detail);
-    bar->setAccessibleDescription(detail);
-    auto summary = detail;
-    summary.replace(u'\n', QStringLiteral(" — "));
-    bar->showMessage(summary, 0);
-    statusErrorShowing_ = false;
-    bar->style()->unpolish(bar);
-    bar->style()->polish(bar);
+    // A failure outlives the status message that used to carry it: routine
+    // counts, scan refreshes and timed confirmations can no longer wipe it.
+    errorBanner_->showError(detail);
+    // The line may still hold the operation's "working…" text; hand it back to
+    // the ordinary counts instead of leaving a stale promise under the banner.
+    statusBar()->clearMessage();
+    updateStatus();
 }
 
 void MainWindow::clearStatusError()
 {
-    auto *bar = statusBar();
-    if (bar->property("status").toString() != QStringLiteral("error"))
+    if (!errorBanner_ || !errorBanner_->hasError())
         return;
-    // Clear the text first; the message change would otherwise re-enter the
-    // reset below while the error property is still set.
-    statusErrorShowing_ = true;
-    bar->clearMessage();
-    statusErrorShowing_ = false;
-    bar->setProperty("status", {});
-    bar->setToolTip({});
-    bar->setAccessibleDescription({});
-    bar->style()->unpolish(bar);
-    bar->style()->polish(bar);
+    errorBanner_->clearError();
     updateStatus();
+}
+
+void MainWindow::setActivity(Activity task, const QString &text, int percent)
+{
+    auto &state = activities_[int(task)];
+    const auto progress = percent < 0 ? -1 : qBound(0, percent, 100);
+    if (state.active && state.text == text && state.percent == progress)
+        return;
+    state = {text, progress, true};
+    updateActivity();
+}
+
+void MainWindow::clearActivity(Activity task)
+{
+    auto &state = activities_[int(task)];
+    if (!state.active)
+        return;
+    state = {};
+    updateActivity();
+}
+
+void MainWindow::updateActivity()
+{
+    if (!activity_)
+        return;
+    for (auto &state : activities_) {
+        if (!state.active)
+            continue;
+        const bool recording = &state == &activities_[int(Activity::Recording)];
+        activity_->setTask(state.text, state.percent, recording ? tr("Stop") : QString{});
+        return;
+    }
+    activity_->clearTask();
 }
 
 void MainWindow::setClippedState(bool clipped)
@@ -4103,6 +4175,12 @@ void MainWindow::applyTheme()
         gainBar_->setTheme(theme_.tokens);
     if (breadcrumb_)
         breadcrumb_->setTheme(theme_.tokens);
+    if (errorBanner_) {
+        // The banner keeps a white glyph set: its fill is the derived danger
+        // surface, which is dark in both palettes.
+        const auto ink = QColor(0xFF, 0xFF, 0xFF);
+        errorBanner_->setIcons(uiIcon(UiIcon::Alert, ink), uiIcon(UiIcon::Close, ink));
+    }
     if (frameOutline_)
         frameOutline_->setColor(theme_.tokens.borderFloating);
     if (search_)
@@ -4146,7 +4224,7 @@ void MainWindow::setFolderSidebarVisible(bool visible)
         foldersSidebarAction_->setChecked(visible);
     }
     if (changed && !profile_.savePreferences(preferences_))
-        statusBar()->showMessage(tr("Could not save preferences."), 4000);
+        showStatusError(tr("Could not save preferences."));
 }
 
 void MainWindow::setBorderlessWindow(bool enabled)
@@ -4226,7 +4304,7 @@ void MainWindow::showThemeMenu(QMenu &menu)
         preferences_.themeId = id;
         applyTheme();
         if (!profile_.savePreferences(preferences_))
-            statusBar()->showMessage(tr("Could not save the selected theme."), 5000);
+            showStatusError(tr("Could not save the selected theme."));
     };
     for (const auto &id : availableThemes(directory)) {
         QString error;
@@ -4272,7 +4350,7 @@ void MainWindow::showPreferences()
     if (!profile_.savePreferences(*updated)) {
         if (updated->recallShortcut != preferences_.recallShortcut)
             applyRecallShortcut(preferences_.recallShortcut);
-        statusBar()->showMessage(tr("Could not save preferences."), 4000);
+        showStatusError(tr("Could not save preferences."));
         return;
     }
     const bool changedEncoding = updated->tagEncoding != preferences_.tagEncoding
@@ -4461,6 +4539,8 @@ void MainWindow::hideToTray()
     waveform_->setMarkers({});
     waveform_->setPeaks({});
     waveform_->setDetailPeaks({});
+    waveform_->clearLoading();
+    clearActivity(Activity::Waveform);
     snappedPoints_.cancel();
     if (clipDragFolder_)
         clipExport_.cancel();
@@ -5068,7 +5148,7 @@ void MainWindow::showSavedSearches()
 void MainWindow::persistSavedSearches()
 {
     if (!profile_.savePreferences(preferences_))
-        statusBar()->showMessage(tr("Could not save the saved searches."), 6000);
+        showStatusError(tr("Could not save the saved searches."));
 }
 
 void MainWindow::addSavedSearch(const SavedSearch &search)
@@ -5214,7 +5294,7 @@ void MainWindow::setFolderIndexed(const QString &path, bool indexed)
         }
     }
     if (!profile_.savePreferences(preferences_)) {
-        statusBar()->showMessage(tr("Could not save index folders."), 5000);
+        showStatusError(tr("Could not save index folders."));
         return;
     }
     updateFolderMarkers();
@@ -5237,7 +5317,7 @@ void MainWindow::setFolderFavorite(const QString &path, bool favorite)
     else
         removeFolder(preferences_.favoriteFolders, clean);
     if (!profile_.savePreferences(preferences_)) {
-        statusBar()->showMessage(tr("Could not save favorite folders."), 5000);
+        showStatusError(tr("Could not save favorite folders."));
         return;
     }
     updateFolderMarkers();
@@ -5286,6 +5366,12 @@ void MainWindow::rebuildIndex()
     indexState_.cancel();
     indexUpdating_ = true;
     indexError_.clear();
+    if (preferences_.indexRoots.isEmpty() || scansPaused_) {
+        clearActivity(Activity::Index);
+    } else {
+        setActivity(Activity::Index, preferences_.indexAcoustics
+            ? tr("Updating search index · analyzing audio…") : tr("Updating search index…"), -1);
+    }
     indexState_.setFuture(QtConcurrent::run(&indexPool_, &updateLibraryIndex, profile_.libraryIndex(),
         preferences_.indexRoots, preferences_, typography_.languageTag(), profile_.userTagDatabase(),
         std::exchange(forceIndexMetadata_, {}), std::function<LibraryVolumes()>{mountedLibraryVolumes},
@@ -5544,7 +5630,7 @@ void MainWindow::pasteFiles()
             QApplication::clipboard()->clear();
         statusBar()->showMessage(tr("Pasting %n file(s)…", nullptr, paths.size()), 5000);
     } else {
-        statusBar()->showMessage(error, 7000);
+        showStatusError(error);
     }
 }
 
@@ -5625,7 +5711,7 @@ void MainWindow::renameSelectedFile()
         if (!preferences_.indexRoots.isEmpty())
             indexChanges_->start();
         if (!tagsMoved)
-            statusBar()->showMessage(tr("The file was renamed. User tags could not be moved. %1").arg(error), 10000);
+            showStatusError(tr("The file was renamed. User tags could not be moved. %1").arg(error));
         return;
     }
 }
@@ -5829,6 +5915,7 @@ void MainWindow::startMetadataExport(QList<AudioFile> selection, MetadataFormat 
         }
     }
     statusBar()->showMessage(tr("Preparing metadata for %1 files…").arg(selection.size()));
+    setActivity(Activity::MetadataExport, tr("Exporting metadata for %1 files…").arg(selection.size()), -1);
     metadataExportPending_ = true;
     metadataExport_.setFuture(QtConcurrent::run(&exportPool_, &exportMetadata, std::move(selection), format, scope,
         std::move(columns), preferences_.metadataExportHeaders, preferences_, typography_.languageTag(), destination,
@@ -5915,6 +6002,7 @@ void MainWindow::editUserTags(const QStringList &paths)
     if (dialog.exec() != QDialog::Accepted)
         return;
     statusBar()->showMessage(tr("Updating user tags for %n file(s)…", nullptr, int(paths.size())));
+    setActivity(Activity::UserTags, tr("Updating user tags for %n file(s)…", nullptr, int(paths.size())), -1);
     userTagEdit_.setFuture(QtConcurrent::run(
         [database = profile_.userTagDatabase(), paths, names = dialog.tags(), removing = dialog.removeTags()] {
             QString error;
@@ -5926,9 +6014,10 @@ void MainWindow::editUserTags(const QStringList &paths)
 
 void MainWindow::finishUserTagEdit()
 {
+    clearActivity(Activity::UserTags);
     const auto error = userTagEdit_.result();
     if (!error.isEmpty()) {
-        statusBar()->showMessage(tr("Could not update user tags. %1").arg(error), 10000);
+        showStatusError(tr("Could not update user tags. %1").arg(error));
         return;
     }
     if (!globalMode_ && preferences_.folderScanMode == FolderScanMode::Cache && !openingFiles_) {
@@ -6037,10 +6126,8 @@ void MainWindow::finishMetadataWrite()
 
 void MainWindow::updateStatus()
 {
-    // Routine counts and scan progress must not overwrite a playback error
-    // before the user has seen it. Auditioning a file clears the error.
-    if (statusBar()->property("status").toString() == QStringLiteral("error"))
-        return;
+    // Routine counts and scan progress own the transient line; failures live
+    // in the banner above the workspace and are never overwritten from here.
     if (scansPaused_) {
         statusBar()->showMessage(tr("Background scans paused"));
         updateTrayIcon();
@@ -6092,7 +6179,7 @@ void MainWindow::persistSession()
         session_.cachedRows = globalMode_ ? savedFolder_.files : files_->files();
     }
     if (!profile_.saveSession(session_))
-        statusBar()->showMessage(tr("Could not save the session."), 4000);
+        showStatusError(tr("Could not save the session."));
 }
 
 void MainWindow::restoreSelection(const QString &path)

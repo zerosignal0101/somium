@@ -85,6 +85,14 @@ The path strip paints its own breadcrumb instead of a text field: each ancestor 
 
 A borderless window paints a one-pixel outline (`border.floating`) in an overlay that ignores the mouse, and puts eight thin native-resize handles around the frame, so all four edges and corners call `QWindow::startSystemResize`. The menu bar's blank area starts a system move, and a second press within the double-click interval toggles maximize. The handles hide while the window is maximized or full screen. A visual check under Xvfb confirmed the outline, the crumb navigation, the recent menu, and the mute state; the native move and resize paths need a real window manager.
 
+### Background work and failures
+
+One status-strip slot names the work that outlives a transient message, in the order recording, waveform analysis, clip export, metadata export, user-tag update, and index refresh. The waveform supplies a real percentage because `extractPeaks` reports decoded frames; the cache-hit path leaves the bar busy instead. The recording writer reports accepted frames four times a second and the strip derives the elapsed clock and estimated size from the negotiated rate, channel count, and chosen depth. The canvas paints its own centred "Analyzing waveform…" notice, with the same percentage, until the first peaks arrive, so a long file no longer reads as an empty lane.
+
+Failures do not share the transient line. `ErrorBanner` sits above the workspace, keeps the full diagnostic in a selectable label, and only Dismiss or another failure removes it. `showStatusError` routes playback, preference, export, recording, tag, index, and session failures there; the status bar keeps routine counts and confirmations. The theme test checks the banner fill against white ink in both built-in palettes.
+
+Batch Targets adds **Remove** for waiting, interrupted, and failed entries and turns it into **Cancel** while the worker runs. An idle removal deletes the journal record, input manifest, and staged sibling. A running removal writes an `id.cancel` sidecar; the worker tests it before each job and between files, then deletes the entry and its staging file. `app.batch` removes a waiting entry, rejects a second removal, and consumes a cancel marker without leaving records or output behind.
+
 ## M1 playback
 
 The built-in decoder streams integer PCM and IEEE float WAV-family data. The lazy media module covers FLAC, MP3, Ogg/Vorbis, Opus, AAC/M4A, AIFF, and WavPack. Both paths return interleaved float32 PCM at the source rate. The playback worker applies layout-aware downmixing, gain, and device-rate conversion when required. Qt Multimedia supplies the initial desktop output adapter. Waveform extraction uses a separate low-priority worker and keeps up to 128 MiB of completed peak data on disk per profile. MP3 and raw AAC use a duration estimate until end of stream and decode forward from a known position for accurate sample addressing.

@@ -30,6 +30,12 @@ public:
     void setTheme(const ThemeTokens &tokens);
     void setPeaks(WaveformPeaks peaks);
     void setDetailPeaks(WaveformPeaks peaks);
+    // The canvas is empty until the first peaks arrive; name the wait and,
+    // when the extractor can measure it, show how far it has got. Partial
+    // results clear the notice on their own because it only paints over an
+    // empty lane set.
+    void setLoading(const QString &text, int percent = -1);
+    void clearLoading();
     void setTimeline(int sampleRate, qint64 frames);
     void resetTimeline();
     void setPosition(qint64 position, qint64 duration);
@@ -119,6 +125,9 @@ private:
 
     WaveformPeaks peaks_;
     WaveformPeaks detail_;
+    QString loadingText_;
+    int loadingPercent_ = -1;
+    bool loading_ = false;
     std::optional<ThemeTokens> theme_;
     QList<AudioMarker> markers_;
     QList<FrameRange> selectionHistory_;

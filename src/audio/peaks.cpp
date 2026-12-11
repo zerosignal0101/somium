@@ -264,6 +264,9 @@ void extractPeaks(QPromise<WaveformPeaks> &promise, const QString &path, const Q
     if (!decoder || promise.isCanceled())
         return;
     const auto info = decoder->stream();
+    // The window shows a percentage while a long file streams in; the cache
+    // hit above never touches this range, so it stays in the busy state.
+    promise.setProgressRange(0, 100);
     const int bins = info.exactFrames ? static_cast<int>(qMin<qint64>(maxBins, info.frames)) : maxBins;
     WaveformPeaks waveform{QList<Peak>(bins * info.channels), info.channels, bins, info.durationMs(),
                            info.rate, {0, info.frames}};
@@ -298,6 +301,8 @@ void extractPeaks(QPromise<WaveformPeaks> &promise, const QString &path, const Q
             return;
         if (offset < end)
             break;
+        if (info.frames > 0)
+            promise.setProgressValue(int(qMin<qint64>(99, offset * 100 / info.frames)));
         if (info.exactFrames && !sparsePreview && end < info.frames) {
             finalizeRms(waveform, waveformRms);
             promise.addResult(waveform);
@@ -317,6 +322,7 @@ void extractPeaks(QPromise<WaveformPeaks> &promise, const QString &path, const Q
         if (!std::isfinite(range.low))
             range = {0, 0, 0};
     }
+    promise.setProgressValue(100);
     promise.addResult(waveform);
     if (!promise.isCanceled() && revision(QFileInfo(path)) == stamp)
         save(cache, cachePath, waveform);

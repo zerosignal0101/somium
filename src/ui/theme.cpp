@@ -612,16 +612,29 @@ QStatusBar {
     border-top: 1px solid @borderStrong;
     min-height: 24px;
 }
-QStatusBar[status="error"] {
-    background-color: @statusErrorBg;
-    color: #ffffff;
-    border-top: 1px solid @statusErrorBg;
-}
-QStatusBar[status="error"] QLabel, QStatusBar[status="error"] QToolButton {
-    color: #ffffff;
-}
 QStatusBar::item {
     border: none;
+}
+
+/* A failure that has to survive the next routine status message. The bar
+   keeps the readable danger fill; the close control is a bare glyph so it
+   does not compete with the message. */
+QFrame[role="errorBanner"] {
+    background-color: @statusErrorBg;
+    border: none;
+    border-bottom: 1px solid @borderStrong;
+}
+QFrame[role="errorBanner"] QLabel {
+    color: #ffffff;
+}
+QFrame[role="errorBanner"] QToolButton {
+    color: #ffffff;
+    border: none;
+    border-radius: 3px;
+    padding: 1px;
+}
+QFrame[role="errorBanner"] QToolButton:hover {
+    background-color: rgba(255, 255, 255, 0.16);
 }
 
 QSplitter::handle {

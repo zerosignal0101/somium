@@ -63,6 +63,7 @@ signals:
     void failed(quint64 request, const QString &error);
     void recordingFinishing();
     void recordingFinished(const QString &path, const QString &error);
+    void recordingProgress(qint64 frames);
 
 public:
     quint64 request() const { return request_; }

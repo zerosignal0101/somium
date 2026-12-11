@@ -40,9 +40,11 @@ bool checkPalette(const QPalette &palette)
     return true;
 }
 
-bool readableStatusError(const QString &css)
+// The persistent failure surface sits above the workspace with white text, so
+// its fill has to clear 4.5:1 against that ink in both built-in palettes.
+bool readableErrorBanner(const QString &css)
 {
-    const auto block = css.indexOf(u"QStatusBar[status=\"error\"]"_s);
+    const auto block = css.indexOf(u"QFrame[role=\"errorBanner\"]"_s);
     if (block < 0)
         return false;
     const auto property = css.indexOf(u"background-color:"_s, block);
@@ -129,7 +131,7 @@ int main(int argc, char *argv[])
     const auto lightCss = themeStyleSheet(light);
     if (darkCss.isEmpty() || darkCss.contains(u"gradient"_s, Qt::CaseInsensitive)
         || !darkCss.contains(u"#14171c"_s, Qt::CaseInsensitive)
-        || !readableStatusError(darkCss) || !readableStatusError(lightCss)
+        || !readableErrorBanner(darkCss) || !readableErrorBanner(lightCss)
         || !readableErrorLabel(darkCss, dark.tokens) || !readableErrorLabel(lightCss, light.tokens))
         return 1;
     // Every placeholder has to be resolved, and the check box indicator stays

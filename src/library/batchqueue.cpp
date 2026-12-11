@@ -145,7 +145,7 @@ QList<Record> loadRecords(const QDir &directory, QString &error)
             error = tr("Batch queue entry %1 is invalid.").arg(entry.fileName());
             continue;
         }
-        records.append({file.fileName(), entry.completeBaseName(), data, target, data});
+        records.append({entry.absoluteFilePath(), entry.completeBaseName(), data, target, data});
     }
     return records;
 }
@@ -384,6 +384,35 @@ QString stagedPath(const Record &record, const QString &folder)
     const auto path = record.string("stage");
     return directChild(path, folder) && QFileInfo(path).fileName().startsWith(QStringLiteral(".somium-batch-") + record.id + u'-')
         ? path : QString{};
+}
+
+QString entryPath(const QDir &directory, const QString &id)
+{
+    return directory.filePath(id + QStringLiteral(".json"));
+}
+
+QString cancelPath(const QDir &directory, const QString &id)
+{
+    return directory.filePath(id + QStringLiteral(".cancel"));
+}
+
+// Drop an entry's journal record, its expanded input list and any staged
+// output. Called when the user removes a queued job or asks a running worker
+// to abandon one, so a cancelled copy does not leave a hidden sibling behind.
+bool removeRecordFiles(const QDir &directory, Record &record, QString &error)
+{
+    const auto stage = stagedPath(record, record.string("destination_root"));
+    if (!stage.isEmpty() && QFileInfo::exists(stage) && !QFile::remove(stage)) {
+        error = tr("Could not remove the staged batch output. %1").arg(stage);
+        return false;
+    }
+    if (!QFile::remove(entryPath(directory, record.id))) {
+        error = tr("Could not remove the batch queue entry. %1").arg(record.target.name);
+        return false;
+    }
+    QFile::remove(record.manifestPath());
+    QFile::remove(cancelPath(directory, record.id));
+    return true;
 }
 
 bool verify(const QString &path, const QString &digest, const std::function<bool()> &canceled, QString &error)
@@ -628,12 +657,27 @@ void runBatchQueue(QPromise<BatchResult> &promise, const QString &journal, const
     QSet<QString> changed;
     int processed = 0;
     promise.setProgressRange(0, std::numeric_limits<int>::max());
-    for (auto &record : records) {
+    for (qsizetype index = 0; index < records.size(); ++index) {
+        auto &record = records[index];
         if (canceled())
             return;
-        if (record.finished())
+        const auto marker = cancelPath(directory, record.id);
+        const bool cancelRequested = QFileInfo::exists(marker);
+        if (record.finished()) {
+            QFile::remove(marker);
             continue;
+        }
         const bool interrupted = record.string("phase") != u"waiting";
+        // A marker can arrive before this entry starts or while another one
+        // runs. Drop it before the run filters decide whether this pass would
+        // touch the entry, so even a listing run consumes the request.
+        if (cancelRequested) {
+            QString removeError;
+            if (!removeRecordFiles(directory, record, removeError) && !removeError.isEmpty())
+                result.error = removeError;
+            records.removeAt(index--);
+            continue;
+        }
         if (!retryIds.contains(record.id) && (!processWaiting || interrupted || !record.string("error").isEmpty()))
             continue;
         record.data.remove(QStringLiteral("error"));
@@ -644,8 +688,23 @@ void runBatchQueue(QPromise<BatchResult> &promise, const QString &journal, const
             promise.setProgressValueAndText(processed, tr("%1 · %2/%3 files processed")
                 .arg(record.target.name).arg(record.index()).arg(record.total()));
         };
-        const bool complete = runJob(record, preferences, language, canceled, progress, changed, error);
-        if (!complete && !canceled()) {
+        // The worker also watches this entry's marker between files, so a
+        // cancel reaches a long copy or conversion instead of waiting for the
+        // next job in the queue.
+        const auto recordCanceled = [&promise, marker] {
+            return promise.isCanceled() || QFileInfo::exists(marker);
+        };
+        const bool complete = runJob(record, preferences, language, recordCanceled, progress, changed, error);
+        if (!complete && recordCanceled()) {
+            if (canceled())
+                return;
+            QString removeError;
+            if (!removeRecordFiles(directory, record, removeError) && !removeError.isEmpty())
+                result.error = removeError;
+            records.removeAt(index--);
+            continue;
+        }
+        if (!complete) {
             record.data.insert(QStringLiteral("error"), error);
             QString saveError;
             if (!record.save(saveError))
@@ -657,6 +716,44 @@ void runBatchQueue(QPromise<BatchResult> &promise, const QString &journal, const
     result.directories = changed.values();
     if (!canceled())
         promise.addResult(std::move(result));
+}
+
+bool removeBatchJob(const QString &journal, const QString &id, QString &error)
+{
+    if (id.isEmpty() || QFileInfo(id).fileName() != id) {
+        error = tr("This batch entry could not be identified.");
+        return false;
+    }
+    const QDir directory(journal);
+    QString ignored;
+    for (auto &record : loadRecords(directory, ignored)) {
+        if (record.id != id)
+            continue;
+        return removeRecordFiles(directory, record, error);
+    }
+    error = tr("This batch entry is no longer queued.");
+    return false;
+}
+
+bool cancelBatchJob(const QString &journal, const QString &id, QString &error)
+{
+    if (id.isEmpty() || QFileInfo(id).fileName() != id) {
+        error = tr("This batch entry could not be identified.");
+        return false;
+    }
+    const QDir directory(journal);
+    if (!QFileInfo::exists(entryPath(directory, id))) {
+        error = tr("This batch entry is no longer queued.");
+        return false;
+    }
+    // An empty sidecar is enough: the worker only tests for its existence and
+    // removes it with the entry it cancels.
+    QSaveFile marker(cancelPath(directory, id));
+    if (!marker.open(QIODevice::WriteOnly) || !marker.commit()) {
+        error = tr("Could not cancel the batch entry. %1").arg(marker.errorString());
+        return false;
+    }
+    return true;
 }
 
 bool clearCompletedBatchJobs(const QString &journal, QString &error)

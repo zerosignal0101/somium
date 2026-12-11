@@ -14,7 +14,9 @@
 #include <QListWidget>
 #include <QMessageBox>
 #include <QMimeData>
+#include <QProgressBar>
 #include <QPushButton>
+#include <QShortcut>
 #include <QTimer>
 #include <QUndoCommand>
 #include <QUndoStack>
@@ -215,12 +217,20 @@ BatchDock::BatchDock(const Profile &profile, Preferences &preferences, QUndoStac
     queueLabel->setBuddy(jobList_);
     layout->addWidget(queueLabel);
     layout->addWidget(jobList_);
+    progress_ = new QProgressBar(contents);
+    progress_->setRange(0, 0);
+    progress_->setTextVisible(false);
+    progress_->setAccessibleName(tr("Batch progress"));
+    progress_->hide();
+    layout->addWidget(progress_);
     auto *controls = new QHBoxLayout;
     controls->setSpacing(4);
     retry_ = new QPushButton(tr("Run / Retry"), contents);
     pause_ = new QPushButton(tr("Pause"), contents);
+    removeJob_ = new QPushButton(tr("Remove"), contents);
+    removeJob_->setToolTip(tr("Remove the selected job, or cancel it while the queue runs"));
     clear_ = new QPushButton(tr("Clear Done"), contents);
-    for (auto *button : {retry_, pause_, clear_})
+    for (auto *button : {retry_, pause_, removeJob_, clear_})
         controls->addWidget(button);
     layout->addLayout(controls);
     status_ = new QLabel(contents);
@@ -269,6 +279,12 @@ BatchDock::BatchDock(const Profile &profile, Preferences &preferences, QUndoStac
         else
             status_->setText(error);
     });
+    connect(removeJob_, &QPushButton::clicked, this, &BatchDock::removeOrCancelJob);
+    // Delete is the direct gesture for the row under the pointer; the button
+    // stays for discoverability.
+    auto *deleteJob = new QShortcut(QKeySequence::Delete, jobList_);
+    deleteJob->setContext(Qt::WidgetWithChildrenShortcut);
+    connect(deleteJob, &QShortcut::activated, this, &BatchDock::removeOrCancelJob);
     connect(&watcher_, &QFutureWatcher<BatchResult>::progressTextChanged, this, [this](const QString &text) {
         if (processing_ && !text.isEmpty())
             status_->setText(text);
@@ -276,6 +292,7 @@ BatchDock::BatchDock(const Profile &profile, Preferences &preferences, QUndoStac
     connect(&watcher_, &QFutureWatcher<BatchResult>::finished, this, [this] {
         running_ = false;
         processing_ = false;
+        progress_->hide();
         const auto future = watcher_.future();
         if (pendingDrop_) {
             pendingDrop_ = false;
@@ -410,9 +427,48 @@ void BatchDock::updateActions()
     retry_->setEnabled(!running_ && (waiting || (row >= 0 && row < jobs_.size()
         && jobs_.at(row).state != BatchState::Finished)));
     pause_->setEnabled(processing_);
+    // A finished job is cleared in bulk; everything else can leave the queue,
+    // and a running worker is asked to stop instead of touching the journal.
+    const bool removable = row >= 0 && row < jobs_.size() && jobs_.at(row).state != BatchState::Finished;
+    removeJob_->setEnabled(removable);
+    removeJob_->setText(running_ ? tr("Cancel") : tr("Remove"));
     clear_->setEnabled(!running_ && std::any_of(jobs_.cbegin(), jobs_.cend(), [](const BatchJob &job) {
         return job.state == BatchState::Finished;
     }));
+}
+
+void BatchDock::removeOrCancelJob()
+{
+    const auto row = jobList_->currentRow();
+    if (row < 0 || row >= jobs_.size())
+        return;
+    const auto job = jobs_.at(row);
+    if (job.state == BatchState::Finished)
+        return;
+    QString error;
+    if (running_) {
+        // The worker owns the journal while it runs; a marker is the only
+        // signal it can safely observe from another thread.
+        if (!cancelBatchJob(journal_, job.id, error)) {
+            status_->setText(error);
+            return;
+        }
+        status_->setText(tr("Canceling %1…").arg(job.target));
+        updateActions();
+        return;
+    }
+    if (job.state == BatchState::Paused) {
+        const auto answer = QMessageBox::question(this, tr("Remove Batch Job"),
+            tr("Remove “%1” from the queue? Its saved progress will be discarded.").arg(job.target),
+            QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel);
+        if (answer != QMessageBox::Yes)
+            return;
+    }
+    if (!removeBatchJob(journal_, job.id, error)) {
+        status_->setText(error);
+        return;
+    }
+    run(false);
 }
 
 void BatchDock::run(bool processWaiting, const QStringList &retryIds)
@@ -421,6 +477,10 @@ void BatchDock::run(bool processWaiting, const QStringList &retryIds)
         return;
     running_ = true;
     processing_ = processWaiting || !retryIds.isEmpty();
+    if (processing_)
+        progress_->show();
+    else
+        progress_->hide();
     if (processWaiting)
         status_->setText(tr("Processing queued files…"));
     updateActions();
