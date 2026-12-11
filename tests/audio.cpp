@@ -670,6 +670,19 @@ bool exerciseAdditionalFormats(const QDir &root, const QString &program)
         if (properties.codec.isEmpty() || properties.sampleRate != 48000 || properties.channels != 2)
             return false;
     }
+
+    // A container with only video has no audio stream. The decoder must say
+    // so instead of leaving the caller to show an unexplained blank waveform.
+    const auto videoOnly = root.filePath(QStringLiteral("video-only.mp4"));
+    if (!ffmpeg(program, {QStringLiteral("-f"), QStringLiteral("lavfi"), QStringLiteral("-i"),
+                QStringLiteral("color=size=32x32:rate=4:duration=2"), QStringLiteral("-c:v"),
+                QStringLiteral("mpeg4"), QStringLiteral("-an"), QStringLiteral("-f"), QStringLiteral("mp4"), videoOnly}))
+        return false;
+    QString videoOnlyError;
+    if (somium::openAudio(videoOnly, videoOnlyError) || !videoOnlyError.contains(QStringLiteral("no audio track"))) {
+        qCritical().noquote() << videoOnly << videoOnlyError;
+        return false;
+    }
     return true;
 }
 

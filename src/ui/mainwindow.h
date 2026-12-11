@@ -120,6 +120,8 @@ private:
     void scheduleWaveformDetail();
     void startClipExport(bool slices, bool chooseFolder, quint64 dragRequest = 0);
     void updateTransport();
+    void showStatusError(const QString &message);
+    void clearStatusError();
     void configureTray();
     void syncTray();
     void updateTrayIcon();
@@ -323,6 +325,8 @@ private:
     bool volumeDirty_ = false;
     bool metadataExportPending_ = false;
     bool clipExportPending_ = false;
+    bool statusErrorShowing_ = false;
+    int pendingSeeks_ = 0;
 };
 
 } // namespace somium

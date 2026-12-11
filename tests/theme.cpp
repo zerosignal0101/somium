@@ -40,6 +40,18 @@ bool checkPalette(const QPalette &palette)
     return true;
 }
 
+bool readableStatusError(const QString &css)
+{
+    const auto block = css.indexOf(u"QStatusBar[status=\"error\"]"_s);
+    if (block < 0)
+        return false;
+    const auto property = css.indexOf(u"background-color:"_s, block);
+    const auto value = css.indexOf(u'#', property);
+    if (property < 0 || value < 0)
+        return false;
+    return contrast(QColor(css.mid(value, 7)), QColor(Qt::white)) >= 4.5;
+}
+
 } // namespace
 
 int main(int argc, char *argv[])
@@ -68,7 +80,8 @@ int main(int argc, char *argv[])
         return 1;
     const auto darkCss = themeStyleSheet(dark);
     if (darkCss.isEmpty() || darkCss.contains(u"gradient"_s, Qt::CaseInsensitive)
-        || !darkCss.contains(u"#14171c"_s, Qt::CaseInsensitive))
+        || !darkCss.contains(u"#14171c"_s, Qt::CaseInsensitive)
+        || !readableStatusError(darkCss) || !readableStatusError(themeStyleSheet(light)))
         return 1;
     const auto source = directory.filePath(u"custom.json"_s);
     auto bytes = QByteArrayLiteral(R"({

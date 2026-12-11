@@ -54,6 +54,7 @@ signals:
     void spectrumChanged(quint64 request, const SpectrumFrame &spectrum);
     void loudnessChanged(quint64 request, const LoudnessFrame &loudness);
     void started(quint64 request);
+    void seeked(quint64 request);
     void ended(quint64 request);
     void failed(quint64 request, const QString &error);
     void recordingFinishing();

@@ -419,6 +419,9 @@ QString themeStyleSheet(const ThemePack &theme)
     const auto accentText = contrastOn(t.accentPrimary);
     const auto audioText = contrastOn(t.accentAudio);
     const auto clipText = contrastOn(t.meterClip);
+    // The raw clip red leaves white text at about 4:1. Deepen it for the
+    // persistent error bar so the status text keeps a readable 7:1.
+    const auto statusErrorBg = blend(t.meterClip, QColor(0, 0, 0), t.dark ? 0.35 : 0.22);
     const auto chipBg = blend(t.bgElevated, t.accentPrimary, t.dark ? 0.22 : 0.14);
     const auto chipHover = blend(t.bgElevated, t.accentPrimary, t.dark ? 0.34 : 0.22);
     const auto scrollHandle = t.dark ? blend(t.borderStrong, t.textMuted, 0.35) : blend(t.borderStrong, t.textMuted, 0.25);
@@ -543,6 +546,14 @@ QStatusBar {
     color: @textSecondary;
     border-top: 1px solid @borderStrong;
     min-height: 24px;
+}
+QStatusBar[status="error"] {
+    background-color: @statusErrorBg;
+    color: #ffffff;
+    border-top: 1px solid @statusErrorBg;
+}
+QStatusBar[status="error"] QLabel, QStatusBar[status="error"] QToolButton {
+    color: #ffffff;
 }
 QStatusBar::item {
     border: none;
@@ -902,6 +913,7 @@ QToolTip {
         std::pair{QStringLiteral("@accentText"), hex(accentText)},
         std::pair{QStringLiteral("@audioText"), hex(audioText)},
         std::pair{QStringLiteral("@clipText"), hex(clipText)},
+        std::pair{QStringLiteral("@statusErrorBg"), hex(statusErrorBg)},
         std::pair{QStringLiteral("@chipBg"), hex(chipBg)},
         std::pair{QStringLiteral("@chipHover"), hex(chipHover)},
         std::pair{QStringLiteral("@scrollHandle"), hex(scrollHandle)},

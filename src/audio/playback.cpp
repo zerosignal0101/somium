@@ -207,8 +207,15 @@ public:
 
     void seek(qint64 position)
     {
-        if (!decoder_)
+        if (!decoder_) {
+            emit seeked(request_);
             return;
+        }
+        // Tell the window the seek is being handled before the output is
+        // rebuilt. Progress ticks queued for the old position arrive first and
+        // are discarded, so a click jumps the playhead immediately instead of
+        // letting a stale tick pull it back while a long file is decoded.
+        emit seeked(request_);
         const bool wasPaused = paused_;
         const auto frame = framesAt(qBound<qint64>(0, position, stream_.durationMs()), stream_);
         if (startOutput(frame, wasPaused))
@@ -340,6 +347,7 @@ signals:
     void spectrumChanged(quint64 request, const SpectrumFrame &spectrum);
     void loudnessChanged(quint64 request, const LoudnessFrame &loudness);
     void started(quint64 request);
+    void seeked(quint64 request);
     void ended(quint64 request);
     void failed(quint64 request, const QString &error);
     void recordingFinishing();
@@ -905,6 +913,13 @@ private:
         if (sourceFinished_ && queueFrames() == 0 && !repeats()) {
             output_->finish();
             if (output_->drained()) {
+                // A stream that opened but never produced a sample would
+                // otherwise look like a successful, silent end. Report it so
+                // the window can explain the empty waveform.
+                if (!reportedFirst_) {
+                    fail(tr("This file contains no playable audio samples."));
+                    return;
+                }
                 const auto duration = shotRange_.valid() ? millisecondsAt(repeatEnd(), stream_.rate) : stream_.durationMs();
                 if (loudness_)
                     emit loudnessChanged(request_, loudness_->finish());
@@ -1031,6 +1046,7 @@ PlaybackWorker *Playback::worker()
         connect(worker_, &PlaybackWorker::spectrumChanged, this, &Playback::spectrumChanged);
         connect(worker_, &PlaybackWorker::loudnessChanged, this, &Playback::loudnessChanged);
         connect(worker_, &PlaybackWorker::started, this, &Playback::started);
+        connect(worker_, &PlaybackWorker::seeked, this, &Playback::seeked);
         connect(worker_, &PlaybackWorker::ended, this, &Playback::ended);
         connect(worker_, &PlaybackWorker::failed, this, &Playback::failed);
         connect(worker_, &PlaybackWorker::recordingFinishing, this, &Playback::recordingFinishing);

@@ -751,6 +751,19 @@ void MainWindow::buildUi()
 {
     setWindowTitle(QApplication::applicationName());
     setWindowIcon(appIcon());
+    // Errors are persistent, but any later status message replaces them.
+    // Reset the red treatment when the bar leaves the error state, including
+    // when a timed message expires and clears itself.
+    connect(statusBar(), &QStatusBar::messageChanged, this, [this](const QString &) {
+        auto *bar = statusBar();
+        if (statusErrorShowing_ || bar->property("status").toString() != QStringLiteral("error"))
+            return;
+        bar->setProperty("status", {});
+        bar->setToolTip({});
+        bar->setAccessibleDescription({});
+        bar->style()->unpolish(bar);
+        bar->style()->polish(bar);
+    });
     auto *content = new QWidget(this);
     content->setProperty("surface", QStringLiteral("secondary"));
     auto *layout = new QVBoxLayout(content);
@@ -1607,8 +1620,10 @@ void MainWindow::buildTransport(QVBoxLayout *layout, QWidget *content)
     });
     connect(waveform_, &WaveformView::seekRequested, this, [this](qint64 position) {
         position_ = position;
-        if (activePlayback_)
+        if (activePlayback_) {
+            ++pendingSeeks_;
             playback_->seek(position);
+        }
         updateTransport();
     });
 
@@ -1769,8 +1784,12 @@ void MainWindow::buildTransport(QVBoxLayout *layout, QWidget *content)
         }
         files_->setPlayingPath(playingPath_);
     });
+    connect(playback_, &Playback::seeked, this, [this](quint64 request) {
+        if (request == playback_->request() && pendingSeeks_ > 0)
+            --pendingSeeks_;
+    });
     connect(playback_, &Playback::progress, this, [this](quint64 request, qint64 position, float, bool clipped) {
-        if (request != playback_->request())
+        if (request != playback_->request() || pendingSeeks_ > 0)
             return;
         position_ = position;
         if (clipped && isVisible())
@@ -1787,6 +1806,7 @@ void MainWindow::buildTransport(QVBoxLayout *layout, QWidget *content)
     });
     connect(playback_, &Playback::ended, this, [this](quint64 request) {
         if (request == playback_->request()) {
+            pendingSeeks_ = 0;
             const bool triggered = std::exchange(triggeredPlayback_, false);
             activePlayback_ = false;
             pausedPlayback_ = false;
@@ -1801,13 +1821,14 @@ void MainWindow::buildTransport(QVBoxLayout *layout, QWidget *content)
     });
     connect(playback_, &Playback::failed, this, [this](quint64 request, const QString &message) {
         if (request == playback_->request()) {
+            pendingSeeks_ = 0;
             triggeredPlayback_ = false;
             activePlayback_ = false;
             pausedPlayback_ = false;
             files_->setPlayingPath({});
             channelMeter_->reset();
             updateTransport();
-            statusBar()->showMessage(message, 6000);
+            showStatusError(message);
             if (!isVisible())
                 playback_->releaseIdle();
         }
@@ -2322,6 +2343,8 @@ void MainWindow::playSelection(bool restart)
 
 void MainWindow::audition(const QString &path, bool restart, std::optional<FrameRange> triggerRange)
 {
+    pendingSeeks_ = 0;
+    clearStatusError();
     if (globalMode_ && files_->indexForPath(path).data(FileModel::offlineRole).toBool()) {
         statusBar()->showMessage(tr("This file is offline."), 5000);
         return;
@@ -2388,6 +2411,7 @@ void MainWindow::togglePlayback()
 
 void MainWindow::stopPlayback()
 {
+    pendingSeeks_ = 0;
     triggeredPlayback_ = false;
     playback_->stop();
     spectrum_->setSpectrum({});
@@ -2695,6 +2719,44 @@ void MainWindow::updateTransport()
         refreshIcons();
         updateTrayIcon();
     }
+}
+
+void MainWindow::showStatusError(const QString &message)
+{
+    const auto detail = message.trimmed();
+    if (detail.isEmpty())
+        return;
+    auto *bar = statusBar();
+    statusErrorShowing_ = true;
+    bar->setProperty("status", QStringLiteral("error"));
+    // The bar is a single line, so keep the full detail in its tooltip while
+    // the visible text stays readable.
+    bar->setToolTip(detail);
+    bar->setAccessibleDescription(detail);
+    auto summary = detail;
+    summary.replace(u'\n', QStringLiteral(" — "));
+    bar->showMessage(summary, 0);
+    statusErrorShowing_ = false;
+    bar->style()->unpolish(bar);
+    bar->style()->polish(bar);
+}
+
+void MainWindow::clearStatusError()
+{
+    auto *bar = statusBar();
+    if (bar->property("status").toString() != QStringLiteral("error"))
+        return;
+    // Clear the text first; the message change would otherwise re-enter the
+    // reset below while the error property is still set.
+    statusErrorShowing_ = true;
+    bar->clearMessage();
+    statusErrorShowing_ = false;
+    bar->setProperty("status", {});
+    bar->setToolTip({});
+    bar->setAccessibleDescription({});
+    bar->style()->unpolish(bar);
+    bar->style()->polish(bar);
+    updateStatus();
 }
 
 void MainWindow::setClippedState(bool clipped)
@@ -4473,6 +4535,10 @@ void MainWindow::finishMetadataWrite()
 
 void MainWindow::updateStatus()
 {
+    // Routine counts and scan progress must not overwrite a playback error
+    // before the user has seen it. Auditioning a file clears the error.
+    if (statusBar()->property("status").toString() == QStringLiteral("error"))
+        return;
     if (scansPaused_) {
         statusBar()->showMessage(tr("Background scans paused"));
         updateTrayIcon();

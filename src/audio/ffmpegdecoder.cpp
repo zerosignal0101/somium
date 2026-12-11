@@ -61,6 +61,16 @@ int denyExternalInput(AVFormatContext *, AVIOContext **, const char *, int, AVDi
 
 QString describeError(int result)
 {
+    switch (result) {
+    case AVERROR_STREAM_NOT_FOUND:
+        return QCoreApplication::translate("AudioDecoder", "This file has no audio track.");
+    case AVERROR_DEMUXER_NOT_FOUND:
+        return QCoreApplication::translate("AudioDecoder", "This file's container format is not supported.");
+    case AVERROR_DECODER_NOT_FOUND:
+        return QCoreApplication::translate("AudioDecoder", "This file's audio codec is not supported.");
+    default:
+        break;
+    }
     char detail[AV_ERROR_MAX_STRING_SIZE] = {};
     av_strerror(result, detail, sizeof(detail));
     return QCoreApplication::translate("AudioDecoder", "Could not decode this audio file. %1")
@@ -273,8 +283,13 @@ public:
 
         info_.frames = input_->durationIn({1, info_.rate});
         const auto *container = input_->format->iformat->name;
-        fastSeek_ = input_->isContainer("mov") || av_match_name(container, "wav,flac,ogg,aiff,wv,ape");
-        info_.exactFrames = input_->declaredFrames > 0 || (stream.duration > 0 && fastSeek_);
+        const auto exactDuration = input_->isContainer("mov") || av_match_name(container, "wav,flac,ogg,aiff,wv,ape");
+        // MP3 is demuxed into fixed-size frames with valid timestamps, so a
+        // timestamp seek lands within a frame or two instead of decoding every
+        // sample from the last read position. Its duration is still only an
+        // estimate until the decoder reaches the end, so keep it inexact.
+        fastSeek_ = exactDuration || av_match_name(container, "mp3");
+        info_.exactFrames = input_->declaredFrames > 0 || (stream.duration > 0 && exactDuration);
         if (info_.frames <= 0 || info_.frames > std::numeric_limits<qint64>::max() / 2)
             return AVERROR_INVALIDDATA;
         return 0;
