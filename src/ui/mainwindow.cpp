@@ -818,9 +818,17 @@ void MainWindow::buildUi()
     nextPage_ = new QPushButton(tr("Next"), searchContainer);
     previousPage_->hide();
     nextPage_->hide();
+    // The filter field carries the stretch, so the row is anchored from the
+    // right and anything after Global keeps a fixed distance from the margin.
+    // The one command that swaps with the mode - "Dim" while filtering a
+    // folder, "Index Folders" while Global searches the index - therefore has
+    // to stand to Global's left; the field simply absorbs the difference in
+    // width. Placing the index command after Global moved the button itself
+    // and pulled Global over by its width, which read as the index button
+    // pushing the whole cluster sideways.
+    searchBar->addWidget(indexRoots_);
     for (auto *button : {dimMatches_, globalSearch_, previousPage_, nextPage_})
         searchBar->addWidget(button);
-    searchBar->addWidget(indexRoots_);
     searchBar->addWidget(clearSimilarity_);
     searchBar->addWidget(facetButton_);
     searchOuter->addLayout(searchBar);
