@@ -3,11 +3,13 @@
 #include "metadata/export.h"
 #include "platform/globalshortcut.h"
 #include "ui/metrics.h"
+#include "ui/typography.h"
 
 #ifdef SOMIUM_HAS_ASIO
 #include "audio/asiodrivers.h"
 #endif
 
+#include <QAbstractItemModel>
 #include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
@@ -18,25 +20,35 @@
 #include <QFileDialog>
 #include <QFontDatabase>
 #include <QFormLayout>
+#include <QFrame>
+#include <QGroupBox>
 #include <QGuiApplication>
 #include <QHash>
+#include <QHBoxLayout>
 #include <QHeaderView>
+#include <QIcon>
 #include <QKeySequenceEdit>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QLocale>
+#include <QMessageBox>
+#include <QPainter>
 #include <QPalette>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QSet>
 #include <QSignalBlocker>
+#include <QStyle>
 #include <QTableWidget>
 #include <QTabWidget>
+#include <QTimer>
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <functional>
 #include <numeric>
 
 namespace somium {
@@ -77,12 +89,87 @@ void addEncodingChoices(QComboBox &box)
     box.addItem(tr("Latin-1"), static_cast<int>(TagEncoding::Latin1));
 }
 
-bool reservedShortcut(QKeySequence key)
+// A sample of the file table drawn with the settings above it. It exists so a
+// font or density change can be judged in place instead of by saving, closing
+// the dialog, and reading the real table; the numerals share the numeric face
+// the table uses, and the CJK row goes through the same locale shaping.
+class TypographyPreview final : public QWidget
 {
-    return key == QKeySequence(Qt::Key_Tab) || key == QKeySequence(Qt::Key_Backtab)
-        || key == QKeySequence(Qt::Key_Up) || key == QKeySequence(Qt::Key_Down)
-        || QKeySequence::keyBindings(QKeySequence::SelectAll).contains(key);
-}
+public:
+    explicit TypographyPreview(QWidget *parent)
+        : QWidget(parent)
+        , typography_(font())
+    {
+        setProperty("surface", QStringLiteral("secondary"));
+        setAccessibleName(tr("Typography preview"));
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    }
+
+    void setSettings(const TypographyPreferences &settings)
+    {
+        typography_.apply(settings);
+        const int row = typography_.rowHeight(typography_.uiFont());
+        setFixedHeight(row * 4 + 20);
+        updateGeometry();
+        update();
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter painter(this);
+        const auto &ui = typography_.uiFont();
+        const auto &numeric = typography_.numericFont();
+        const QRect area = rect().adjusted(12, 10, -12, -10);
+        const int row = typography_.rowHeight(ui);
+        if (area.width() <= 0 || area.height() < row * 4)
+            return;
+
+        painter.setPen(palette().color(QPalette::Mid));
+        painter.drawLine(area.left(), area.top() + row, area.right(), area.top() + row);
+
+        const std::array widths{0.44, 0.14, 0.16, 0.26};
+        const auto cell = [&](int column) {
+            int left = area.left();
+            for (int index = 0; index < column; ++index)
+                left += int(area.width() * widths[index]);
+            return QRect(left + 4, 0, int(area.width() * widths[column]) - 8, row);
+        };
+
+        painter.setPen(palette().color(QPalette::PlaceholderText));
+        const QStringList headers{tr("Name"), tr("Duration"), tr("Rate"), tr("Description")};
+        for (int column = 0; column < 4; ++column) {
+            auto box = cell(column);
+            box.moveTop(area.top());
+            painter.setFont(ui);
+            typography_.drawLocalized(painter, box, headers.at(column), ui, Qt::AlignLeft | Qt::AlignVCenter);
+        }
+
+        const QList<std::array<QString, 4>> rows{{
+            {QStringLiteral("harbour-bell-01.wav"), QStringLiteral("00:00:12.480"),
+             QStringLiteral("48 000 Hz"), QStringLiteral("Stereo · 24-bit · near")},
+            {QStringLiteral("fog-horn_长尾.wav"), QStringLiteral("00:01:04.000"),
+             QStringLiteral("96 000 Hz"), QStringLiteral("Waterfront · distant take")},
+            {QStringLiteral("骨直关刃 かな 카나"), QStringLiteral("00:00:03.210"),
+             QStringLiteral("44 100 Hz"), QStringLiteral("CJK glyphs · locale shaping")},
+        }};
+        painter.setPen(palette().color(QPalette::Text));
+        for (int line = 0; line < int(rows.size()); ++line) {
+            const auto &values = rows.at(line);
+            for (int column = 0; column < 4; ++column) {
+                auto box = cell(column);
+                box.moveTop(area.top() + row * (line + 1));
+                painter.setFont(column == 1 || column == 2 ? numeric : ui);
+                typography_.drawLocalized(painter, box, values.at(column),
+                                          column == 1 || column == 2 ? numeric : ui,
+                                          Qt::AlignLeft | Qt::AlignVCenter);
+            }
+        }
+    }
+
+private:
+    Typography typography_;
+};
 
 constexpr auto batchFormats = {MetadataFormat::Tsv, MetadataFormat::Csv, MetadataFormat::Json, MetadataFormat::Markdown};
 
@@ -254,21 +341,9 @@ void editMetadataPresets(QWidget *parent, Preferences &preferences)
 
 } // namespace
 
-QList<QKeySequence> shortcutKeys(const ShortcutBinding &binding, const QHash<QString, QString> &overrides)
-{
-    const auto entry = overrides.constFind(binding.id);
-    if (entry == overrides.cend())
-        return binding.defaults;
-    if (entry->isEmpty())
-        return {};
-    const auto key = QKeySequence::fromString(*entry, QKeySequence::PortableText);
-    if (key.count() != 1 || key[0].key() == Qt::Key_unknown || reservedShortcut(key))
-        return binding.defaults;
-    return {key};
-}
-
 std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferences, const QString &directory,
-                                            const QList<ShortcutBinding> &bindings)
+                                            const QList<ShortcutBinding> &bindings, PreferencesPage page,
+                                            const std::function<bool(const Preferences &)> &apply)
 {
     QDialog dialog(parent);
     dialog.setWindowTitle(tr("Somium Preferences"));
@@ -367,7 +442,9 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
     fontSettings->addRow(tr("CJK glyphs"), language);
     fontSettings->addRow(tr("Font fallback order"), fallback);
     fontSettings->addRow(verbs);
-    tabs->addTab(fontsPage, tr("Typography"));
+    auto *preview = new TypographyPreview(fontsPage);
+    fontSettings->addRow(tr("Preview"), preview);
+    const int fontsTab = tabs->addTab(fontsPage, tr("Typography"));
 
     auto *metadataPage = new QWidget(tabs);
     auto *metadataSettings = new QFormLayout(metadataPage);
@@ -389,7 +466,7 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
     auto *metadataPresets = new QPushButton(tr("Metadata Export Presets…"), metadataPage);
     metadataSettings->addRow(metadataPresets);
     QObject::connect(metadataPresets, &QPushButton::clicked, metadataPage, [&] { editMetadataPresets(&dialog, preferences); });
-    tabs->addTab(metadataPage, tr("Metadata"));
+    const int metadataTab = tabs->addTab(metadataPage, tr("Metadata"));
 
     auto *playbackPage = new QWidget(tabs);
     auto *playbackSettings = new QFormLayout(playbackPage);
@@ -472,7 +549,7 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
     });
     playbackSettings->addRow(tr("MIDI SoundFont"), soundFont);
     playbackSettings->addRow(soundFontButtons);
-    tabs->addTab(playbackPage, tr("Playback"));
+    const int playbackTab = tabs->addTab(playbackPage, tr("Playback"));
 
     auto *shortcutPage = new QWidget(tabs);
     auto *shortcutLayout = new QVBoxLayout(shortcutPage);
@@ -562,13 +639,79 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
         desktop->setWordWrap(true);
         shortcutLayout->addWidget(desktop);
     }
-    auto *error = new QLabel(shortcutPage);
-    error->setTextFormat(Qt::PlainText);
-    error->setWordWrap(true);
-    error->setProperty("role", QStringLiteral("error"));
-    error->hide();
-    shortcutLayout->addWidget(error);
-    tabs->addTab(shortcutPage, tr("Shortcuts"));
+    const int shortcutsTab = tabs->addTab(shortcutPage, tr("Shortcuts"));
+
+    // Everything that used to live only behind View, Playback, Selection, the
+    // status-bar scan menu and the file menu is collected here as well, so the
+    // reader can find a setting without knowing which surface happens to own
+    // it. The menus keep their one-click items and link back to this page.
+    auto *workspacePage = new QWidget(tabs);
+    auto *workspaceLayout = new QVBoxLayout(workspacePage);
+    auto *windowBox = new QGroupBox(tr("Window"), workspacePage);
+    auto *windowForm = new QFormLayout(windowBox);
+    auto *borderless = new QCheckBox(tr("Borderless window"), windowBox);
+    borderless->setToolTip(tr("Hide the platform title bar and draw the frame edge and resize handles instead."));
+    auto *keepInTray = new QCheckBox(tr("Keep running in the tray"), windowBox);
+    keepInTray->setToolTip(tr("Closing the window hides it; Quit Completely ends the process."));
+    auto *escapeHides = new QCheckBox(tr("Escape hides the window"), windowBox);
+    windowForm->addRow(borderless);
+    windowForm->addRow(keepInTray);
+    windowForm->addRow(escapeHides);
+    workspaceLayout->addWidget(windowBox);
+
+    auto *layoutBox = new QGroupBox(tr("Layout"), workspacePage);
+    auto *layoutForm = new QFormLayout(layoutBox);
+    auto *foldersSidebar = new QCheckBox(tr("Folders sidebar"), layoutBox);
+    auto *separateChannels = new QCheckBox(tr("Separate waveform channels"), layoutBox);
+    layoutForm->addRow(foldersSidebar);
+    layoutForm->addRow(separateChannels);
+    workspaceLayout->addWidget(layoutBox);
+
+    auto *browsingBox = new QGroupBox(tr("Browsing and playback"), workspacePage);
+    auto *browsingForm = new QFormLayout(browsingBox);
+    auto *scanMode = new QComboBox(browsingBox);
+    scanMode->addItem(tr("Detail"), static_cast<int>(FolderScanMode::Detail));
+    scanMode->addItem(tr("Cache"), static_cast<int>(FolderScanMode::Cache));
+    scanMode->addItem(tr("Bullet"), static_cast<int>(FolderScanMode::Bullet));
+    scanMode->setToolTip(tr("Detail reads tags as rows appear, Cache reuses the folder snapshot, Bullet defers metadata."));
+    selectData(*scanMode, static_cast<int>(preferences.folderScanMode));
+    auto *throttle = new QCheckBox(tr("Throttle background scans"), browsingBox);
+    auto *doubleClick = new QCheckBox(tr("Double-click auditions"), browsingBox);
+    doubleClick->setToolTip(tr("When off, a double-click only selects; playback starts from the transport or the keyboard."));
+    auto *keepPosition = new QCheckBox(tr("Keep position when switching files"), browsingBox);
+    auto *afterTrack = new QComboBox(browsingBox);
+    for (const auto &[mode, label] : {std::pair{PlaybackMode::PlayOne, tr("Stop")},
+            std::pair{PlaybackMode::Sequential, tr("Play Next")},
+            std::pair{PlaybackMode::RepeatList, tr("Repeat List")},
+            std::pair{PlaybackMode::Shuffle, tr("Shuffle")}})
+        afterTrack->addItem(label, static_cast<int>(mode));
+    selectData(*afterTrack, static_cast<int>(preferences.playbackMode));
+    auto *snap = new QComboBox(browsingBox);
+    for (const auto &[mode, label] : {std::pair{WaveformSnap::Off, tr("Off")},
+            std::pair{WaveformSnap::ZeroCrossing, tr("Zero Crossing")},
+            std::pair{WaveformSnap::Transient, tr("Transient")}})
+        snap->addItem(label, static_cast<int>(mode));
+    selectData(*snap, static_cast<int>(preferences.waveformSnap));
+    auto *exportHeaders = new QCheckBox(tr("Include column headers when exporting metadata"), browsingBox);
+    borderless->setChecked(preferences.borderlessWindow);
+    keepInTray->setChecked(preferences.keepInTray);
+    escapeHides->setChecked(preferences.escapeHides);
+    foldersSidebar->setChecked(preferences.foldersSidebarVisible);
+    separateChannels->setChecked(preferences.separateWaveformChannels);
+    throttle->setChecked(preferences.throttleScans);
+    doubleClick->setChecked(preferences.doubleClickAuditions);
+    keepPosition->setChecked(preferences.keepPlaybackPosition);
+    exportHeaders->setChecked(preferences.metadataExportHeaders);
+    browsingForm->addRow(tr("Folder scan mode"), scanMode);
+    browsingForm->addRow(throttle);
+    browsingForm->addRow(doubleClick);
+    browsingForm->addRow(keepPosition);
+    browsingForm->addRow(tr("After a track ends"), afterTrack);
+    browsingForm->addRow(tr("Snap selection to"), snap);
+    browsingForm->addRow(exportHeaders);
+    workspaceLayout->addWidget(browsingBox);
+    workspaceLayout->addStretch(1);
+    const int workspaceTab = tabs->addTab(workspacePage, tr("Workspace"));
 
     auto *pathsPage = new QWidget(tabs);
     auto *pathsLayout = new QVBoxLayout(pathsPage);
@@ -617,44 +760,191 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
     pathsLayout->addWidget(pathError);
     const int pathTab = tabs->addTab(pathsPage, tr("Path Aliases"));
 
-    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel, &dialog);
-    QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
-    layout->addWidget(buttons);
+    // A dialog-level banner rather than a label on one page: a conflict blocks
+    // saving from any tab, so its reason and the way back to the field travel
+    // with the dialog instead of only appearing next to the field that caused
+    // it. The Shortcuts tab carries a count as well, so the cause is visible
+    // before the reader switches pages.
+    auto *conflictBanner = new QFrame(&dialog);
+    conflictBanner->setProperty("role", QStringLiteral("errorBanner"));
+    auto *bannerLayout = new QHBoxLayout(conflictBanner);
+    bannerLayout->setContentsMargins(10, 6, 6, 6);
+    bannerLayout->setSpacing(8);
+    auto *bannerText = new QLabel(conflictBanner);
+    bannerText->setTextFormat(Qt::PlainText);
+    bannerText->setWordWrap(true);
+    bannerText->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    bannerText->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    auto *review = new QPushButton(tr("Review"), conflictBanner);
+    review->setToolTip(tr("Show the conflicting fields on the Shortcuts page."));
+    bannerLayout->addWidget(bannerText, 1);
+    bannerLayout->addWidget(review, 0, Qt::AlignTop);
+    conflictBanner->hide();
+    layout->addWidget(conflictBanner);
 
-    const auto validateShortcuts = [&] {
-        QHash<QKeySequence, qsizetype> claimed;
-        QString problem;
-        for (qsizetype index = 0; index < bindings.size() && problem.isEmpty(); ++index) {
-            const auto &binding = bindings.at(index);
-            const auto customText = preferences.shortcuts.value(binding.id);
-            const auto customKey = QKeySequence::fromString(customText, QKeySequence::PortableText);
-            if (!customText.isEmpty() && reservedShortcut(customKey)) {
-                problem = tr("%1 uses a key reserved for navigation or selection.").arg(binding.label);
-                break;
-            }
-            for (const auto &key : shortcutKeys(binding, preferences.shortcuts)) {
-                const auto other = claimed.constFind(key);
-                if (other != claimed.cend() && *other != index) {
-                    problem = tr("%1 is assigned to both %2 and %3.")
-                        .arg(key.toString(QKeySequence::NativeText), bindings.at(*other).label, binding.label);
-                    break;
-                }
-                claimed.insert(key, index);
-            }
-        }
-        const auto recallKey = recall->keySequence();
-        if (problem.isEmpty() && recall->isEnabled() && !recallKey.isEmpty()) {
-            if (!GlobalShortcut::valid(recallKey)) {
-                problem = tr("For global recall, use Ctrl, Alt, or the system key with a letter, number, Space, or F1–F11.");
-            } else if (const auto other = claimed.constFind(recallKey); other != claimed.cend()) {
-                problem = tr("%1 is assigned to both global recall and %2.")
-                    .arg(recallKey.toString(QKeySequence::NativeText), bindings.at(*other).label);
-            }
-        }
-        error->setText(problem);
-        error->setVisible(!problem.isEmpty());
-        buttons->button(QDialogButtonBox::Save)->setEnabled(problem.isEmpty());
+    auto *footer = new QHBoxLayout;
+    auto *restoreAll = new QPushButton(tr("Restore All Defaults"), &dialog);
+    restoreAll->setToolTip(tr("Reset the typography, encoding, playback, workspace and shortcut settings. "
+                              "The theme, path aliases, export presets, indexed folders and favorites are kept."));
+    auto *appliedNote = new QLabel(&dialog);
+    appliedNote->setProperty("role", QStringLiteral("muted"));
+    appliedNote->hide();
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel, &dialog);
+    auto *applyButton = buttons->addButton(tr("Apply"), QDialogButtonBox::ApplyRole);
+    footer->addWidget(restoreAll);
+    footer->addSpacing(8);
+    footer->addWidget(appliedNote, 1);
+    footer->addWidget(buttons);
+    layout->addLayout(footer);
+    QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+
+    const auto previewSettings = [&] {
+        TypographyPreferences settings;
+        settings.family = family->currentData().toString();
+        settings.numericFamily = numeric->currentData().toString();
+        settings.weight = weight->currentData().toInt();
+        settings.pointSize = size->value() == size->minimum() ? 0 : qMax(6.0, std::round(size->value() * 2) / 2);
+        settings.density = static_cast<Density>(density->currentData().toInt());
+        settings.cjkLanguage = static_cast<CjkLanguage>(language->currentData().toInt());
+        for (int row = 0; row < fallback->count(); ++row)
+            settings.fallbackFamilies.append(fallback->item(row)->text());
+        return settings;
     };
+    const auto updatePreview = [&] { preview->setSettings(previewSettings()); };
+    QObject::connect(family, &QComboBox::currentIndexChanged, &dialog, updatePreview);
+    QObject::connect(numeric, &QComboBox::currentIndexChanged, &dialog, updatePreview);
+    QObject::connect(weight, &QComboBox::currentIndexChanged, &dialog, updatePreview);
+    QObject::connect(density, &QComboBox::currentIndexChanged, &dialog, updatePreview);
+    QObject::connect(language, &QComboBox::currentIndexChanged, &dialog, updatePreview);
+    QObject::connect(size, &QDoubleSpinBox::valueChanged, &dialog, updatePreview);
+    QObject::connect(fallback->model(), &QAbstractItemModel::rowsInserted, &dialog, updatePreview);
+    QObject::connect(fallback->model(), &QAbstractItemModel::rowsRemoved, &dialog, updatePreview);
+    QObject::connect(fallback->model(), &QAbstractItemModel::rowsMoved, &dialog, updatePreview);
+    updatePreview();
+
+    // Apply only acknowledges the write; the label fades back out so the footer
+    // keeps its height and does not shove the buttons around on each press.
+    QTimer appliedTimer(&dialog);
+    appliedTimer.setSingleShot(true);
+    appliedTimer.setInterval(1800);
+    QObject::connect(&appliedTimer, &QTimer::timeout, appliedNote, &QLabel::hide);
+
+    const auto collectPreferences = [&]() -> std::optional<Preferences> {
+        pathError->hide();
+        QList<PathAlias> aliases;
+        QSet<QString> names;
+        QSet<QString> windowsRoots;
+        QSet<QString> ubuntuRoots;
+        for (int row = 0; row < pathTable->rowCount(); ++row) {
+            PathAlias alias{pathTable->item(row, 0)->text().trimmed(), pathTable->item(row, 1)->text().trimmed(),
+                            pathTable->item(row, 2)->text().trimmed()};
+            alias.windowsRoot.replace(u'\\', u'/');
+            while (alias.windowsRoot.size() > 3 && alias.windowsRoot.endsWith(u'/'))
+                alias.windowsRoot.chop(1);
+            while (alias.ubuntuRoot.size() > 1 && alias.ubuntuRoot.endsWith(u'/'))
+                alias.ubuntuRoot.chop(1);
+            const auto nameKey = alias.name.toCaseFolded();
+            const auto windowsKey = alias.windowsRoot.toCaseFolded();
+            if (!validPathAlias(alias) || names.contains(nameKey) || windowsRoots.contains(windowsKey)
+                || ubuntuRoots.contains(alias.ubuntuRoot)) {
+                pathError->setText(tr("Row %1 needs a unique name and unique absolute roots, such as D:/Sounds and /media/Sounds.")
+                    .arg(row + 1));
+                pathError->show();
+                tabs->setCurrentIndex(pathTab);
+                pathTable->setCurrentCell(row, 0);
+                return std::nullopt;
+            }
+            names.insert(nameKey);
+            windowsRoots.insert(windowsKey);
+            ubuntuRoots.insert(alias.ubuntuRoot);
+            aliases.append(std::move(alias));
+        }
+
+        Preferences next = preferences;
+        next.pathAliases = std::move(aliases);
+#if defined(Q_OS_LINUX) || defined(Q_OS_WIN)
+        next.audioOutput.backend = static_cast<AudioBackend>(backend->currentData().toInt());
+#endif
+#ifdef Q_OS_LINUX
+        next.audioOutput.alsaPcm = pcm->text().trimmed();
+#endif
+#ifdef SOMIUM_HAS_ASIO
+        next.audioOutput.asioDriver = asioDriver->currentData().toString();
+#endif
+        if (recall->isEnabled())
+            next.recallShortcut = recall->keySequence().toString(QKeySequence::PortableText);
+        next.typography = previewSettings();
+        next.tagEncoding = static_cast<TagEncoding>(globalEncoding->currentData().toInt());
+        const int folderChoice = folderEncoding->currentData().toInt();
+        if (folderChoice < 0)
+            next.folderEncodings.remove(directory);
+        else
+            next.folderEncodings.insert(directory, static_cast<TagEncoding>(folderChoice));
+        next.borderlessWindow = borderless->isChecked();
+        next.keepInTray = keepInTray->isChecked();
+        next.escapeHides = escapeHides->isChecked();
+        next.foldersSidebarVisible = foldersSidebar->isChecked();
+        next.separateWaveformChannels = separateChannels->isChecked();
+        next.folderScanMode = static_cast<FolderScanMode>(scanMode->currentData().toInt());
+        next.throttleScans = throttle->isChecked();
+        next.doubleClickAuditions = doubleClick->isChecked();
+        next.keepPlaybackPosition = keepPosition->isChecked();
+        next.playbackMode = static_cast<PlaybackMode>(afterTrack->currentData().toInt());
+        next.waveformSnap = static_cast<WaveformSnap>(snap->currentData().toInt());
+        next.metadataExportHeaders = exportHeaders->isChecked();
+        return next;
+    };
+
+    QList<ShortcutProblem> problems;
+    QSet<QString> blockedBindings;
+    const auto warningIcon = dialog.style()->standardIcon(QStyle::SP_MessageBoxWarning);
+    const auto validateShortcuts = [&] {
+        problems = shortcutProblems(bindings, preferences.shortcuts, recall->keySequence(), recall->isEnabled());
+        const auto recallKey = recall->keySequence();
+        if (recall->isEnabled() && !recallKey.isEmpty() && !GlobalShortcut::valid(recallKey)) {
+            problems.append({ShortcutProblemKind::RecallDuplicate, recallKey, {},
+                             tr("For global recall, use Ctrl, Alt, or the system key with a letter, number, Space, or F1–F11.")});
+        }
+        QStringList messages;
+        blockedBindings.clear();
+        for (const auto &problem : std::as_const(problems)) {
+            messages.append(QStringLiteral("• ") + problem.message);
+            for (const auto &id : problem.bindingIds)
+                blockedBindings.insert(id);
+        }
+        bannerText->setText(messages.join(u'\n'));
+        bannerText->setToolTip(bannerText->text());
+        conflictBanner->setVisible(!problems.isEmpty());
+        const bool valid = problems.isEmpty();
+        buttons->button(QDialogButtonBox::Save)->setEnabled(valid);
+        applyButton->setEnabled(valid && bool(apply));
+        tabs->setTabText(shortcutsTab, valid ? tr("Shortcuts") : tr("Shortcuts (%1)").arg(problems.size()));
+        for (int row = 0; row < int(order.size()); ++row) {
+            const auto &binding = bindings.at(order.at(row));
+            auto *name = shortcutTable->item(row, 0);
+            if (!name)
+                continue;
+            const bool bad = blockedBindings.contains(binding.id);
+            name->setIcon(bad ? warningIcon : QIcon{});
+            name->setToolTip(bad ? tr("This command shares its key; change it or clear the field.") : QString{});
+        }
+    };
+    QObject::connect(review, &QPushButton::clicked, &dialog, [&] {
+        tabs->setCurrentIndex(shortcutsTab);
+        shortcutFilter->clear();
+        // Landing on the page is not enough when the field sits below the fold;
+        // bring the first conflicted command into view and put the cursor in
+        // its editor so the chord can be retyped straight away.
+        for (int row = 0; row < int(order.size()); ++row) {
+            if (!blockedBindings.contains(bindings.at(order.at(row)).id))
+                continue;
+            shortcutTable->scrollToItem(shortcutTable->item(row, 0));
+            shortcutTable->setCurrentCell(row, 1);
+            editors.at(order.at(row))->setFocus();
+            break;
+        }
+    });
+
     // Binding index of the row the user is working on, or -1 when the filter
     // hid everything. The field that has focus wins; otherwise the current row.
     int focusedRow = -1;
@@ -724,40 +1014,108 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
         updateRestore();
         validateShortcuts();
     });
-    QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, [&] {
-        QList<PathAlias> aliases;
-        QSet<QString> names;
-        QSet<QString> windowsRoots;
-        QSet<QString> ubuntuRoots;
-        for (int row = 0; row < pathTable->rowCount(); ++row) {
-            PathAlias alias{pathTable->item(row, 0)->text().trimmed(), pathTable->item(row, 1)->text().trimmed(),
-                            pathTable->item(row, 2)->text().trimmed()};
-            alias.windowsRoot.replace(u'\\', u'/');
-            while (alias.windowsRoot.size() > 3 && alias.windowsRoot.endsWith(u'/'))
-                alias.windowsRoot.chop(1);
-            while (alias.ubuntuRoot.size() > 1 && alias.ubuntuRoot.endsWith(u'/'))
-                alias.ubuntuRoot.chop(1);
-            const auto nameKey = alias.name.toCaseFolded();
-            const auto windowsKey = alias.windowsRoot.toCaseFolded();
-            if (!validPathAlias(alias) || names.contains(nameKey) || windowsRoots.contains(windowsKey)
-                || ubuntuRoots.contains(alias.ubuntuRoot)) {
-                pathError->setText(tr("Row %1 needs a unique name and unique absolute roots, such as D:/Sounds and /media/Sounds.")
-                    .arg(row + 1));
-                pathError->show();
-                tabs->setCurrentIndex(pathTab);
-                pathTable->setCurrentCell(row, 0);
-                return;
-            }
-            names.insert(nameKey);
-            windowsRoots.insert(windowsKey);
-            ubuntuRoots.insert(alias.ubuntuRoot);
-            aliases.append(std::move(alias));
+    QObject::connect(applyButton, &QPushButton::clicked, &dialog, [&] {
+        if (!problems.isEmpty()) {
+            tabs->setCurrentIndex(shortcutsTab);
+            return;
         }
-        preferences.pathAliases = std::move(aliases);
+        const auto next = collectPreferences();
+        if (!next)
+            return;
+        if (apply && !apply(*next)) {
+            bannerText->setText(tr("These settings could not be saved."));
+            conflictBanner->show();
+            return;
+        }
+        appliedNote->setText(tr("Applied."));
+        appliedNote->show();
+        appliedTimer.start();
+    });
+
+    QObject::connect(restoreAll, &QPushButton::clicked, &dialog, [&] {
+        QMessageBox box(&dialog);
+        box.setIcon(QMessageBox::Question);
+        box.setWindowTitle(tr("Restore All Defaults"));
+        box.setText(tr("Reset the typography, encoding, playback, workspace and shortcut settings? "
+                       "Path aliases, export presets, indexed folders, favorites and the theme are kept."));
+        auto *restoreButton = box.addButton(tr("Restore Defaults"), QMessageBox::DestructiveRole);
+        box.addButton(QMessageBox::Cancel);
+        box.exec();
+        if (box.clickedButton() != restoreButton)
+            return;
+        const Preferences defaults;
+        const std::array<QWidget *, 5> typographyControls{family, numeric, weight, density, language};
+        for (auto *control : typographyControls) {
+            const QSignalBlocker block(control);
+            static_cast<QComboBox *>(control)->setCurrentIndex(0);
+        }
+        {
+            const QSignalBlocker block(size);
+            size->setValue(size->minimum());
+        }
+        {
+            const QSignalBlocker block(fallback);
+            fallback->clear();
+        }
+        selectData(*density, static_cast<int>(defaults.typography.density));
+        selectData(*language, static_cast<int>(defaults.typography.cjkLanguage));
+        selectData(*globalEncoding, static_cast<int>(defaults.tagEncoding));
+        folderEncoding->setCurrentIndex(0);
+        globalEncoding->setCurrentIndex(globalEncoding->findData(static_cast<int>(defaults.tagEncoding)));
+#if defined(Q_OS_LINUX) || defined(Q_OS_WIN)
+        selectData(*backend, static_cast<int>(defaults.audioOutput.backend));
+#endif
+#ifdef Q_OS_LINUX
+        pcm->clear();
+#endif
+#ifdef SOMIUM_HAS_ASIO
+        selectData(*asioDriver, defaults.audioOutput.asioDriver);
+#endif
+        preferences.midiSoundFont.clear();
+        showSoundFont();
+        recall->clear();
+        preferences.shortcuts.clear();
+        for (qsizetype index = 0; index < bindings.size(); ++index) {
+            const QSignalBlocker block(editors.at(index));
+            editors.at(index)->setKeySequence(bindings.at(index).defaults.value(0));
+        }
+        borderless->setChecked(defaults.borderlessWindow);
+        keepInTray->setChecked(defaults.keepInTray);
+        escapeHides->setChecked(defaults.escapeHides);
+        foldersSidebar->setChecked(defaults.foldersSidebarVisible);
+        separateChannels->setChecked(defaults.separateWaveformChannels);
+        throttle->setChecked(defaults.throttleScans);
+        doubleClick->setChecked(defaults.doubleClickAuditions);
+        keepPosition->setChecked(defaults.keepPlaybackPosition);
+        exportHeaders->setChecked(defaults.metadataExportHeaders);
+        selectData(*scanMode, static_cast<int>(defaults.folderScanMode));
+        selectData(*afterTrack, static_cast<int>(defaults.playbackMode));
+        selectData(*snap, static_cast<int>(defaults.waveformSnap));
+        updatePreview();
+        updateRestore();
+        validateShortcuts();
+    });
+
+    std::optional<Preferences> collected;
+    QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, [&] {
+        if (!problems.isEmpty()) {
+            tabs->setCurrentIndex(shortcutsTab);
+            return;
+        }
+        auto next = collectPreferences();
+        if (!next)
+            return;
+        collected = std::move(next);
         dialog.accept();
     });
     updateRestore();
     validateShortcuts();
+    tabs->setCurrentIndex(page == PreferencesPage::Metadata ? metadataTab
+        : page == PreferencesPage::Playback ? playbackTab
+        : page == PreferencesPage::Shortcuts ? shortcutsTab
+        : page == PreferencesPage::Workspace ? workspaceTab
+        : page == PreferencesPage::PathAliases ? pathTab
+        : fontsTab);
 
     const bool accepted = dialog.exec() == QDialog::Accepted;
     // The relay captures locals declared after the dialog, so they are gone
@@ -765,37 +1123,9 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
     // (the focused editor clearing focus) would then read freed memory, which
     // crashed the process when the dialog closed with an editor still focused.
     QObject::disconnect(focusRelay);
-    if (!accepted)
+    if (!accepted || !collected)
         return {};
-#if defined(Q_OS_LINUX) || defined(Q_OS_WIN)
-    preferences.audioOutput.backend = static_cast<AudioBackend>(backend->currentData().toInt());
-#endif
-#ifdef Q_OS_LINUX
-    preferences.audioOutput.alsaPcm = pcm->text().trimmed();
-#endif
-#ifdef SOMIUM_HAS_ASIO
-    preferences.audioOutput.asioDriver = asioDriver->currentData().toString();
-#endif
-    if (recall->isEnabled())
-        preferences.recallShortcut = recall->keySequence().toString(QKeySequence::PortableText);
-
-    auto &typography = preferences.typography;
-    typography.family = family->currentData().toString();
-    typography.numericFamily = numeric->currentData().toString();
-    typography.weight = weight->currentData().toInt();
-    typography.pointSize = size->value() == size->minimum() ? 0 : qMax(6.0, std::round(size->value() * 2) / 2);
-    typography.density = static_cast<Density>(density->currentData().toInt());
-    typography.cjkLanguage = static_cast<CjkLanguage>(language->currentData().toInt());
-    typography.fallbackFamilies.clear();
-    for (int row = 0; row < fallback->count(); ++row)
-        typography.fallbackFamilies.append(fallback->item(row)->text());
-
-    preferences.tagEncoding = static_cast<TagEncoding>(globalEncoding->currentData().toInt());
-    const int folderChoice = folderEncoding->currentData().toInt();
-    if (folderChoice < 0)
-        preferences.folderEncodings.remove(directory);
-    else
-        preferences.folderEncodings.insert(directory, static_cast<TagEncoding>(folderChoice));
+    return collected;
     return preferences;
 }
 

@@ -75,6 +75,7 @@ qt_add_executable(somium WIN32
     src/ui/activitystatus.cpp
     src/ui/batchdock.cpp
     src/ui/channelmeter.cpp
+    src/ui/columnmanagerdialog.cpp
     src/ui/contenteditdialog.cpp
     src/ui/controlstyle.cpp
     src/ui/docktitlebar.cpp
@@ -88,6 +89,7 @@ qt_add_executable(somium WIN32
     src/ui/metadatadock.cpp
     src/ui/preferencesdialog.cpp
     src/ui/searchlineedit.cpp
+    src/ui/shortcutconflicts.cpp
     src/ui/spectrumview.cpp
     src/ui/textdelegate.cpp
     src/ui/theme.cpp
@@ -252,6 +254,12 @@ if(BUILD_TESTING)
     set_target_properties(somium_typography_test PROPERTIES CXX_EXTENSIONS OFF)
     target_link_libraries(somium_typography_test PRIVATE Qt6::Widgets harfbuzz::harfbuzz)
 
+    add_executable(somium_preferences_test tests/preferences.cpp src/ui/shortcutconflicts.cpp)
+    target_include_directories(somium_preferences_test PRIVATE src)
+    target_compile_features(somium_preferences_test PRIVATE cxx_std_20)
+    set_target_properties(somium_preferences_test PROPERTIES CXX_EXTENSIONS OFF)
+    target_link_libraries(somium_preferences_test PRIVATE Qt6::Gui)
+
     add_executable(somium_theme_test tests/theme.cpp src/ui/theme.cpp)
     target_include_directories(somium_theme_test PRIVATE src)
     target_compile_features(somium_theme_test PRIVATE cxx_std_20)
@@ -298,6 +306,7 @@ if(BUILD_TESTING)
     add_test(NAME app.bootstrap COMMAND somium --smoke-test)
     add_test(NAME app.lifecycle COMMAND somium_lifecycle_test $<TARGET_FILE:somium>)
     add_test(NAME app.typography COMMAND somium_typography_test "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/locale-font.b64")
+    add_test(NAME app.preferences COMMAND somium_preferences_test)
     add_test(NAME app.theme COMMAND somium_theme_test)
     add_test(NAME app.metadata COMMAND somium_metadata_test)
     add_test(NAME app.audio COMMAND somium_audio_test)
@@ -305,7 +314,7 @@ if(BUILD_TESTING)
         --ape-tracker "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/pulses.ape.b64")
     add_test(NAME app.search COMMAND somium_search_test)
     add_test(NAME app.batch COMMAND somium_batch_test)
-    set_tests_properties(app.bootstrap app.lifecycle app.typography app.theme app.metadata app.audio
+    set_tests_properties(app.bootstrap app.lifecycle app.typography app.preferences app.theme app.metadata app.audio
         app.media.ape_tracker app.search app.batch PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
         ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"

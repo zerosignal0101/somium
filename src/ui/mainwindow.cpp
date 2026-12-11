@@ -14,6 +14,7 @@
 #include "ui/activitystatus.h"
 #include "ui/batchdock.h"
 #include "ui/channelmeter.h"
+#include "ui/columnmanagerdialog.h"
 #include "ui/contenteditdialog.h"
 #include "ui/controlstyle.h"
 #include "ui/docktitlebar.h"
@@ -1789,6 +1790,29 @@ void MainWindow::buildUi()
         if (const auto path = selectedPath(); !path.isEmpty() && !table_->currentIndex().data(FileModel::offlineRole).toBool())
             showInFileManager(path, this);
     });
+    addFileShortcut(QStringLiteral("edit_tags"), tr("Edit User Tags"), QKeySequence(Qt::CTRL | Qt::Key_T), [this] {
+        QStringList paths;
+        for (const auto &file : selectedFiles())
+            paths.append(file.path);
+        if (!paths.isEmpty())
+            editUserTags(paths);
+    });
+    addFileShortcut(QStringLiteral("edit_metadata"), tr("Edit Embedded Metadata"),
+                    QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_M), [this] {
+        QStringList paths;
+        for (const auto &file : selectedFiles()) {
+            if (!file.offline)
+                paths.append(file.path);
+        }
+        if (!paths.isEmpty())
+            editEmbeddedMetadata(paths);
+    });
+    addFileShortcut(QStringLiteral("find_similar"), tr("Find Similar Sounds"),
+                    QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_S), [this] {
+        if (const auto path = selectedPath();
+            !path.isEmpty() && preferences_.indexAcoustics && !preferences_.indexRoots.isEmpty())
+            findSimilarSounds(path);
+    });
     browser->insertWidget(0, navigation);
     browser->addWidget(tablePane);
     browser->setStretchFactor(1, 1);
@@ -1903,7 +1927,7 @@ void MainWindow::buildUi()
         refresh();
     });
     bindShortcut(QStringLiteral("rescan"), rescan, {QKeySequence(Qt::CTRL | Qt::Key_F5)});
-    auto *preferences = fileMenu->addAction(tr("Preferences…"), this, &MainWindow::showPreferences);
+    auto *preferences = fileMenu->addAction(tr("Preferences…"), this, [this] { showPreferences(); });
     auto preferenceKeys = QKeySequence::keyBindings(QKeySequence::Preferences);
     if (preferenceKeys.isEmpty())
         preferenceKeys.append(QKeySequence(Qt::CTRL | Qt::Key_Comma));
@@ -1963,6 +1987,7 @@ void MainWindow::buildUi()
     auto *borderless = viewMenu->addAction(tr("Borderless Window"));
     borderless->setCheckable(true);
     borderless->setChecked(preferences_.borderlessWindow);
+    borderlessAction_ = borderless;
     connect(borderless, &QAction::toggled, this, [this](bool enabled) {
         setBorderlessWindow(enabled);
         preferences_.borderlessWindow = enabled;
@@ -1972,22 +1997,27 @@ void MainWindow::buildUi()
     auto *split = viewMenu->addAction(tr("Separate Waveform Channels"));
     split->setCheckable(true);
     split->setChecked(preferences_.separateWaveformChannels);
+    splitChannelsAction_ = split;
     connect(split, &QAction::toggled, this, [this](bool enabled) {
         preferences_.separateWaveformChannels = enabled;
         waveform_->setSeparateChannels(enabled);
         profile_.savePreferences(preferences_);
     });
-    auto *filter = viewMenu->addAction(tr("Filter Files"), this, [this] {
-        globalSearch_->setChecked(false);
-        search_->setFocus();
-    });
-    bindShortcut(QStringLiteral("filter"), filter, {QKeySequence::Find});
     foldersSidebarAction_ = viewMenu->addAction(tr("Folders Sidebar"));
     foldersSidebarAction_->setCheckable(true);
     foldersSidebarAction_->setChecked(preferences_.foldersSidebarVisible);
     bindShortcut(QStringLiteral("folders_sidebar"), foldersSidebarAction_,
         {QKeySequence(Qt::CTRL | Qt::Key_B)});
     connect(foldersSidebarAction_, &QAction::toggled, this, &MainWindow::setFolderSidebarVisible);
+    // The header strip gets a break between what the window looks like and what
+    // the table shows; a single fourteen-item run was read as one undivided
+    // wall of check marks.
+    viewMenu->addSeparator();
+    auto *filter = viewMenu->addAction(tr("Filter Files"), this, [this] {
+        globalSearch_->setChecked(false);
+        search_->setFocus();
+    });
+    bindShortcut(QStringLiteral("filter"), filter, {QKeySequence::Find});
     auto *global = viewMenu->addAction(tr("Search Indexed Folders"), this, [this] {
         globalSearch_->setChecked(true);
         search_->setFocus();
@@ -1996,6 +2026,7 @@ void MainWindow::buildUi()
         {QKeySequence(Qt::CTRL | Qt::Key_K), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_F)});
     auto *dim = viewMenu->addAction(tr("Toggle Dim Nonmatches"), dimMatches_, &QPushButton::click);
     bindShortcut(QStringLiteral("dim_nonmatches"), dim);
+    viewMenu->addSeparator();
     auto *showMetadata = new QAction(tr("Metadata"), this);
     showMetadata->setCheckable(true);
     addAction(showMetadata);
@@ -2004,14 +2035,18 @@ void MainWindow::buildUi()
     connect(showMetadata, &QAction::triggered, metadata_, &QDockWidget::setVisible);
     connect(metadata_, &QDockWidget::visibilityChanged, showMetadata, &QAction::setChecked);
     viewMenu->addAction(batch_->toggleViewAction());
+    viewMenu->addSeparator();
     auto *previousMarker = viewMenu->addAction(tr("Previous Marker"), this, [this] { waveform_->jumpToMarker(false); });
     bindShortcut(QStringLiteral("previous_marker"), previousMarker, {QKeySequence(Qt::ALT | Qt::Key_Left)});
     auto *nextMarker = viewMenu->addAction(tr("Next Marker"), this, [this] { waveform_->jumpToMarker(true); });
     bindShortcut(QStringLiteral("next_marker"), nextMarker, {QKeySequence(Qt::ALT | Qt::Key_Right)});
-    viewMenu->addAction(tr("Reset Waveform Zoom"), waveform_, &WaveformView::resetZoom);
+    auto *resetZoom = viewMenu->addAction(tr("Reset Waveform Zoom"), waveform_, &WaveformView::resetZoom);
+    bindShortcut(QStringLiteral("reset_zoom"), resetZoom, {QKeySequence(Qt::CTRL | Qt::Key_0)});
+    viewMenu->addSeparator();
     auto *resident = viewMenu->addAction(tr("Keep running in tray"));
     resident->setCheckable(true);
     resident->setChecked(preferences_.keepInTray);
+    trayAction_ = resident;
     connect(resident, &QAction::toggled, this, [this](bool checked) {
         preferences_.keepInTray = checked;
         syncTray();
@@ -2021,6 +2056,7 @@ void MainWindow::buildUi()
     auto *escapeHides = viewMenu->addAction(tr("Escape hides window"));
     escapeHides->setCheckable(true);
     escapeHides->setChecked(preferences_.escapeHides);
+    escapeHidesAction_ = escapeHides;
     connect(escapeHides, &QAction::toggled, this, [this](bool checked) {
         preferences_.escapeHides = checked;
         if (!profile_.savePreferences(preferences_))
@@ -2041,6 +2077,7 @@ void MainWindow::buildUi()
         auto *action = scanModes->addAction(label);
         scanMenu->addAction(action);
         action->setCheckable(true);
+        action->setData(static_cast<int>(mode));
         if (mode == preferences_.folderScanMode) {
             action->setChecked(true);
             scanMode->setText(label);
@@ -2081,13 +2118,18 @@ void MainWindow::buildUi()
     auto *throttleScans = scanMenu->addAction(tr("Throttle Background Scans"));
     throttleScans->setCheckable(true);
     throttleScans->setChecked(preferences_.throttleScans);
+    throttleScansAction_ = throttleScans;
     connect(throttleScans, &QAction::toggled, this, [this](bool enabled) {
         preferences_.throttleScans = enabled;
         throttleScans_->store(enabled, std::memory_order_relaxed);
         if (!profile_.savePreferences(preferences_))
             showStatusError(tr("Could not save preferences."));
     });
+    scanMenu->addSeparator();
+    scanMenu->addAction(tr("Folder Scan Settings…"), this,
+        [this] { showPreferences(PreferencesPage::Workspace); });
     scanMode->setMenu(scanMenu);
+    scanModeMenu_ = scanMenu;
     statusBar()->addPermanentWidget(scanMode);
     auto *escape = new QAction(tr("Hide to Tray"), this);
     addAction(escape);
@@ -2113,6 +2155,11 @@ void MainWindow::buildUi()
         });
     }
 
+    viewMenu->addSeparator();
+    auto *interfaceSettings = viewMenu->addAction(tr("Interface Settings…"), this,
+        [this] { showPreferences(PreferencesPage::Workspace); });
+    bindShortcut(QStringLiteral("interface_settings"), interfaceSettings);
+
     auto *playMenu = menuBar()->addMenu(tr("&Playback"));
     auto *playAction = new QAction(tr("Play or Pause"), this);
     // Transport keys stay available while a transport control has focus. Text
@@ -2130,6 +2177,7 @@ void MainWindow::buildUi()
     auto *doubleClick = playMenu->addAction(tr("Double-click to Audition"));
     doubleClick->setCheckable(true);
     doubleClick->setChecked(preferences_.doubleClickAuditions);
+    doubleClickAction_ = doubleClick;
     connect(doubleClick, &QAction::toggled, this, [this](bool enabled) {
         preferences_.doubleClickAuditions = enabled;
         profile_.savePreferences(preferences_);
@@ -2137,6 +2185,7 @@ void MainWindow::buildUi()
     auto *retainPosition = playMenu->addAction(tr("Keep Position when Switching Files"));
     retainPosition->setCheckable(true);
     retainPosition->setChecked(preferences_.keepPlaybackPosition);
+    keepPositionAction_ = retainPosition;
     connect(retainPosition, &QAction::toggled, this, [this](bool enabled) {
         preferences_.keepPlaybackPosition = enabled;
         profile_.savePreferences(preferences_);
@@ -2148,6 +2197,8 @@ void MainWindow::buildUi()
         modeGroup->addAction(action);
         action->setCheckable(true);
         action->setChecked(preferences_.playbackMode == mode);
+        action->setData(static_cast<int>(mode));
+        playbackModeActions_.append(action);
         connect(action, &QAction::triggered, this, [this, mode] {
             preferences_.playbackMode = mode;
             profile_.savePreferences(preferences_);
@@ -2157,11 +2208,18 @@ void MainWindow::buildUi()
     modeOption(tr("Play Next"), PlaybackMode::Sequential);
     modeOption(tr("Repeat List"), PlaybackMode::RepeatList);
     modeOption(tr("Shuffle"), PlaybackMode::Shuffle);
+    playMenu->addSeparator();
+    auto *playbackSettings = playMenu->addAction(tr("Playback Settings…"), this,
+        [this] { showPreferences(PreferencesPage::Playback); });
+    bindShortcut(QStringLiteral("playback_settings"), playbackSettings);
 
     auto *selectionMenu = menuBar()->addMenu(tr("&Selection"));
     auto *restoreRange = selectionMenu->addAction(tr("Restore Previous Selection"), waveform_, &WaveformView::restoreSelection);
+    bindShortcut(QStringLiteral("restore_selection"), restoreRange);
     auto *clearRange = selectionMenu->addAction(tr("Clear Selection"), waveform_, &WaveformView::clearSelection);
+    bindShortcut(QStringLiteral("clear_selection"), clearRange);
     auto *removeSlice = selectionMenu->addAction(tr("Remove Slice at Playhead"), waveform_, &WaveformView::removeSliceNearPlayhead);
+    bindShortcut(QStringLiteral("remove_slice"), removeSlice);
     auto *clearSlices = selectionMenu->addAction(tr("Clear Temporary Slices"), this, [this] {
         const auto count = waveform_->sliceRanges().size();
         if (count < 2)
@@ -2180,6 +2238,7 @@ void MainWindow::buildUi()
     bindShortcut(QStringLiteral("instant_mapping"), mapping);
     auto *playOnce = selectionMenu->addAction(tr("Play Selection Once"), this, &MainWindow::playSelectionOnce);
     bindShortcut(QStringLiteral("play_selection_once"), playOnce, {QKeySequence(Qt::SHIFT | Qt::Key_Space)});
+    selectionMenu->addSeparator();
     auto *loopRange = selectionMenu->addAction(tr("Loop Selection"), this, [this] {
         const auto range = waveform_->selection();
         if (!range.valid() || playingPath_.isEmpty())
@@ -2192,15 +2251,20 @@ void MainWindow::buildUi()
         else if (pausedPlayback_)
             togglePlayback();
     });
+    bindShortcut(QStringLiteral("loop_selection"), loopRange, {QKeySequence(Qt::SHIFT | Qt::Key_L)});
     auto *loopStart = selectionMenu->addAction(tr("Set Loop Start (A)"), this, &MainWindow::setLoopStartHere);
     bindShortcut(QStringLiteral("loop_start"), loopStart, {QKeySequence(Qt::Key_A)});
     auto *loopEnd = selectionMenu->addAction(tr("Set Loop End (B)"), this, &MainWindow::setLoopEndHere);
     bindShortcut(QStringLiteral("loop_end"), loopEnd, {QKeySequence(Qt::Key_B)});
-    selectionMenu->addAction(tr("Clear Loop Region"), this, &MainWindow::clearLoopRegion);
+    auto *clearLoop = selectionMenu->addAction(tr("Clear Loop Region"), this, &MainWindow::clearLoopRegion);
+    bindShortcut(QStringLiteral("clear_loop"), clearLoop);
     selectionMenu->addSeparator();
     auto *crop = selectionMenu->addAction(tr("Quick Crop"), this, [this] { startClipExport(false, false); });
+    bindShortcut(QStringLiteral("quick_crop"), crop, {QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_E)});
     auto *cropTo = selectionMenu->addAction(tr("Quick Crop to Folder…"), this, [this] { startClipExport(false, true); });
+    bindShortcut(QStringLiteral("quick_crop_to"), cropTo);
     auto *exportSlices = selectionMenu->addAction(tr("Export All Slices"), this, [this] { startClipExport(true, false); });
+    bindShortcut(QStringLiteral("export_slices"), exportSlices);
     auto *snapMenu = selectionMenu->addMenu(tr("Snap to"));
     auto *snapGroup = new QActionGroup(this);
     const auto addSnap = [this, snapMenu, snapGroup](const QString &label, WaveformSnap mode) {
@@ -2208,6 +2272,8 @@ void MainWindow::buildUi()
         snapGroup->addAction(action);
         action->setCheckable(true);
         action->setChecked(preferences_.waveformSnap == mode);
+        action->setData(static_cast<int>(mode));
+        snapActions_.append(action);
         connect(action, &QAction::triggered, this, [this, mode] {
             preferences_.waveformSnap = mode;
             waveform_->setSnap(mode);
@@ -2218,6 +2284,7 @@ void MainWindow::buildUi()
     addSnap(tr("Off"), WaveformSnap::Off);
     addSnap(tr("Zero Crossing"), WaveformSnap::ZeroCrossing);
     addSnap(tr("Transient"), WaveformSnap::Transient);
+    selectionMenu->addSeparator();
     selectionMenu->addAction(tr("WAV Export Preset…"), this, [this] {
         const auto preset = editClipPreset(this, preferences_.clipPreset);
         if (preset && *preset != preferences_.clipPreset) {
@@ -2226,6 +2293,9 @@ void MainWindow::buildUi()
                 showStatusError(tr("Could not save preferences."));
         }
     });
+    selectionMenu->addSeparator();
+    selectionMenu->addAction(tr("Selection Settings…"), this,
+        [this] { showPreferences(PreferencesPage::Workspace); });
     connect(selectionMenu, &QMenu::aboutToShow, this, [=, this] {
         const bool hasRange = waveform_->selection().valid();
         const bool hasSlices = !waveform_->sliceRanges().isEmpty();
@@ -2990,8 +3060,13 @@ void MainWindow::buildRecordingControls(QHBoxLayout *controls, QWidget *content)
     auto *button = recordButton_;
     button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     button->setProperty("accentRole", QStringLiteral("danger"));
-    recordPlayback_ = new QAction(tr("Rec"), button);
+    recordPlayback_ = new QAction(tr("Record Playback"), button);
     recordPlayback_->setToolTip(tr("Record Playback"));
+    bindShortcut(QStringLiteral("record_playback"), recordPlayback_, {QKeySequence(Qt::CTRL | Qt::Key_R)});
+    // The button only holds the action; adding it to the window is what gives
+    // the chord a window-wide context to fire in.
+    recordPlayback_->setShortcutContext(Qt::WindowShortcut);
+    addAction(recordPlayback_);
     button->setDefaultAction(recordPlayback_);
     button->setPopupMode(QToolButton::MenuButtonPopup);
     auto *menu = new QMenu(button);
@@ -4336,28 +4411,41 @@ void MainWindow::bindShortcut(const QString &id, QAction *action, const QList<QK
     action->setShortcuts(shortcutKeys(binding, preferences_.shortcuts));
 }
 
-void MainWindow::showPreferences()
+void MainWindow::showPreferences(PreferencesPage page)
 {
-    auto updated = editPreferences(this, preferences_, session_.directory, shortcutBindings_);
-    if (!updated)
-        return;
-    const bool changedRecallShortcut = updated->recallShortcut != preferences_.recallShortcut;
-    if (changedRecallShortcut && !applyRecallShortcut(updated->recallShortcut)) {
-        updated->recallShortcut = preferences_.recallShortcut;
+    // Apply keeps the dialog open; Save closes it. Both call the same path, so
+    // a setting applied from the dialog lands exactly where its menu item
+    // would have put it; the second call after Apply only sees differences and
+    // leaves the index and the audio output alone.
+    auto updated = editPreferences(this, preferences_, session_.directory, shortcutBindings_, page,
+                                   [this](const Preferences &candidate) { return applyPreferences(candidate); });
+    if (updated)
+        applyPreferences(*updated);
+}
+
+bool MainWindow::applyPreferences(const Preferences &candidate)
+{
+    Preferences next = candidate;
+    const bool changedRecallShortcut = next.recallShortcut != preferences_.recallShortcut;
+    if (changedRecallShortcut && !applyRecallShortcut(next.recallShortcut)) {
+        applyRecallShortcut(preferences_.recallShortcut);
         QMessageBox::warning(this, tr("Global Recall Shortcut"),
             tr("The desktop could not register this shortcut. Choose a different key combination."));
+        return false;
     }
-    if (!profile_.savePreferences(*updated)) {
-        if (updated->recallShortcut != preferences_.recallShortcut)
+    if (!profile_.savePreferences(next)) {
+        if (next.recallShortcut != preferences_.recallShortcut)
             applyRecallShortcut(preferences_.recallShortcut);
         showStatusError(tr("Could not save preferences."));
-        return;
+        return false;
     }
-    const bool changedEncoding = updated->tagEncoding != preferences_.tagEncoding
-        || updated->folderEncodings != preferences_.folderEncodings
-        || updated->typography.cjkLanguage != preferences_.typography.cjkLanguage;
-    const bool changedSoundFont = updated->midiSoundFont != preferences_.midiSoundFont;
-    preferences_ = std::move(*updated);
+
+    const Preferences previous = preferences_;
+    const bool changedEncoding = next.tagEncoding != previous.tagEncoding
+        || next.folderEncodings != previous.folderEncodings
+        || next.typography.cjkLanguage != previous.typography.cjkLanguage;
+    const bool changedSoundFont = next.midiSoundFont != previous.midiSoundFont;
+    preferences_ = std::move(next);
     playback_->setOutputSettings(preferences_.audioOutput);
     if (changedSoundFont) {
         setMidiSoundFontPath(preferences_.midiSoundFont);
@@ -4386,6 +4474,73 @@ void MainWindow::showPreferences()
     if ((changedEncoding || (changedSoundFont && preferences_.indexAcoustics))
         && indexQueried_ && !preferences_.indexRoots.isEmpty())
         rebuildIndex();
+
+    // Settings that own a widget or a worker rather than only a menu check.
+    if (preferences_.borderlessWindow != previous.borderlessWindow)
+        setBorderlessWindow(preferences_.borderlessWindow);
+    if (preferences_.separateWaveformChannels != previous.separateWaveformChannels)
+        waveform_->setSeparateChannels(preferences_.separateWaveformChannels);
+    if (preferences_.foldersSidebarVisible != previous.foldersSidebarVisible)
+        setFolderSidebarVisible(preferences_.foldersSidebarVisible);
+    if (preferences_.keepInTray != previous.keepInTray)
+        syncTray();
+    if (preferences_.waveformSnap != previous.waveformSnap) {
+        waveform_->setSnap(preferences_.waveformSnap);
+        snappedPoints_.cancel();
+    }
+    throttleScans_->store(preferences_.throttleScans, std::memory_order_relaxed);
+    if (preferences_.folderScanMode != previous.folderScanMode && scanModeMenu_) {
+        // The status-bar menu and its button label are the other half of this
+        // setting; without them the dialog would change the scan behaviour while
+        // the corner still named the old mode.
+        for (auto *action : scanModeMenu_->actions()) {
+            if (action->isSeparator() || action->data().isNull())
+                continue;
+            const bool active = action->data().toInt() == static_cast<int>(preferences_.folderScanMode);
+            const QSignalBlocker blocked(action);
+            action->setChecked(active);
+            if (active && scanModeButton_)
+                scanModeButton_->setText(action->text());
+        }
+    }
+    if (preferences_.folderScanMode != previous.folderScanMode && !openingFiles_) {
+        refreshIcons();
+        if (!globalMode_)
+            filtered_->setSearchMetadata({});
+        else
+            savedFolder_.metadata.clear();
+        browseFolder();
+    }
+    syncPreferenceActions();
+    return true;
+}
+
+void MainWindow::syncPreferenceActions()
+{
+    // The menus stay authoritative for one-click toggles; after the dialog
+    // writes the same fields these items must show where they now stand. The
+    // blocker keeps the toggled handlers from writing the settings back.
+    const auto sync = [](QAction *action, bool checked) {
+        if (!action || action->isChecked() == checked)
+            return;
+        const QSignalBlocker blocked(action);
+        action->setChecked(checked);
+    };
+    sync(borderlessAction_, preferences_.borderlessWindow);
+    sync(splitChannelsAction_, preferences_.separateWaveformChannels);
+    sync(trayAction_, preferences_.keepInTray);
+    sync(escapeHidesAction_, preferences_.escapeHides);
+    sync(doubleClickAction_, preferences_.doubleClickAuditions);
+    sync(keepPositionAction_, preferences_.keepPlaybackPosition);
+    sync(throttleScansAction_, preferences_.throttleScans);
+    const auto syncChoice = [](const QList<QAction *> &actions, int value) {
+        for (auto *action : actions) {
+            const QSignalBlocker blocked(action);
+            action->setChecked(action->data().toInt() == value);
+        }
+    };
+    syncChoice(playbackModeActions_, static_cast<int>(preferences_.playbackMode));
+    syncChoice(snapActions_, static_cast<int>(preferences_.waveformSnap));
 }
 
 void MainWindow::updateMetadata()
@@ -5507,30 +5662,33 @@ void MainWindow::showFileMenu(const QPoint &position)
             startMetadataExport({file}, format, MetadataScope::FullFile, false);
         });
     }
+    // One level below the file menu, not two: the scope is spelled out in each
+    // label instead of hidden behind another submenu, so a copy format is one
+    // click from the menu that opens it.
     const auto addBatchOptions = [this, &selection](QMenu *submenu, bool toFile) {
         submenu->setEnabled(!selection.isEmpty());
-        for (auto scope : {MetadataScope::VisibleColumns, MetadataScope::Technical}) {
-            auto *fields = submenu->addMenu(scope == MetadataScope::VisibleColumns ? tr("Visible Columns") : tr("Technical Fields"));
-            for (const auto format : {MetadataFormat::Tsv, MetadataFormat::Csv, MetadataFormat::Json, MetadataFormat::Markdown}) {
-                fields->addAction(metadataFormatName(format), this, [this, &selection, format, scope, toFile] {
-                    startMetadataExport(selection, format, scope, toFile);
-                });
-            }
-        }
+        const auto add = [&](const QString &label, MetadataFormat format, MetadataScope scope) {
+            submenu->addAction(label, this, [this, &selection, format, scope, toFile] {
+                startMetadataExport(selection, format, scope, toFile);
+            });
+        };
+        for (const auto format : {MetadataFormat::Tsv, MetadataFormat::Csv, MetadataFormat::Json, MetadataFormat::Markdown})
+            add(tr("%1 · Visible Columns").arg(metadataFormatName(format)), format, MetadataScope::VisibleColumns);
+        submenu->addSeparator();
+        for (const auto format : {MetadataFormat::Tsv, MetadataFormat::Csv, MetadataFormat::Json, MetadataFormat::Markdown})
+            add(tr("%1 · Technical Fields").arg(metadataFormatName(format)), format, MetadataScope::Technical);
+        submenu->addSeparator();
+        for (const auto format : {MetadataFormat::Paths, MetadataFormat::Names})
+            add(metadataFormatName(format), format, MetadataScope::VisibleColumns);
         if (!preferences_.metadataExportPresets.isEmpty()) {
-            auto *presets = submenu->addMenu(tr("Saved Presets"));
+            submenu->addSeparator();
             for (const auto &preset : preferences_.metadataExportPresets) {
-                auto title = preset.name;
+                auto title = tr("Preset · %1").arg(preset.name);
                 title.replace(u'&', QStringLiteral("&&"));
-                presets->addAction(title, this, [this, &selection, preset, toFile] {
+                submenu->addAction(title, this, [this, &selection, preset, toFile] {
                     startPresetMetadataExport(selection, preset, toFile);
                 });
             }
-        }
-        for (const auto format : {MetadataFormat::Paths, MetadataFormat::Names}) {
-            submenu->addAction(metadataFormatName(format), this, [this, &selection, format, toFile] {
-                startMetadataExport(selection, format, MetadataScope::VisibleColumns, toFile);
-            });
         }
     };
     addBatchOptions(menu.addMenu(tr("Batch Copy Metadata")), false);
@@ -5774,66 +5932,80 @@ void MainWindow::findSimilarSounds(const QString &path)
     applySearchText();
 }
 
+namespace {
+
+// The column groups the header menu and the column manager both present. Kept
+// in one place so a field added to the model cannot appear in one surface and
+// go missing from the other.
+QList<std::pair<QString, QList<int>>> fileColumnGroups()
+{
+    return {
+        {MainWindow::tr("Standard"), {FileModel::Name, FileModel::Description, FileModel::Comment,
+                                      FileModel::Software}},
+        {MainWindow::tr("Number"), {FileModel::TrackNumber, FileModel::DiscNumber, FileModel::BeatCount}},
+        {MainWindow::tr("Title"), {FileModel::Title, FileModel::Subtitle, FileModel::OriginalTitle}},
+        {MainWindow::tr("Artist"), {FileModel::Artist, FileModel::AlbumArtist, FileModel::Composer,
+                                    FileModel::Lyricist, FileModel::Engineer}},
+        {MainWindow::tr("Album"), {FileModel::Album, FileModel::OriginalAlbum, FileModel::Library}},
+        {MainWindow::tr("Category"), {FileModel::Genre, FileModel::Category, FileModel::Subcategory,
+                                      FileModel::Keywords, FileModel::Subject, FileModel::FxName,
+                                      FileModel::Source}},
+        {MainWindow::tr("File"), {FileModel::Size, FileModel::Extension}},
+        {MainWindow::tr("Path"), {FileModel::Parent, FileModel::Path}},
+        {MainWindow::tr("Audio Attributes"), {FileModel::Duration, FileModel::SampleRate, FileModel::Channels,
+                                              FileModel::BitDepth, FileModel::Codec, FileModel::ChannelLayout,
+                                              FileModel::Bitrate, FileModel::Lossless, FileModel::LoopType}},
+        {MainWindow::tr("Music Attributes"), {FileModel::Bpm, FileModel::MusicalKey, FileModel::Scale,
+                                              FileModel::RootNote, FileModel::TimeSignature}},
+        {MainWindow::tr("Date and Time"), {FileModel::Date, FileModel::Year, FileModel::Modified}},
+        {MainWindow::tr("BWF/iXML/CART"), {FileModel::Originator, FileModel::OriginatorReference,
+                                          FileModel::OriginationDate, FileModel::OriginationTime,
+                                          FileModel::TimeReference, FileModel::BwfVersion, FileModel::Umid,
+                                          FileModel::CodingHistory, FileModel::Project, FileModel::Scene,
+                                          FileModel::Take, FileModel::Tape, FileModel::IxmlNote,
+                                          FileModel::MasterSpeed, FileModel::TimecodeRate,
+                                          FileModel::TimecodeFlag, FileModel::IxmlVersion,
+                                          FileModel::BwfUid, FileModel::FamilyUid, FileModel::Ubits,
+                                          FileModel::LocationType, FileModel::LocationTime,
+                                          FileModel::TakeType}},
+        {MainWindow::tr("Recording"), {FileModel::Microphone}},
+        {MainWindow::tr("Origin"), {FileModel::Publisher, FileModel::Copyright, FileModel::Manufacturer,
+                                    FileModel::Designer, FileModel::ArchivalLocation, FileModel::Commissioned}},
+        {MainWindow::tr("Statistics"), {FileModel::IntegratedLoudness, FileModel::LoudnessRange,
+                                        FileModel::MaxTruePeak, FileModel::MaxMomentaryLoudness,
+                                        FileModel::MaxShortTermLoudness, FileModel::ReplayGainTrackGain,
+                                        FileModel::ReplayGainTrackPeak, FileModel::ReplayGainAlbumGain,
+                                        FileModel::ReplayGainAlbumPeak, FileModel::ReplayGainReferenceLoudness,
+                                        FileModel::R128TrackGain, FileModel::R128AlbumGain}},
+        {MainWindow::tr("Expert"), {FileModel::Markers, FileModel::MidiFormat, FileModel::MidiTracks,
+                                     FileModel::MidiTrackDetails}},
+    };
+}
+
+} // namespace
+
 void MainWindow::showColumnMenu(const QPoint &position)
 {
     auto *header = table_->horizontalHeader();
     QMenu menu(header);
-    const auto addColumnAction = [this](QMenu *target, int column) {
-        auto *action = target->addAction(files_->headerData(column, Qt::Horizontal, Qt::DisplayRole).toString());
-        action->setCheckable(true);
-        action->setChecked(!table_->isColumnHidden(column));
-        connect(action, &QAction::toggled, this, [this, column](bool visible) {
-            table_->setColumnHidden(column, !visible);
-            columnSave_->start();
-            if (visible && column >= FileModel::Duration)
-                inspectFilterMetadata();
-        });
-    };
-    const std::array groups{
-        std::pair{tr("Standard"), QList<int>{FileModel::Name, FileModel::Description, FileModel::Comment,
-                                             FileModel::Software}},
-        std::pair{tr("Number"), QList<int>{FileModel::TrackNumber, FileModel::DiscNumber, FileModel::BeatCount}},
-        std::pair{tr("Title"), QList<int>{FileModel::Title, FileModel::Subtitle, FileModel::OriginalTitle}},
-        std::pair{tr("Artist"), QList<int>{FileModel::Artist, FileModel::AlbumArtist, FileModel::Composer,
-                                           FileModel::Lyricist, FileModel::Engineer}},
-        std::pair{tr("Album"), QList<int>{FileModel::Album, FileModel::OriginalAlbum, FileModel::Library}},
-        std::pair{tr("Category"), QList<int>{FileModel::Genre, FileModel::Category, FileModel::Subcategory,
-                                             FileModel::Keywords, FileModel::Subject, FileModel::FxName,
-                                             FileModel::Source}},
-        std::pair{tr("File"), QList<int>{FileModel::Size, FileModel::Extension}},
-        std::pair{tr("Path"), QList<int>{FileModel::Parent, FileModel::Path}},
-        std::pair{tr("Audio Attributes"), QList<int>{FileModel::Duration, FileModel::SampleRate, FileModel::Channels,
-                                                     FileModel::BitDepth, FileModel::Codec, FileModel::ChannelLayout,
-                                                     FileModel::Bitrate, FileModel::Lossless, FileModel::LoopType}},
-        std::pair{tr("Music Attributes"), QList<int>{FileModel::Bpm, FileModel::MusicalKey, FileModel::Scale,
-                                                     FileModel::RootNote, FileModel::TimeSignature}},
-        std::pair{tr("Date and Time"), QList<int>{FileModel::Date, FileModel::Year, FileModel::Modified}},
-        std::pair{tr("BWF/iXML/CART"), QList<int>{FileModel::Originator, FileModel::OriginatorReference,
-                                                  FileModel::OriginationDate, FileModel::OriginationTime,
-                                                  FileModel::TimeReference, FileModel::BwfVersion, FileModel::Umid,
-                                                  FileModel::CodingHistory, FileModel::Project, FileModel::Scene,
-                                                  FileModel::Take, FileModel::Tape, FileModel::IxmlNote,
-                                                  FileModel::MasterSpeed, FileModel::TimecodeRate,
-                                                  FileModel::TimecodeFlag, FileModel::IxmlVersion,
-                                                  FileModel::BwfUid, FileModel::FamilyUid, FileModel::Ubits,
-                                                  FileModel::LocationType, FileModel::LocationTime,
-                                                  FileModel::TakeType}},
-        std::pair{tr("Recording"), QList<int>{FileModel::Microphone}},
-        std::pair{tr("Origin"), QList<int>{FileModel::Publisher, FileModel::Copyright, FileModel::Manufacturer,
-                                           FileModel::Designer, FileModel::ArchivalLocation, FileModel::Commissioned}},
-        std::pair{tr("Statistics"), QList<int>{FileModel::IntegratedLoudness, FileModel::LoudnessRange,
-                                               FileModel::MaxTruePeak, FileModel::MaxMomentaryLoudness,
-                                               FileModel::MaxShortTermLoudness, FileModel::ReplayGainTrackGain,
-                                               FileModel::ReplayGainTrackPeak, FileModel::ReplayGainAlbumGain,
-                                               FileModel::ReplayGainAlbumPeak, FileModel::ReplayGainReferenceLoudness,
-                                               FileModel::R128TrackGain, FileModel::R128AlbumGain}},
-        std::pair{tr("Expert"), QList<int>{FileModel::Markers, FileModel::MidiFormat, FileModel::MidiTracks,
-                                           FileModel::MidiTrackDetails}},
-    };
-    for (const auto &[title, columns] : groups) {
+    // The submenus only carry names; the dialog is the surface with room to
+    // search and with a count of what is actually visible.
+    auto *manage = menu.addAction(tr("Manage Columns…"), this, &MainWindow::showColumnManager);
+    manage->setToolTip(tr("Search every column and choose which ones the table shows."));
+    menu.addSeparator();
+    for (const auto &[title, columns] : fileColumnGroups()) {
         auto *submenu = menu.addMenu(title);
-        for (int column : columns)
-            addColumnAction(submenu, column);
+        for (int column : columns) {
+            auto *action = submenu->addAction(files_->headerData(column, Qt::Horizontal, Qt::DisplayRole).toString());
+            action->setCheckable(true);
+            action->setChecked(!table_->isColumnHidden(column));
+            connect(action, &QAction::toggled, this, [this, column](bool visible) {
+                table_->setColumnHidden(column, !visible);
+                columnSave_->start();
+                if (visible && column >= FileModel::Duration)
+                    inspectFilterMetadata();
+            });
+        }
     }
     menu.addSeparator();
     auto *presets = menu.addMenu(tr("Column Presets"));
@@ -5863,7 +6035,33 @@ void MainWindow::showColumnMenu(const QPoint &position)
     presets->addAction(tr("Folder View"), this, [applyPreset] { applyPreset(0); });
     presets->addAction(tr("Path View"), this, [applyPreset] { applyPreset(1); });
     presets->addAction(tr("Sound Effects View"), this, [applyPreset] { applyPreset(2); });
+    presets->addSeparator();
+    presets->addAction(tr("Reset to Default"), this, [applyPreset] { applyPreset(0); });
     menu.exec(header->viewport()->mapToGlobal(position));
+}
+
+void MainWindow::showColumnManager()
+{
+    QList<ColumnManagerDialog::Column> columns;
+    columns.reserve(FileModel::ColumnCount);
+    for (const auto &[group, members] : fileColumnGroups()) {
+        for (int column : members) {
+            if (column < 0 || column >= FileModel::ColumnCount)
+                continue;
+            columns.append({files_->headerData(column, Qt::Horizontal, Qt::DisplayRole).toString(), group,
+                            !table_->isColumnHidden(column)});
+        }
+    }
+    ColumnManagerDialog dialog(std::move(columns), this);
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+    const auto visible = dialog.visibleColumns();
+    for (int column = 0; column < FileModel::ColumnCount; ++column) {
+        const bool shown = column == FileModel::Name || visible.contains(column);
+        table_->setColumnHidden(column, !shown);
+    }
+    columnSave_->start();
+    inspectFilterMetadata();
 }
 
 void MainWindow::startPresetMetadataExport(QList<AudioFile> selection, const MetadataExportPreset &preset, bool toFile)

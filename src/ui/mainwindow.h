@@ -127,7 +127,13 @@ private:
     void setBorderlessWindow(bool enabled);
     void setMuted(bool muted);
     void setFolderSidebarVisible(bool visible);
-    void showPreferences();
+    void showPreferences(PreferencesPage page = PreferencesPage::Typography);
+    // Saves the candidate, pushes it into the live widgets, and re-applies the
+    // settings that own side effects. It only acts on differences, so pressing
+    // Apply and then Save does not rebuild the index twice.
+    bool applyPreferences(const Preferences &candidate);
+    void syncPreferenceActions();
+    void showColumnManager();
     void updateMetadata();
     void buildTransport(QVBoxLayout *layout, QWidget *content);
     void pinPlayPauseWidth();
@@ -294,6 +300,19 @@ private:
     QWidget *navigation_ = nullptr;
     QToolButton *sidebarToggle_ = nullptr;
     QAction *foldersSidebarAction_ = nullptr;
+    // The checkable items that stand in for a preference. They are kept so an
+    // applied dialog can pull their state back in step without the menus
+    // owning a second copy of the setting.
+    QAction *borderlessAction_ = nullptr;
+    QAction *splitChannelsAction_ = nullptr;
+    QAction *trayAction_ = nullptr;
+    QAction *escapeHidesAction_ = nullptr;
+    QAction *doubleClickAction_ = nullptr;
+    QAction *keepPositionAction_ = nullptr;
+    QAction *throttleScansAction_ = nullptr;
+    QList<QAction *> playbackModeActions_;
+    QList<QAction *> snapActions_;
+    QMenu *scanModeMenu_ = nullptr;
     QTreeView *folderTree_ = nullptr;
     FolderBadgeDelegate *folderBadges_ = nullptr;
     bool folderTreePathLoading_ = false;
