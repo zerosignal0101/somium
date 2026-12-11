@@ -17,10 +17,13 @@ struct ThemeTokens
     QColor bgElevated;
     QColor bgFloating;
 
-    // Crisp 1px borders
+    // Crisp 1px borders. The subtle and strong tokens carry structure such as
+    // dividers; borderControl outlines the controls themselves and holds at
+    // least 3:1 against every surface so the boundary stays visible.
     QColor borderSubtle;
     QColor borderStrong;
     QColor borderFloating;
+    QColor borderControl;
 
     // Text hierarchy
     QColor textPrimary;
@@ -75,5 +78,13 @@ QStringList availableThemes(const QString &directory);
 ThemePack loadTheme(const QString &directory, const QString &id, QString &error);
 QString importTheme(const QString &directory, const QString &path, QString &error);
 QString themeStyleSheet(const ThemePack &theme);
+
+// The ink drawn on top of `fill`: near-black on light fills, white on dark
+// ones. Callers get the pair that scores highest, not a luminance threshold.
+QColor inkOn(const QColor &fill);
+// `fill` pushed away from its ink until the pair reaches `minimum` contrast, so
+// a brand colour can stay a fill without failing WCAG. When `ink` is given it
+// receives the ink that belongs to the returned fill.
+QColor legibleFill(const QColor &fill, QColor *ink = nullptr, double minimum = 4.5);
 
 } // namespace somium

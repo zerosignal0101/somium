@@ -12,6 +12,7 @@
 #include "storage/usertags.h"
 #include "ui/batchdock.h"
 #include "ui/channelmeter.h"
+#include "ui/controlstyle.h"
 #include "ui/filefiltermodel.h"
 #include "ui/filemodel.h"
 #include "ui/folderbadgedelegate.h"
@@ -494,11 +495,11 @@ private:
     QString text_ = QStringLiteral("—");
 };
 
-QColor iconContrastOn(const QColor &background)
+QColor iconContrastOn(const QColor &fill)
 {
-    const auto lin = [](double c) { return c <= 0.04045 ? c / 12.92 : std::pow((c + 0.055) / 1.055, 2.4); };
-    const double lum = 0.2126 * lin(background.redF()) + 0.7152 * lin(background.greenF()) + 0.0722 * lin(background.blueF());
-    return lum > 0.36 ? QColor(0x0E, 0x11, 0x16) : QColor(0xFF, 0xFF, 0xFF);
+    // Icons sit on the fill the style sheet actually paints, which is the brand
+    // colour deepened until its ink clears 4.5:1.
+    return inkOn(legibleFill(fill));
 }
 
 QString facetLabelForClause(QStringView clause)
@@ -545,7 +546,9 @@ MainWindow::MainWindow(const Profile &profile, Session session, Preferences pref
     playback_->setOutputSettings(preferences_.audioOutput);
     playingPath_ = session_.playbackPath;
     position_ = session_.playbackPosition;
-    qApp->setStyle(QStringLiteral("Fusion"));
+    // Fusion supplies the widget geometry; ControlStyle adds the theme-drawn
+    // check box indicator on top of it.
+    installControlStyle();
     applyTheme();
     buildUi();
     // The restored file has not been decoded yet; seed the lane count from the
@@ -1703,9 +1706,13 @@ void MainWindow::buildTransport(QVBoxLayout *layout, QWidget *content)
     clipBadge_ = new QPushButton(tr("CLIP"), transportBar);
     clipBadge_->setProperty("clipBadge", true);
     clipBadge_->setProperty("clipped", false);
-    clipBadge_->setFixedWidth(48);
+    // Wide enough for the warning glyph, the label and the heavier weight of the
+    // clipped state, so the badge never elides its own state.
+    clipBadge_->setFixedWidth(68);
+    clipBadge_->setIconSize(QSize(11, 11));
     clipBadge_->setCursor(Qt::PointingHandCursor);
-    clipBadge_->setToolTip(tr("Clipping alert (> 0 dBFS) · Click to reset peak hold"));
+    clipBadge_->setAccessibleName(tr("Clip meter"));
+    clipBadge_->setToolTip(tr("No clipping since the last reset · Click to reset peak hold"));
     connect(clipBadge_, &QPushButton::clicked, this, [this] {
         channelMeter_->resetClip();
         setClippedState(false);
@@ -2822,6 +2829,13 @@ void MainWindow::setClippedState(bool clipped)
         clipBadge_->style()->unpolish(clipBadge_);
         clipBadge_->style()->polish(clipBadge_);
     }
+    // The fill says clipped; the warning glyph, the weight and the tooltip say
+    // it again for anyone who cannot separate the two reds.
+    clipBadge_->setIcon(clipped ? uiIcon(UiIcon::Alert, iconContrastOn(theme_.tokens.meterClip), 11, true)
+                                : QIcon());
+    clipBadge_->setToolTip(clipped ? tr("Clipping alert (> 0 dBFS) · Click to reset peak hold")
+                                   : tr("No clipping since the last reset · Click to reset peak hold"));
+    clipBadge_->setAccessibleName(clipped ? tr("Clipping detected") : tr("Clip meter"));
 }
 
 void MainWindow::rebuildFacetChips()
@@ -2874,16 +2888,22 @@ void MainWindow::refreshIcons()
         playPause_->setIcon(uiIcon(playing ? UiIcon::Pause : UiIcon::Play, playing ? onAudio : t.textPrimary, 14));
     if (stopButton_)
         stopButton_->setIcon(uiIcon(UiIcon::Stop, t.textSecondary, 14));
-    if (loopButton_)
-        loopButton_->setIcon(uiIcon(UiIcon::Loop, loopButton_->isChecked() ? onAudio : t.textSecondary, 14));
+    if (loopButton_) {
+        const bool latched = loopButton_->isChecked();
+        loopButton_->setIcon(uiIcon(UiIcon::Loop, latched ? onAudio : t.textSecondary, 14, latched));
+    }
     if (clearRegionButton_)
         clearRegionButton_->setIcon(uiIcon(UiIcon::Close, t.textSecondary, 14));
     if (monitorButton_)
         monitorButton_->setIcon(uiIcon(UiIcon::Monitor, t.textSecondary, 14));
-    if (pitchToggle_)
-        pitchToggle_->setIcon(uiIcon(UiIcon::PitchSpeed, pitchToggle_->isChecked() ? onPrimary : t.textSecondary, 14));
+    if (pitchToggle_) {
+        const bool latched = pitchToggle_->isChecked();
+        pitchToggle_->setIcon(uiIcon(UiIcon::PitchSpeed, latched ? onPrimary : t.textSecondary, 14, latched));
+    }
     if (recordPlayback_)
         recordPlayback_->setIcon(uiIcon(UiIcon::Record, recording_ ? onClip : t.meterClip, 14, recording_));
+    if (clipBadge_)
+        clipBadge_->setIcon(clippedState_ ? uiIcon(UiIcon::Alert, onClip, 11, true) : QIcon());
     if (visualizationPicker_) {
         visualizationPicker_->setItemIcon(0, uiIcon(UiIcon::Waveform, t.textSecondary, 14));
         visualizationPicker_->setItemIcon(1, uiIcon(UiIcon::Spectrum, t.textSecondary, 14));
@@ -2891,10 +2911,14 @@ void MainWindow::refreshIcons()
     }
     if (browseButton_)
         browseButton_->setIcon(uiIcon(UiIcon::Folder, t.textSecondary, 14));
-    if (dimMatches_)
-        dimMatches_->setIcon(uiIcon(UiIcon::Dim, dimMatches_->isChecked() ? onPrimary : t.textSecondary, 14));
-    if (globalSearch_)
-        globalSearch_->setIcon(uiIcon(UiIcon::Global, globalSearch_->isChecked() ? onPrimary : t.textSecondary, 14));
+    if (dimMatches_) {
+        const bool latched = dimMatches_->isChecked();
+        dimMatches_->setIcon(uiIcon(UiIcon::Dim, latched ? onPrimary : t.textSecondary, 14, latched));
+    }
+    if (globalSearch_) {
+        const bool latched = globalSearch_->isChecked();
+        globalSearch_->setIcon(uiIcon(UiIcon::Global, latched ? onPrimary : t.textSecondary, 14, latched));
+    }
     if (indexRoots_)
         indexRoots_->setIcon(uiIcon(UiIcon::Folder, t.textSecondary, 14));
     if (facetButton_)
@@ -3000,6 +3024,7 @@ void MainWindow::applyTheme()
     theme_ = std::move(theme);
     qApp->setPalette(theme_.palette);
     qApp->setStyleSheet(themeStyleSheet(theme_));
+    applyControlStyleTokens(theme_.tokens);
     if (waveform_)
         waveform_->setTheme(theme_.tokens);
     if (spectrum_)

@@ -182,6 +182,10 @@ QPixmap renderUiIcon(UiIcon kind, const QColor &color, int size, qreal dpr, bool
         break;
     }
     case UiIcon::Loop: {
+        // The checked state thickens the marks; the hue change alone would hide
+        // the state from a reader who cannot separate the two fills.
+        if (filled)
+            p.setPen(QPen(color, 2.4, Qt::SolidLine, Qt::FlatCap, Qt::MiterJoin));
         p.drawLine(QPointF(3.0, 5.2), QPointF(11.6, 5.2));
         p.drawLine(QPointF(11.6, 5.2), QPointF(11.6, 7.6));
         p.drawLine(QPointF(9.6, 3.2), QPointF(11.8, 5.2));
@@ -231,6 +235,8 @@ QPixmap renderUiIcon(UiIcon kind, const QColor &color, int size, qreal dpr, bool
     }
     case UiIcon::PitchSpeed: {
         // Two precision sliders
+        if (filled)
+            p.setPen(QPen(color, 2.2, Qt::SolidLine, Qt::FlatCap, Qt::MiterJoin));
         p.drawLine(QPointF(2.5, 5.2), QPointF(13.5, 5.2));
         p.drawLine(QPointF(2.5, 10.8), QPointF(13.5, 10.8));
         p.setPen(Qt::NoPen);
@@ -284,14 +290,24 @@ QPixmap renderUiIcon(UiIcon kind, const QColor &color, int size, qreal dpr, bool
         break;
     }
     case UiIcon::Global: {
-        // Precision database / library index stack
+        // Precision database / library index stack. Checked fills the stack.
+        if (filled) {
+            p.setPen(Qt::NoPen);
+            p.setBrush(color);
+        }
         p.drawRect(QRectF(3.0, 3.0, 10.0, 3.0));
         p.drawRect(QRectF(3.0, 6.8, 10.0, 3.0));
         p.drawRect(QRectF(3.0, 10.6, 10.0, 2.6));
         break;
     }
     case UiIcon::Dim: {
-        // Contrast split box (matched bright vs dimmed)
+        // Contrast split box (matched bright vs dimmed); checked goes solid.
+        if (filled) {
+            p.setPen(Qt::NoPen);
+            p.setBrush(color);
+            p.drawRect(QRectF(2.8, 3.2, 10.4, 9.6));
+            break;
+        }
         p.drawRect(QRectF(2.8, 3.2, 10.4, 9.6));
         p.setPen(Qt::NoPen);
         p.setBrush(color);
@@ -360,6 +376,27 @@ QPixmap renderUiIcon(UiIcon kind, const QColor &color, int size, qreal dpr, bool
     case UiIcon::Check: {
         p.drawLine(QPointF(3.0, 8.2), QPointF(6.4, 11.6));
         p.drawLine(QPointF(6.4, 11.6), QPointF(13.2, 4.4));
+        break;
+    }
+    case UiIcon::Alert: {
+        // Solid triangle with the stem and dot cut out of the fill, so the mark
+        // still reads on a badge that is already red.
+        QPolygonF triangle;
+        triangle << QPointF(8.0, 2.4) << QPointF(14.4, 13.6) << QPointF(1.6, 13.6);
+        p.setPen(filled ? Qt::NoPen : stroke);
+        p.setBrush(filled ? QBrush(color) : QBrush(Qt::NoBrush));
+        p.drawPolygon(triangle);
+        if (filled) {
+            p.setCompositionMode(QPainter::CompositionMode_Clear);
+            p.fillRect(QRectF(7.2, 6.0, 1.6, 4.2), Qt::black);
+            p.fillRect(QRectF(7.2, 11.2, 1.6, 1.6), Qt::black);
+            p.setCompositionMode(QPainter::CompositionMode_SourceOver);
+        } else {
+            p.drawLine(QPointF(8.0, 6.4), QPointF(8.0, 10.0));
+            p.setPen(Qt::NoPen);
+            p.setBrush(color);
+            p.drawRect(QRectF(7.4, 11.2, 1.2, 1.2));
+        }
         break;
     }
     case UiIcon::Close: {

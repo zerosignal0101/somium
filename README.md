@@ -45,7 +45,7 @@ Open **Selection → Instant Mapping** to audition files or temporary slices fro
 
 ### Theme packs
 
-Choose **View → Theme → Import Theme Pack** to install and apply a JSON palette. Use the following fields. Colors are opaque `#RRGGBB`, with at least 4.5:1 contrast for standard and selected text.
+Choose **View → Theme → Import Theme Pack** to install and apply a JSON palette. Use the following fields. Colors are opaque `#RRGGBB`. Somium merges the palette with any optional `tokens` object first and then rejects the pack unless primary, secondary, and muted text clear 4.5:1 on every surface, selected text clears 4.5:1 on the selected background, and the control outline (`border.control`, 3:1) stays visible. Filled controls such as the checked buttons and the clip badge keep the accent hue but are deepened until their ink clears 4.5:1.
 
 ```json
 {

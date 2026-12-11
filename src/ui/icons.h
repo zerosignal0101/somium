@@ -34,6 +34,7 @@ enum class UiIcon
     Copy,
     SearchPlus,
     Check,
+    Alert,
     Close,
     ScanDetail,
     ScanCache,

@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <functional>
 
 using namespace Qt::StringLiterals;
 
@@ -57,6 +58,41 @@ QColor withAlpha(QColor color, int alpha)
     return color;
 }
 
+// Fills at or above this luminance read as light and keep the dark ink; darker
+// fills take white. legibleFill() then deepens any fill whose ink still falls
+// short, so the constant only decides the direction, never the verdict.
+constexpr double lightFillLuminance = 0.35;
+// Nudge a colour towards `toward` until `score` accepts it. Percent steps keep
+// the move small enough that a brand hue survives the correction.
+QColor nudgeUntil(QColor color, const std::function<double(const QColor &)> &score, double minimum)
+{
+    if (score(color) >= minimum)
+        return color;
+    const auto black = QColor(0, 0, 0);
+    const auto white = QColor(255, 255, 255);
+    const std::array directions = score(blend(color, black, 0.08)) >= score(blend(color, white, 0.08))
+        ? std::array{black, white} : std::array{white, black};
+    for (const auto &toward : directions) {
+        for (int percent = 4; percent <= 96; percent += 4) {
+            const auto candidate = blend(color, toward, percent / 100.0);
+            if (score(candidate) >= minimum)
+                return candidate;
+        }
+    }
+    return color;
+}
+
+QColor readableOn(QColor color, std::initializer_list<QColor> surfaces, double minimum)
+{
+    const auto lowest = [surfaces](const QColor &candidate) {
+        double worst = 21.0;
+        for (const auto &surface : surfaces)
+            worst = qMin(worst, contrast(candidate, surface));
+        return worst;
+    };
+    return nudgeUntil(color, lowest, minimum);
+}
+
 ThemeTokens darkTokens()
 {
     ThemeTokens tokens;
@@ -70,10 +106,11 @@ ThemeTokens darkTokens()
     tokens.borderSubtle = QColor(0x232933);
     tokens.borderStrong = QColor(0x2E3643);
     tokens.borderFloating = QColor(0x343D4B);
+    tokens.borderControl = QColor(0x6B7684);
 
     tokens.textPrimary = QColor(0xE6EAF0);
     tokens.textSecondary = QColor(0xA6B0BF);
-    tokens.textMuted = QColor(0x748091);
+    tokens.textMuted = QColor(0x8A96A6);
     tokens.textDimmed = QColor(0x4E5664);
 
     tokens.accentPrimary = QColor(0x3898EC);
@@ -122,10 +159,11 @@ ThemeTokens lightTokens()
     tokens.borderSubtle = QColor(0xE2E7EE);
     tokens.borderStrong = QColor(0xCBD3DF);
     tokens.borderFloating = QColor(0xCBD3DF);
+    tokens.borderControl = QColor(0x7E8896);
 
     tokens.textPrimary = QColor(0x151920);
     tokens.textSecondary = QColor(0x434C59);
-    tokens.textMuted = QColor(0x667282);
+    tokens.textMuted = QColor(0x5A6573);
     tokens.textDimmed = QColor(0x9BA5B4);
 
     tokens.accentPrimary = QColor(0x1668DC);
@@ -191,36 +229,6 @@ QPalette makePaletteFromTokens(const ThemeTokens &tokens, const QColor &selectio
     return palette;
 }
 
-QPalette makePalette(const PaletteColors &colors)
-{
-    const auto &[window, panel, alternate, text, muted, selection, selectionText, accent, outline, marker] = colors;
-    QPalette palette;
-    for (const auto group : {QPalette::Active, QPalette::Inactive, QPalette::Disabled}) {
-        palette.setColor(group, QPalette::Window, window);
-        palette.setColor(group, QPalette::WindowText, text);
-        palette.setColor(group, QPalette::Base, panel);
-        palette.setColor(group, QPalette::AlternateBase, alternate);
-        palette.setColor(group, QPalette::Text, group == QPalette::Disabled ? muted : text);
-        palette.setColor(group, QPalette::Button, alternate);
-        palette.setColor(group, QPalette::ButtonText, group == QPalette::Disabled ? muted : text);
-        palette.setColor(group, QPalette::ToolTipBase, panel);
-        palette.setColor(group, QPalette::ToolTipText, text);
-        palette.setColor(group, QPalette::Highlight, selection);
-        palette.setColor(group, QPalette::HighlightedText, selectionText);
-        palette.setColor(group, QPalette::PlaceholderText, muted);
-        palette.setColor(group, QPalette::Accent, accent);
-        palette.setColor(group, QPalette::Link, accent);
-        palette.setColor(group, QPalette::LinkVisited, marker);
-        palette.setColor(group, QPalette::Mid, outline);
-        palette.setColor(group, QPalette::Midlight, outline.lighter(115));
-        palette.setColor(group, QPalette::Light, window.lighter(130));
-        palette.setColor(group, QPalette::Dark, outline.darker(125));
-        palette.setColor(group, QPalette::Shadow, outline.darker(150));
-        palette.setColor(group, QPalette::BrightText, selectionText);
-    }
-    return palette;
-}
-
 ThemeTokens tokensFromLegacy(const PaletteColors &colors)
 {
     const auto &[window, panel, alternate, text, muted, selection, selectionText, accent, outline, marker] = colors;
@@ -236,6 +244,10 @@ ThemeTokens tokensFromLegacy(const PaletteColors &colors)
     tokens.borderSubtle = blend(panel, outline, 0.35);
     tokens.borderStrong = outline;
     tokens.borderFloating = outline;
+    // Imported packs describe one outline; the control outline is lifted until
+    // it clears 3:1 so an old pack cannot ship invisible input borders.
+    tokens.borderControl = readableOn(outline, {tokens.bgCanvas, tokens.bgPrimary, tokens.bgSecondary,
+                                                tokens.bgElevated, tokens.bgFloating}, 3.0);
     tokens.textPrimary = text;
     tokens.textSecondary = blend(text, muted, 0.45);
     tokens.textMuted = muted;
@@ -291,6 +303,7 @@ void applyOptionalTokenOverrides(const QJsonObject &overrides, ThemeTokens &toke
     setColor(u"border.subtle"_s, tokens.borderSubtle);
     setColor(u"border.strong"_s, tokens.borderStrong);
     setColor(u"border.floating"_s, tokens.borderFloating);
+    setColor(u"border.control"_s, tokens.borderControl);
     setColor(u"text.primary"_s, tokens.textPrimary);
     setColor(u"text.secondary"_s, tokens.textSecondary);
     setColor(u"text.muted"_s, tokens.textMuted);
@@ -321,6 +334,35 @@ void applyOptionalTokenOverrides(const QJsonObject &overrides, ThemeTokens &toke
     setColor(u"syntax.operator"_s, tokens.syntaxOperator);
 }
 
+// The contrast verdict runs on the merged tokens, after the optional overrides,
+// so the derived surfaces a pack hands us are the ones being judged.
+QString tokenContrastFailure(const ThemeTokens &tokens, const QColor &selectionText)
+{
+    const std::array surfaces{tokens.bgCanvas, tokens.bgPrimary, tokens.bgSecondary, tokens.bgElevated,
+                              tokens.bgFloating};
+    const auto readableEverywhere = [&surfaces](const QColor &foreground) {
+        for (const auto &surface : std::as_const(surfaces)) {
+            if (contrast(foreground, surface) < 4.5)
+                return false;
+        }
+        return true;
+    };
+    // Filled controls and danger text are derived from their brand colour, so a
+    // pack only has to keep the text and outline tokens honest.
+    if (!readableEverywhere(tokens.textPrimary))
+        return tr("Theme primary text must reach 4.5:1 on every surface.");
+    if (!readableEverywhere(tokens.textSecondary))
+        return tr("Theme secondary text must reach 4.5:1 on every surface.");
+    if (!readableEverywhere(tokens.textMuted))
+        return tr("Theme muted text must reach 4.5:1 on every surface.");
+    if (contrast(selectionText, tokens.rowSelected) < 4.5)
+        return tr("Theme selected text must reach 4.5:1 on the selected background.");
+    for (const auto &surface : {tokens.bgPrimary, tokens.bgSecondary, tokens.bgElevated})
+        if (contrast(tokens.borderControl, surface) < 3.0)
+            return tr("Theme control outlines must reach 3:1 on every surface they frame.");
+    return {};
+}
+
 ThemePack parse(QByteArrayView bytes, QString &error)
 {
     if (bytes.isEmpty())
@@ -343,16 +385,19 @@ ThemePack parse(QByteArrayView bytes, QString &error)
         }
         colors[index] = QColor(value);
     }
-    const auto &[window, panel, alternate, text, muted, selection, selectionText, accent, outline, marker] = colors;
-    if (contrast(text, window) < 4.5 || contrast(text, panel) < 4.5 || contrast(text, alternate) < 4.5
-        || contrast(selectionText, selection) < 4.5) {
-        error = tr("Theme text must have at least 4.5:1 contrast on window, panel, alternate, and selected backgrounds.");
-        return {};
-    }
+    // selection_text, the ink a pack declares for the selected background.
+    const auto &selectionText = colors[6];
     auto tokens = tokensFromLegacy(colors);
+    // Optional tokens win over the legacy palette, so they are merged before
+    // the contrast verdict: a pack cannot validate the mapping and then hand
+    // the surfaces an unreadable colour through `tokens`.
     if (data.value(u"tokens"_s).isObject())
         applyOptionalTokenOverrides(data.value(u"tokens"_s).toObject(), tokens);
-    return {name, makePalette(colors), tokens};
+    if (const auto failure = tokenContrastFailure(tokens, selectionText); !failure.isEmpty()) {
+        error = failure;
+        return {};
+    }
+    return {name, makePaletteFromTokens(tokens, selectionText), tokens};
 }
 
 QString hex(const QColor &color)
@@ -360,12 +405,23 @@ QString hex(const QColor &color)
     return color.name(QColor::HexRgb);
 }
 
-QColor contrastOn(const QColor &background)
+} // namespace
+
+QColor inkOn(const QColor &fill)
 {
-    return luminance(background) > 0.36 ? QColor(0x0E1116) : QColor(0xFFFFFF);
+    return luminance(fill) >= lightFillLuminance ? QColor(0x0E1116) : QColor(0xFF, 0xFF, 0xFF);
 }
 
-} // namespace
+QColor legibleFill(const QColor &fill, QColor *ink, double minimum)
+{
+    const auto chosenInk = inkOn(fill);
+    const auto tuned = nudgeUntil(fill, [&chosenInk](const QColor &candidate) {
+        return contrast(chosenInk, candidate);
+    }, minimum);
+    if (ink)
+        *ink = chosenInk;
+    return tuned;
+}
 
 QStringList availableThemes(const QString &directory)
 {
@@ -416,12 +472,21 @@ QString themeStyleSheet(const ThemePack &theme)
     const auto &t = theme.tokens;
     const auto btnHover = t.dark ? blend(t.bgElevated, t.textPrimary, 0.08) : blend(t.bgElevated, t.textPrimary, 0.05);
     const auto btnPressed = t.dark ? blend(t.bgElevated, t.textPrimary, 0.14) : blend(t.bgElevated, t.textPrimary, 0.10);
-    const auto accentText = contrastOn(t.accentPrimary);
-    const auto audioText = contrastOn(t.accentAudio);
-    const auto clipText = contrastOn(t.meterClip);
-    // The raw clip red leaves white text at about 4:1. Deepen it for the
-    // persistent error bar so the status text keeps a readable 7:1.
-    const auto statusErrorBg = blend(t.meterClip, QColor(0, 0, 0), t.dark ? 0.35 : 0.22);
+    // Filled controls keep the brand hue but are pushed until the ink on them
+    // clears 4.5:1, so a pack's accent cannot undershoot the text on its own
+    // buttons. The token itself stays as-is for icons, links and outlines.
+    QColor accentText;
+    QColor audioText;
+    QColor clipText;
+    const auto accentFill = legibleFill(t.accentPrimary, &accentText);
+    const auto audioFill = legibleFill(t.accentAudio, &audioText);
+    const auto clipFill = legibleFill(t.meterClip, &clipText);
+    // Error prose needs its own tone: the clip red is a fill, not readable text.
+    const auto dangerText = readableOn(t.meterClip, {t.bgCanvas, t.bgPrimary, t.bgSecondary, t.bgElevated,
+                                                    t.bgFloating}, 4.5);
+    // The clip red is a fill; deepen the fill again for the persistent error
+    // bar so the status text keeps a readable 7:1.
+    const auto statusErrorBg = blend(clipFill, QColor(0, 0, 0), t.dark ? 0.35 : 0.22);
     const auto chipBg = blend(t.bgElevated, t.accentPrimary, t.dark ? 0.22 : 0.14);
     const auto chipHover = blend(t.bgElevated, t.accentPrimary, t.dark ? 0.34 : 0.22);
     const auto scrollHandle = t.dark ? blend(t.borderStrong, t.textMuted, 0.35) : blend(t.borderStrong, t.textMuted, 0.25);
@@ -492,7 +557,7 @@ QLabel[role="muted"] {
     color: @textMuted;
 }
 QLabel[role="error"] {
-    color: @meterClip;
+    color: @dangerText;
 }
 
 QMenuBar {
@@ -644,7 +709,7 @@ QTableCornerButton::section {
 QLineEdit, QPlainTextEdit, QKeySequenceEdit {
     background-color: @bgElevated;
     color: @textPrimary;
-    border: 1px solid @borderStrong;
+    border: 1px solid @borderControl;
     border-radius: 4px;
     padding: 4px 8px;
     selection-background-color: @rowSelected;
@@ -671,14 +736,14 @@ QLineEdit QToolButton {
 QPushButton, QToolButton {
     background-color: @bgElevated;
     color: @textPrimary;
-    border: 1px solid @borderStrong;
+    border: 1px solid @borderControl;
     border-radius: 3px;
     padding: 4px 9px;
     min-height: 18px;
 }
 QPushButton:hover, QToolButton:hover {
     background-color: @btnHover;
-    border-color: @borderFloating;
+    border-color: @textMuted;
 }
 QPushButton:pressed, QToolButton:pressed {
     background-color: @btnPressed;
@@ -688,21 +753,21 @@ QPushButton:disabled, QToolButton:disabled {
     border-color: @borderSubtle;
 }
 QPushButton:checked, QToolButton:checked {
-    background-color: @accentPrimary;
+    background-color: @accentFill;
     color: @accentText;
-    border-color: @accentPrimary;
+    border-color: @accentFill;
 }
 QPushButton[accentRole="audio"]:checked, QToolButton[accentRole="audio"]:checked,
 QPushButton[accentRole="audio"][active="true"], QToolButton[accentRole="audio"][active="true"] {
-    background-color: @accentAudio;
+    background-color: @audioFill;
     color: @audioText;
-    border-color: @accentAudio;
+    border-color: @audioFill;
 }
 QPushButton[accentRole="danger"]:checked, QToolButton[accentRole="danger"]:checked,
 QPushButton[accentRole="danger"][active="true"], QToolButton[accentRole="danger"][active="true"] {
-    background-color: @meterClip;
+    background-color: @clipFill;
     color: @clipText;
-    border-color: @meterClip;
+    border-color: @clipFill;
 }
 QPushButton[flatAction="true"], QToolButton[flatAction="true"] {
     background-color: transparent;
@@ -712,12 +777,12 @@ QPushButton[flatAction="true"], QToolButton[flatAction="true"] {
 }
 QPushButton[flatAction="true"]:hover, QToolButton[flatAction="true"]:hover {
     background-color: @btnHover;
-    border-color: @borderSubtle;
+    border-color: @borderControl;
     color: @textPrimary;
 }
 QPushButton[flatAction="true"]:checked, QToolButton[flatAction="true"]:checked {
-    background-color: @accentPrimary;
-    border-color: @accentPrimary;
+    background-color: @accentFill;
+    border-color: @accentFill;
     color: @accentText;
 }
 QToolButton[chip="true"] {
@@ -731,19 +796,22 @@ QToolButton[chip="true"] {
 QToolButton[chip="true"]:hover {
     background-color: @chipHover;
 }
+/* The badge carries its state twice: the fill says clipped, the weight and the
+   warning glyph that the window installs say it without relying on hue. */
 QPushButton[clipBadge="true"] {
     background-color: @bgCanvas;
     color: @textMuted;
-    border: 1px solid @borderSubtle;
+    border: 1px dashed @borderControl;
     border-radius: 3px;
     padding: 2px 6px;
     min-height: 16px;
     font-weight: 500;
 }
 QPushButton[clipBadge="true"][clipped="true"] {
-    background-color: @meterClip;
+    background-color: @clipFill;
     color: @clipText;
-    border-color: @meterClip;
+    border: 1px solid @clipFill;
+    font-weight: 700;
 }
 QToolButton[popupMode="2"] {
     padding-right: 18px;
@@ -754,6 +822,9 @@ QToolButton::menu-indicator {
     right: 5px;
 }
 
+/* The indicator is left unstyled on purpose: ControlStyle draws the box and the
+   check mark from the theme tokens, so a checked box is not just a colour swap
+   and the mark is crisp at every device pixel ratio. */
 QCheckBox {
     spacing: 6px;
     color: @textSecondary;
@@ -761,31 +832,20 @@ QCheckBox {
 QCheckBox:hover {
     color: @textPrimary;
 }
-QCheckBox::indicator {
-    width: 14px;
-    height: 14px;
-    border: 1px solid @borderStrong;
-    border-radius: 3px;
-    background-color: @bgCanvas;
-}
-QCheckBox::indicator:hover {
-    border-color: @accentPrimary;
-}
-QCheckBox::indicator:checked {
-    background-color: @accentPrimary;
-    border-color: @accentPrimary;
+QCheckBox:disabled {
+    color: @textDimmed;
 }
 
 QComboBox, QSpinBox, QDoubleSpinBox {
     background-color: @bgElevated;
     color: @textPrimary;
-    border: 1px solid @borderStrong;
+    border: 1px solid @borderControl;
     border-radius: 3px;
     padding: 3px 8px;
     min-height: 18px;
 }
 QComboBox:hover, QSpinBox:hover, QDoubleSpinBox:hover {
-    border-color: @borderFloating;
+    border-color: @textMuted;
 }
 QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus {
     border-color: @accentPrimary;
@@ -806,7 +866,7 @@ QComboBox QAbstractItemView {
 
 QProgressBar {
     background-color: @bgCanvas;
-    border: 1px solid @borderStrong;
+    border: 1px solid @borderControl;
     border-radius: 2px;
     color: @textPrimary;
     text-align: center;
@@ -825,7 +885,7 @@ QTabWidget::pane {
 QTabBar::tab {
     background-color: @bgElevated;
     color: @textSecondary;
-    border: 1px solid @borderStrong;
+    border: 1px solid @borderControl;
     border-bottom: none;
     padding: 6px 14px;
     margin-right: 2px;
@@ -898,6 +958,7 @@ QToolTip {
         std::pair{QStringLiteral("@borderSubtle"), hex(t.borderSubtle)},
         std::pair{QStringLiteral("@borderStrong"), hex(t.borderStrong)},
         std::pair{QStringLiteral("@borderFloating"), hex(t.borderFloating)},
+        std::pair{QStringLiteral("@borderControl"), hex(t.borderControl)},
         std::pair{QStringLiteral("@textPrimary"), hex(t.textPrimary)},
         std::pair{QStringLiteral("@textSecondary"), hex(t.textSecondary)},
         std::pair{QStringLiteral("@textMuted"), hex(t.textMuted)},
@@ -910,9 +971,13 @@ QToolTip {
         std::pair{QStringLiteral("@meterClip"), hex(t.meterClip)},
         std::pair{QStringLiteral("@btnHover"), hex(btnHover)},
         std::pair{QStringLiteral("@btnPressed"), hex(btnPressed)},
+        std::pair{QStringLiteral("@accentFill"), hex(accentFill)},
         std::pair{QStringLiteral("@accentText"), hex(accentText)},
+        std::pair{QStringLiteral("@audioFill"), hex(audioFill)},
         std::pair{QStringLiteral("@audioText"), hex(audioText)},
+        std::pair{QStringLiteral("@clipFill"), hex(clipFill)},
         std::pair{QStringLiteral("@clipText"), hex(clipText)},
+        std::pair{QStringLiteral("@dangerText"), hex(dangerText)},
         std::pair{QStringLiteral("@statusErrorBg"), hex(statusErrorBg)},
         std::pair{QStringLiteral("@chipBg"), hex(chipBg)},
         std::pair{QStringLiteral("@chipHover"), hex(chipHover)},
