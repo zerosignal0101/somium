@@ -44,6 +44,8 @@ enum class UiIcon
     WindowMax,
     WindowRestore,
     WindowClose,
+    Float,
+    Dock,
 };
 
 QIcon appIcon();

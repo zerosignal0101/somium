@@ -18,6 +18,9 @@ namespace somium {
 namespace {
 
 constexpr qsizetype maxStoredRows = 256;
+// Dock and splitter state is a few hundred bytes; anything past this is a
+// corrupt or hand-edited session rather than a richer layout.
+constexpr qsizetype maxLayoutBytes = 64 * 1024;
 constexpr qint64 maxDocumentBytes = 2 * 1024 * 1024;
 constexpr int schemaVersion = 1;
 
@@ -193,6 +196,12 @@ Session Profile::loadSession(const QList<PathAlias> &aliases) const
     session.playbackPosition = qMax<qint64>(0, object.value(QStringLiteral("playback_position_ms")).toInteger());
     session.waveformChannels = int(qBound<qint64>(0, object.value(QStringLiteral("waveform_channels")).toInteger(), qint64(64)));
     session.geometry = QByteArray::fromBase64(object.value(QStringLiteral("geometry")).toString().toLatin1());
+    session.layout = QByteArray::fromBase64(object.value(QStringLiteral("layout")).toString().toLatin1());
+    session.browserState = QByteArray::fromBase64(object.value(QStringLiteral("browser")).toString().toLatin1());
+    if (session.layout.size() > maxLayoutBytes || session.browserState.size() > maxLayoutBytes) {
+        session.layout.clear();
+        session.browserState.clear();
+    }
     session.recursive = object.value(QStringLiteral("recursive")).toBool();
     const auto rows = object.value(QStringLiteral("rows")).toArray();
     for (const auto &value : rows) {
@@ -245,6 +254,8 @@ bool Profile::saveSession(const Session &session) const
         {QStringLiteral("playback_position_ms"), session.playbackPosition},
         {QStringLiteral("waveform_channels"), session.waveformChannels},
         {QStringLiteral("geometry"), QString::fromLatin1(session.geometry.toBase64())},
+        {QStringLiteral("layout"), QString::fromLatin1(session.layout.toBase64())},
+        {QStringLiteral("browser"), QString::fromLatin1(session.browserState.toBase64())},
         {QStringLiteral("recursive"), session.recursive},
         {QStringLiteral("rows"), rows},
     });
@@ -289,6 +300,9 @@ Preferences Profile::loadPreferences() const
     if (asioDriver.size() <= 255 && !asioDriver.contains(QChar::Null))
         preferences.audioOutput.asioDriver = asioDriver;
     preferences.separateWaveformChannels = object.value(QStringLiteral("separate_waveform_channels")).toBool(true);
+    preferences.foldersSidebarVisible = object.value(QStringLiteral("folders_sidebar_visible")).toBool(true);
+    preferences.loudnessPanelVisible = object.value(QStringLiteral("loudness_panel_visible")).toBool(false);
+    preferences.pitchPanelVisible = object.value(QStringLiteral("pitch_panel_visible")).toBool(false);
     preferences.waveformLaneHeight =
         qBound(28, object.value(QStringLiteral("waveform_lane_height")).toInt(47), 160);
     preferences.visualization = readChoice(object.value(QStringLiteral("visualization")), visualizationNames,
@@ -501,6 +515,9 @@ bool Profile::savePreferences(const Preferences &preferences) const
         {QStringLiteral("index_acoustics"), preferences.indexAcoustics},
         {QStringLiteral("saved_searches"), searches},
         {QStringLiteral("separate_waveform_channels"), preferences.separateWaveformChannels},
+        {QStringLiteral("folders_sidebar_visible"), preferences.foldersSidebarVisible},
+        {QStringLiteral("loudness_panel_visible"), preferences.loudnessPanelVisible},
+        {QStringLiteral("pitch_panel_visible"), preferences.pitchPanelVisible},
         {QStringLiteral("waveform_lane_height"), preferences.waveformLaneHeight},
         {QStringLiteral("visualization"), writeChoice(preferences.visualization, visualizationNames)},
         {QStringLiteral("waveform_snap"), writeChoice(preferences.waveformSnap, waveformSnapNames)},

@@ -134,6 +134,11 @@ struct Preferences
     bool indexAcoustics = false;
     QList<SavedSearch> savedSearches;
     bool separateWaveformChannels = true;
+    // Workspace layout that the frame geometry and the session's dock state do
+    // not carry: the folder sidebar and the two transport drawers.
+    bool foldersSidebarVisible = true;
+    bool loudnessPanelVisible = false;
+    bool pitchPanelVisible = false;
     // Remembered height of one waveform lane, in logical pixels. The canvas
     // asks for one lane per channel, so a multichannel file grows the preview
     // instead of squeezing every channel into the old fixed strip.

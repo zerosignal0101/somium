@@ -22,6 +22,10 @@ struct Session
     QString directory;
     QString selectedPath;
     QByteArray geometry;
+    // Everything the frame geometry does not carry: dock area, tabification
+    // and floating placement, plus the folder sidebar/table split.
+    QByteArray layout;
+    QByteArray browserState;
     bool recursive = false;
     QList<AudioFile> cachedRows;
     QString playbackPath;

@@ -52,6 +52,7 @@ namespace somium {
 
 class BatchDock;
 class ChannelMeter;
+class DockTitleBar;
 class FileModel;
 class FileFilterModel;
 class FolderBadgeDelegate;
@@ -105,6 +106,7 @@ private:
     void rebuildFacetChips();
     void showThemeMenu(QMenu &menu);
     void setBorderlessWindow(bool enabled);
+    void setFolderSidebarVisible(bool visible);
     void showPreferences();
     void updateMetadata();
     void buildTransport(QVBoxLayout *layout, QWidget *content);
@@ -232,6 +234,9 @@ private:
     QToolButton *winMax_ = nullptr;
     QToolButton *winClose_ = nullptr;
     QFileSystemModel *folderModel_ = nullptr;
+    QWidget *navigation_ = nullptr;
+    QToolButton *sidebarToggle_ = nullptr;
+    QAction *foldersSidebarAction_ = nullptr;
     QTreeView *folderTree_ = nullptr;
     FolderBadgeDelegate *folderBadges_ = nullptr;
     bool folderTreePathLoading_ = false;
@@ -257,6 +262,7 @@ private:
     TextDelegate *tableDelegate_ = nullptr;
     BatchDock *batch_ = nullptr;
     MetadataDock *metadata_ = nullptr;
+    QList<DockTitleBar *> dockTitles_;
     Playback *playback_;
     MidiInput *midi_ = nullptr;
     bool triggeredPlayback_ = false;

@@ -90,26 +90,33 @@ bool exercisePathAliases()
     preferences.folderEncodings.insert(source.at(4), TagEncoding::Gbk);
     preferences.recordingDirectory = source.at(3);
     preferences.batchTargets.append({QStringLiteral("Copy"), source.at(3)});
+    preferences.foldersSidebarVisible = false;
+    preferences.loudnessPanelVisible = true;
+    preferences.pitchPanelVisible = true;
     if (!profile.savePreferences(preferences))
         return false;
     const auto saved = profile.loadPreferences();
     if (saved.pathAliases != aliases || saved.indexRoots != QStringList{local.at(0), local.at(2)}
         || saved.favoriteFolders != QStringList{local.at(3)} || saved.folderEncodings.value(local.at(3)) != TagEncoding::Gbk
         || saved.recordingDirectory != local.at(2) || saved.batchTargets.size() != 1
-        || saved.batchTargets.first().directory != local.at(2))
+        || saved.batchTargets.first().directory != local.at(2) || saved.foldersSidebarVisible
+        || !saved.loudnessPanelVisible || !saved.pitchPanelVisible)
         return false;
 
     Session session;
     session.directory = source.at(0);
     session.selectedPath = source.at(1);
     session.playbackPath = source.at(1);
+    session.layout = QByteArrayLiteral("dock-layout-state");
+    session.browserState = QByteArrayLiteral("splitter-state");
     session.cachedRows.append({source.at(1), 100, 10});
     if (!profile.saveSession(session))
         return false;
     const auto savedSession = profile.loadSession(aliases);
     return savedSession.directory == local.at(0) && savedSession.selectedPath == local.at(1)
         && savedSession.playbackPath == local.at(1) && savedSession.cachedRows.size() == 1
-        && savedSession.cachedRows.first().path == local.at(1);
+        && savedSession.cachedRows.first().path == local.at(1)
+        && savedSession.layout == session.layout && savedSession.browserState == session.browserState;
 }
 
 bool exerciseGlyphs(const QString &fixtureFamily)

@@ -13,6 +13,7 @@
 #include "ui/batchdock.h"
 #include "ui/channelmeter.h"
 #include "ui/controlstyle.h"
+#include "ui/docktitlebar.h"
 #include "ui/filefiltermodel.h"
 #include "ui/filemodel.h"
 #include "ui/folderbadgedelegate.h"
@@ -821,6 +822,14 @@ MainWindow::MainWindow(const Profile &profile, Session session, Preferences pref
 
     if (session_.geometry.isEmpty() || !restoreGeometry(session_.geometry))
         resize(1000, 640);
+    // Dock areas, tabification, floating placement and the dock sizes live in
+    // the main window's own state; the sidebar width lives in the splitter.
+    if (!session_.layout.isEmpty())
+        restoreState(session_.layout);
+    if (browser_ && !session_.browserState.isEmpty())
+        browser_->restoreState(session_.browserState);
+    if (navigation_)
+        navigation_->setVisible(preferences_.foldersSidebarVisible);
 
     connect(&scan_, &QFutureWatcher<DirectoryListing>::finished, this, &MainWindow::applyListing);
     connect(qApp, &QCoreApplication::aboutToQuit, this, [this] {
@@ -986,6 +995,7 @@ void MainWindow::buildUi()
 
     // Left sidebar navigation (surface="secondary")
     auto *navigation = new QWidget(browser);
+    navigation_ = navigation;
     navigation->setProperty("surface", QStringLiteral("secondary"));
     auto *navigationLayout = new QVBoxLayout(navigation);
     navigationLayout->setContentsMargins(0, 0, 0, 0);
@@ -1091,6 +1101,16 @@ void MainWindow::buildUi()
     recursive_ = new QCheckBox(tr("Subfolders"), dirStrip);
     recursive_->setToolTip(tr("Include subfolders"));
     recursive_->setChecked(session_.recursive);
+    // The sidebar collapses to nothing, so its own header cannot be the way
+    // back; this toggle stays on the table side where it is always reachable.
+    sidebarToggle_ = new QToolButton(dirStrip);
+    sidebarToggle_->setText(tr("Folders"));
+    sidebarToggle_->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    sidebarToggle_->setCheckable(true);
+    sidebarToggle_->setChecked(preferences_.foldersSidebarVisible);
+    sidebarToggle_->setToolTip(tr("Show or hide the folder sidebar  (Ctrl+B)"));
+    connect(sidebarToggle_, &QToolButton::clicked, this, &MainWindow::setFolderSidebarVisible);
+    directoryBar->addWidget(sidebarToggle_);
     directoryBar->addWidget(directory_, 1);
     directoryBar->addWidget(browseButton_);
     directoryBar->addWidget(recursive_);
@@ -1257,6 +1277,15 @@ void MainWindow::buildUi()
     });
     connect(table_->selectionModel(), &QItemSelectionModel::currentChanged, this, &MainWindow::updateMetadata);
 
+    // The themed sheet hides the platform title buttons, which leaves a dock
+    // with no way to close or float itself. Each dock therefore carries its own
+    // header drawn in the application's language.
+    dockTitles_ = {new DockTitleBar(batch_), new DockTitleBar(metadata_)};
+    batch_->setTitleBarWidget(dockTitles_.at(0));
+    metadata_->setTitleBarWidget(dockTitles_.at(1));
+    for (auto *title : dockTitles_)
+        title->applyTheme(theme_.tokens);
+
     connect(search_, &QLineEdit::textChanged, this, &MainWindow::applySearchText);
     auto *completer = new QCompleter(QStringLiteral("name: ext: parent: path: desc: artist: orig: tag: "
         "has: lossless: hz: bits: ch: dur: size: bpm: key:").split(u' '), search_);
@@ -1365,6 +1394,12 @@ void MainWindow::buildUi()
         search_->setFocus();
     });
     bindShortcut(QStringLiteral("filter"), filter, {QKeySequence::Find});
+    foldersSidebarAction_ = viewMenu->addAction(tr("Folders Sidebar"));
+    foldersSidebarAction_->setCheckable(true);
+    foldersSidebarAction_->setChecked(preferences_.foldersSidebarVisible);
+    bindShortcut(QStringLiteral("folders_sidebar"), foldersSidebarAction_,
+        {QKeySequence(Qt::CTRL | Qt::Key_B)});
+    connect(foldersSidebarAction_, &QAction::toggled, this, &MainWindow::setFolderSidebarVisible);
     auto *global = viewMenu->addAction(tr("Search Indexed Folders"), this, [this] {
         globalSearch_->setChecked(true);
         search_->setFocus();
@@ -2175,7 +2210,19 @@ void MainWindow::buildMonitorControls(QHBoxLayout *controls, QVBoxLayout *layout
         clearReading();
         loudnessWrap->setVisible(visible);
         playback_->setLoudnessEnabled(visible);
+        preferences_.loudnessPanelVisible = visible;
+        if (!profile_.savePreferences(preferences_))
+            statusBar()->showMessage(tr("Could not save preferences."), 4000);
     });
+    {
+        // Reopen the drawer at the remembered state without treating the
+        // restore itself as a user change that writes preferences back.
+        const QSignalBlocker blocked(showLoudness);
+        showLoudness->setChecked(preferences_.loudnessPanelVisible);
+    }
+    loudnessWrap->setVisible(preferences_.loudnessPanelVisible);
+    if (preferences_.loudnessPanelVisible)
+        playback_->setLoudnessEnabled(true);
     connect(resetLoudness, &QPushButton::clicked, this, [this, clearReading] {
         clearReading();
         playback_->resetLoudness();
@@ -2256,8 +2303,16 @@ void MainWindow::buildPitchControls(QHBoxLayout *controls, QVBoxLayout *layout, 
     layout->addWidget(wrap);
     connect(toggle, &QToolButton::toggled, this, [this, wrap](bool visible) {
         wrap->setVisible(visible);
+        preferences_.pitchPanelVisible = visible;
         refreshIcons();
+        if (!profile_.savePreferences(preferences_))
+            statusBar()->showMessage(tr("Could not save preferences."), 4000);
     });
+    {
+        const QSignalBlocker blocked(toggle);
+        toggle->setChecked(preferences_.pitchPanelVisible);
+    }
+    wrap->setVisible(preferences_.pitchPanelVisible);
     applyPitchSpeed_ = new QTimer(this);
     applyPitchSpeed_->setSingleShot(true);
     applyPitchSpeed_->setInterval(45);
@@ -3115,6 +3170,12 @@ void MainWindow::refreshIcons()
         winMax_->setIcon(uiIcon(isMaximized() ? UiIcon::WindowRestore : UiIcon::WindowMax, t.textSecondary, 14));
     if (winClose_)
         winClose_->setIcon(uiIcon(UiIcon::WindowClose, t.textSecondary, 14));
+    if (sidebarToggle_) {
+        const bool shown = sidebarToggle_->isChecked();
+        sidebarToggle_->setIcon(uiIcon(UiIcon::Folder, shown ? onPrimary : t.textSecondary, 14));
+    }
+    for (auto *title : dockTitles_)
+        title->applyTheme(t);
 }
 
 void MainWindow::applyTypography()
@@ -3285,6 +3346,26 @@ void MainWindow::applyTheme()
     // typography back on top once the whole tree has seen the new sheet.
     if (batch_)
         applyFonts();
+}
+
+void MainWindow::setFolderSidebarVisible(bool visible)
+{
+    const bool changed = preferences_.foldersSidebarVisible != visible;
+    preferences_.foldersSidebarVisible = visible;
+    // With the sidebar gone the splitter hands its whole width to the table;
+    // the remembered sizes are untouched and apply again on the way back.
+    if (navigation_)
+        navigation_->setVisible(visible);
+    if (sidebarToggle_ && sidebarToggle_->isChecked() != visible) {
+        const QSignalBlocker blocked(sidebarToggle_);
+        sidebarToggle_->setChecked(visible);
+    }
+    if (foldersSidebarAction_ && foldersSidebarAction_->isChecked() != visible) {
+        const QSignalBlocker blocked(foldersSidebarAction_);
+        foldersSidebarAction_->setChecked(visible);
+    }
+    if (changed && !profile_.savePreferences(preferences_))
+        statusBar()->showMessage(tr("Could not save preferences."), 4000);
 }
 
 void MainWindow::setBorderlessWindow(bool enabled)
@@ -5002,6 +5083,8 @@ void MainWindow::updateStatus()
 void MainWindow::persistSession()
 {
     session_.geometry = saveGeometry();
+    session_.layout = saveState();
+    session_.browserState = browser_ ? browser_->saveState() : QByteArray{};
     session_.playbackPath = playingPath_;
     session_.playbackPosition = position_;
     session_.waveformChannels = waveform_ ? waveform_->channelCount() : 0;

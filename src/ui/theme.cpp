@@ -642,8 +642,6 @@ QSplitterHandle[hairline="true"] {
 QDockWidget {
     background-color: @bgSecondary;
     color: @textPrimary;
-    titlebar-close-icon: none;
-    titlebar-normal-icon: none;
 }
 QDockWidget::title {
     background-color: @bgElevated;

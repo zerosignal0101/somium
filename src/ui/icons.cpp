@@ -479,6 +479,22 @@ QPixmap renderUiIcon(UiIcon kind, const QColor &color, int size, qreal dpr, bool
         p.drawLine(QPointF(12.2, 3.8), QPointF(3.8, 12.2));
         break;
     }
+    case UiIcon::Float: {
+        // Panel with an arrow leaving its corner: undock into its own window.
+        p.drawRect(QRectF(2.6, 6.4, 7.0, 7.0));
+        p.drawLine(QPointF(8.4, 8.2), QPointF(13.4, 3.2));
+        p.drawLine(QPointF(9.4, 3.2), QPointF(13.4, 3.2));
+        p.drawLine(QPointF(13.4, 3.2), QPointF(13.4, 7.2));
+        break;
+    }
+    case UiIcon::Dock: {
+        // Panel with an arrow returning into it: dock back to the main window.
+        p.drawRect(QRectF(2.6, 2.6, 10.8, 10.8));
+        p.drawLine(QPointF(12.4, 3.6), QPointF(7.6, 8.4));
+        p.drawLine(QPointF(9.8, 8.4), QPointF(7.6, 8.4));
+        p.drawLine(QPointF(7.6, 6.2), QPointF(7.6, 8.4));
+        break;
+    }
     }
     return pixmap;
 }

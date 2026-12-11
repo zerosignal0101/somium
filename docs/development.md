@@ -73,6 +73,14 @@ WAV metadata inspection reads bounded chunks on a worker. Tags with a Unicode BO
 
 Debug and Release pass the offscreen CTest suite on Ubuntu 26.04.1 x64 with Qt 6.8.3. Xvfb exercise covers the X11 backend at 150% and 200%, plus close-to-tray, launcher recall, and tray loss with an isolated XEmbed test host. X11 at 150% also verifies opening the metadata inspector with F4 and copying a GBK title and numeric stream fields. Headless Weston exercises startup and launcher forwarding over native Wayland at 200%. The Xvfb Release startup sample with typography enabled recorded 76.9 ms p95 across ten fresh processes at 150%. Windows CI is configured for the hosted x64 lane. Signoff still requires the PRD's target systems, real display and tray hosts, and resident CPU and memory measurements.
 
+### Workspace layout
+
+The main window reopens with its frame geometry and its dock layout: which docks are open, which area or tab group they occupy, and where a floating dock sat. The dock state comes from the main window's own `saveState()` and the folder sidebar width from the browser splitter's state; both are bounded and stored in the session file next to the frame geometry. Preferences keep the folder sidebar and the Loudness and Pitch / Speed drawers, so those follow the profile rather than the session.
+
+The dark sheet hides the platform title buttons, and a borderless window leaves a floating dock with no reachable close control, so each dock draws its own header with close and float buttons; the header still forwards dragging to Qt, which keeps redocking and double-click floating. The folder sidebar collapses from the table's directory strip or **View → Folders Sidebar** (`Ctrl+B`), and the splitter gives its width back to the table while collapsed.
+
+An Xvfb run hid the sidebar, opened the metadata inspector, and floated it. A relaunch restored the hidden sidebar, the floating dock at its recorded position, and the main window at the size that run left behind. `app.typography` covers the session and preference round trip for the layout fields.
+
 ## M1 playback
 
 The built-in decoder streams integer PCM and IEEE float WAV-family data. The lazy media module covers FLAC, MP3, Ogg/Vorbis, Opus, AAC/M4A, AIFF, and WavPack. Both paths return interleaved float32 PCM at the source rate. The playback worker applies layout-aware downmixing, gain, and device-rate conversion when required. Qt Multimedia supplies the initial desktop output adapter. Waveform extraction uses a separate low-priority worker and keeps up to 128 MiB of completed peak data on disk per profile. MP3 and raw AAC use a duration estimate until end of stream and decode forward from a known position for accurate sample addressing.
