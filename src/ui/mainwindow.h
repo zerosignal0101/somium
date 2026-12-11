@@ -105,6 +105,7 @@ private:
     void showPreferences();
     void updateMetadata();
     void buildTransport(QVBoxLayout *layout, QWidget *content);
+    void pinPlayPauseWidth();
     void buildMonitorControls(QHBoxLayout *controls, QVBoxLayout *layout, QWidget *content);
     void buildPitchControls(QHBoxLayout *controls, QVBoxLayout *layout, QWidget *content);
     void buildRecordingControls(QHBoxLayout *controls, QWidget *content);

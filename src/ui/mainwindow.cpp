@@ -1643,7 +1643,6 @@ void MainWindow::buildTransport(QVBoxLayout *layout, QWidget *content)
 
     playPause_ = new QPushButton(tr("Play"), transportBar);
     playPause_->setProperty("accentRole", QStringLiteral("audio"));
-    playPause_->setMinimumWidth(72);
     stopButton_ = new QPushButton(transportBar);
     stopButton_->setToolTip(tr("Stop"));
     stopButton_->setAccessibleName(tr("Stop"));
@@ -2902,11 +2901,31 @@ void MainWindow::applyTypography()
         correlationMeter_->setFont(typography_.numericFont());
     for (auto *spin : {pitchSemitones_, pitchCents_, speedPercent_})
         spin->setFont(typography_.numericFont());
+    if (playPause_)
+        pinPlayPauseWidth();
     const int rowHeight = typography_.rowHeight(table_->font());
     table_->verticalHeader()->setMinimumSectionSize(rowHeight);
     table_->verticalHeader()->setDefaultSectionSize(rowHeight);
     table_->viewport()->update();
     metadata_->applyTypography();
+}
+
+void MainWindow::pinPlayPauseWidth()
+{
+    // The transport's first button swaps between two labels that are not the
+    // same width. Once the icon joins the text, "Pause" asks for more than a
+    // hand-set minimum did, so the button grew while it played and pushed the
+    // rest of the strip sideways on every toggle. Ask the style for both
+    // labels under the current font and hold the wider call, so translations
+    // and larger type settle on one width as well.
+    const auto label = playPause_->text();
+    int width = 0;
+    for (const auto &candidate : {tr("Play"), tr("Pause")}) {
+        playPause_->setText(candidate);
+        width = qMax(width, playPause_->sizeHint().width());
+    }
+    playPause_->setText(label);
+    playPause_->setFixedWidth(qMax(72, width));
 }
 
 int MainWindow::canvasHeightLimit() const
