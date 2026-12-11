@@ -1,10 +1,13 @@
 #include "ui/waveformview.h"
 
 #include "ui/metrics.h"
+#include "ui/timeformat.h"
 
 #include <QApplication>
 #include <QFontMetricsF>
 #include <QImage>
+#include <QKeyEvent>
+#include <QLocale>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QToolTip>
@@ -16,18 +19,21 @@
 namespace somium {
 namespace {
 
-QString clockText(double seconds, bool tenths)
+// One ladder for both the tick grid and the labels, from single samples up to
+// a day: a zoomed-in view has to keep a readable scale at transient and
+// zero-crossing level instead of running out of steps below a tenth of a
+// second.
+constexpr double rulerSteps[] = {1e-6, 2e-6, 5e-6, 1e-5, 2e-5, 5e-5, 1e-4, 2e-4, 5e-4,
+                                 1e-3, 2e-3, 5e-3, 1e-2, 2e-2, 5e-2, 0.1, 0.2, 0.5,
+                                 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800,
+                                 3600, 7200, 14400, 43200, 86400};
+
+int rulerDecimals(double step)
 {
-    const qint64 totalMs = std::llround(seconds * 1000.0);
-    const qint64 hours = totalMs / 3600000;
-    const qint64 minutes = (totalMs / 60000) % 60;
-    const qint64 secs = (totalMs / 1000) % 60;
-    QString text = hours > 0
-        ? QStringLiteral("%1:%2:%3").arg(hours).arg(minutes, 2, 10, QLatin1Char('0')).arg(secs, 2, 10, QLatin1Char('0'))
-        : QStringLiteral("%1:%2").arg(minutes).arg(secs, 2, 10, QLatin1Char('0'));
-    if (tenths)
-        text += QStringLiteral(".%1").arg((totalMs % 1000) / 100);
-    return text;
+    int digits = 0;
+    while (digits < 6 && step * std::pow(10.0, digits) < 1.0)
+        ++digits;
+    return digits;
 }
 
 qint64 roundedFrame(double fraction, qint64 frames)
@@ -125,6 +131,8 @@ void WaveformView::setTimeline(int sampleRate, qint64 frames)
     }
     if (slices_.removeIf([this](qint64 slice) { return slice >= frames_; }) > 0)
         emit slicesChanged();
+    if (loopStartFrame_ >= frames_ || (loopEndFrame_ >= 0 && loopEndFrame_ > frames_))
+        setLoopPoints(-1, -1);
     if (!view_.valid() || view_ == FrameRange{0, previous}) {
         changeView({0, frames_});
     } else {
@@ -145,8 +153,9 @@ void WaveformView::resetTimeline()
     selectionHistory_.clear();
     selection_ = {};
     dragSelection_ = {};
-    loopFrames_ = {};
-    regionStart_ = regionEnd_ = -1;
+    loopStartFrame_ = loopEndFrame_ = -1;
+    loopChips_[0] = loopChips_[1] = {};
+    sliceHistory_.clear();
     slices_.clear();
     frames_ = 0;
     sampleRate_ = 0;
@@ -159,6 +168,11 @@ void WaveformView::resetTimeline()
     update();
 }
 
+void WaveformView::setFollowing(bool following)
+{
+    following_ = following;
+}
+
 void WaveformView::setPosition(qint64 position, qint64 duration)
 {
     if (position == position_ && duration == duration_)
@@ -167,9 +181,16 @@ void WaveformView::setPosition(qint64 position, qint64 duration)
     duration_ = duration;
     if (!isVisible())
         return;
+    qint64 frame = -1;
+    if (view_.valid() && frames_ > 0 && sampleRate_ > 0)
+        frame = qMin<qint64>(frames_, qint64(std::llround(position * sampleRate_ / 1000.0)));
+    // A zoomed-in view lets the playhead run off the right edge; while the
+    // transport is running, page the view forward instead of leaving the
+    // pointer behind. A user gesture in progress keeps the view put.
+    if (frame >= 0 && following_ && gesture_ == Gesture::None)
+        followPlayhead(frame);
     int column = -1;
-    if (view_.valid() && frames_ > 0 && sampleRate_ > 0 && width() > 0) {
-        const auto frame = qMin<qint64>(frames_, qint64(std::llround(position * sampleRate_ / 1000.0)));
+    if (frame >= 0 && view_.valid() && width() > 0) {
         // Match the column to the device grid the playhead is painted on: one
         // logical pixel can be two device pixels wide, and quantising to the
         // coarser grid halves the update rate on high-DPI screens.
@@ -238,6 +259,33 @@ int WaveformView::laneCount() const
     return separate_ && channels_ > 1 ? channels_ : 1;
 }
 
+bool WaveformView::zoomed() const
+{
+    return view_.valid() && frames_ > 0 && view_.length() < frames_;
+}
+
+int WaveformView::navigatorHeight() const
+{
+    // The overview only earns its pixels while the view is a window onto a
+    // longer file. It rides the bottom of the canvas, so the lanes above it
+    // keep their full height until the user actually zooms in.
+    if (!zoomed())
+        return 0;
+    return qBound(12, metrics::scaled(16, font()), 32);
+}
+
+int WaveformView::plotBottom() const
+{
+    return qMax(rulerHeight(), height() - navigatorHeight());
+}
+
+qreal WaveformView::xForFrame(qint64 frame) const
+{
+    if (!view_.valid())
+        return 0;
+    return width() * double(frame - view_.first) / double(view_.length());
+}
+
 int WaveformView::rulerHeight() const
 {
     // The label row is drawn two points below the widget font. Measure that
@@ -278,19 +326,35 @@ void WaveformView::setSnap(WaveformSnap mode)
     ++editRevision_;
 }
 
-void WaveformView::setLoopRegion(qint64 start, qint64 end)
+void WaveformView::setLoopPoints(qint64 startFrame, qint64 endFrame)
 {
-    loopFrames_ = {};
-    regionStart_ = start;
-    regionEnd_ = start < 0 ? -1 : end;
+    const auto start = (startFrame >= 0 && frames_ > 0) ? qMin(startFrame, frames_) : -1;
+    const auto end = (start >= 0 && endFrame > start) ? qMin(endFrame, frames_) : -1;
+    if (start == loopStartFrame_ && end == loopEndFrame_)
+        return;
+    loopStartFrame_ = start;
+    loopEndFrame_ = end;
     update();
 }
 
 void WaveformView::setLoopFrames(FrameRange range)
 {
-    regionStart_ = regionEnd_ = -1;
-    loopFrames_ = range;
-    update();
+    setLoopPoints(range.valid() ? range.first : -1, range.valid() ? range.end : -1);
+}
+
+qint64 WaveformView::frameAtPosition(qint64 positionMs) const
+{
+    if (sampleRate_ <= 0)
+        return -1;
+    const auto frame = std::llround(qMax<qint64>(0, positionMs) * (sampleRate_ / 1000.0));
+    return qBound<qint64>(0, frame, frames_);
+}
+
+qint64 WaveformView::positionAtFrame(qint64 frame) const
+{
+    if (sampleRate_ <= 0)
+        return 0;
+    return std::llround(double(frame) * 1000.0 / sampleRate_);
 }
 
 void WaveformView::setMarkers(QList<AudioMarker> markers)
@@ -323,6 +387,57 @@ void WaveformView::changeView(FrameRange range)
     lastPlayheadColumn_ = -1;
     update();
     emit viewChanged(view_);
+}
+
+void WaveformView::panView(qint64 frames)
+{
+    if (!view_.valid())
+        return;
+    const auto length = view_.length();
+    const auto first = qBound<qint64>(0, view_.first + frames, frames_ - length);
+    changeView({first, first + length});
+}
+
+void WaveformView::followPlayhead(qint64 frame)
+{
+    if (!view_.valid() || view_.length() >= frames_)
+        return;
+    if (frame >= view_.first && frame < view_.end)
+        return;
+    // Land the pointer a fifth of the way in: far enough from the edge that a
+    // page lasts, close enough that most of the view still lies ahead.
+    const auto length = view_.length();
+    const auto first = qBound<qint64>(0, frame - length / 5, frames_ - length);
+    changeView({first, first + length});
+}
+
+QRectF WaveformView::navigatorPlot() const
+{
+    const auto band = navigatorHeight();
+    if (band <= 0)
+        return {};
+    return {6, height() - band + 3, qMax(1, width() - 12), qMax(1, band - 6)};
+}
+
+// A rail pixel stands for a position in the file, not in the window. Mapping
+// through frameAt() would fold the window's own movement back into the next
+// pointer position and make the box outrun the pointer.
+qint64 WaveformView::frameAtNavigator(qreal x) const
+{
+    const auto plot = navigatorPlot();
+    if (frames_ <= 0 || plot.width() <= 0)
+        return 0;
+    const auto fraction = qBound(0.0, (x - plot.left()) / plot.width(), 1.0);
+    return roundedFrame(fraction, frames_);
+}
+
+void WaveformView::navigateTo(qreal x)
+{
+    if (!view_.valid() || frames_ <= 0 || view_.length() >= frames_)
+        return;
+    const auto length = view_.length();
+    const auto first = qBound<qint64>(0, frameAtNavigator(x) - navigatorGrab_, frames_ - length);
+    changeView({first, first + length});
 }
 
 void WaveformView::commitSelection(FrameRange range)
@@ -414,7 +529,104 @@ QRectF WaveformView::selectionHandle() const
         return {};
     constexpr qreal size = 14;
     const auto edge = width() * double(selection_.end - view_.first) / view_.length();
-    return {qBound(0.0, edge - size, width() - size), height() - size, size, size};
+    return {qBound(0.0, edge - size, width() - size), plotBottom() - size, size, size};
+}
+
+// Which edge of the selection the pointer is on, if any. The grip is narrow
+// horizontally (a few pixels, scaled with the interface font) but spans the
+// lane vertically, so either bound can be nudged without hunting for a corner.
+int WaveformView::selectionEdgeAt(const QPointF &position) const
+{
+    if (!selection_.valid() || !view_.valid())
+        return 0;
+    if (position.y() < rulerHeight() || position.y() >= plotBottom())
+        return 0;
+    const qreal reach = qMin<qreal>(8.0, metrics::scaled(4, font()));
+    if (selection_.first >= view_.first && selection_.first <= view_.end
+        && std::abs(position.x() - xForFrame(selection_.first)) <= reach)
+        return 1;
+    if (selection_.end >= view_.first && selection_.end <= view_.end
+        && std::abs(position.x() - xForFrame(selection_.end)) <= reach)
+        return 2;
+    return 0;
+}
+
+// The slice under the pointer, so one marker can be moved or removed on its
+// own instead of clearing the whole set.
+std::optional<qint64> WaveformView::sliceAt(qreal x) const
+{
+    if (!view_.valid() || slices_.isEmpty())
+        return std::nullopt;
+    const qreal reach = qMin<qreal>(8.0, metrics::scaled(4, font()));
+    std::optional<qint64> best;
+    qreal distance = reach;
+    for (const auto slice : slices_) {
+        const auto offset = std::abs(x - xForFrame(slice));
+        if (offset <= distance) {
+            distance = offset;
+            best = slice;
+        }
+    }
+    return best;
+}
+
+// 0 for neither chip, 1 for A and 2 for B, from the rectangles the last paint
+// laid down. The chips are the labels under the ruler, so grabbing them feels
+// like grabbing the boundary they name.
+int WaveformView::loopChipAt(const QPointF &position) const
+{
+    for (int index = 0; index < 2; ++index) {
+        if (loopChips_[index].isEmpty())
+            continue;
+        const qreal reach = qMin<qreal>(6.0, metrics::scaled(3, font()));
+        if (loopChips_[index].adjusted(-reach, -reach, reach, reach).contains(position))
+            return index + 1;
+    }
+    return 0;
+}
+
+void WaveformView::pushSliceHistory()
+{
+    constexpr int historyLimit = 32;
+    if (sliceHistory_.size() == historyLimit)
+        sliceHistory_.removeFirst();
+    sliceHistory_.append(slices_);
+}
+
+void WaveformView::undoSliceEdit()
+{
+    ++editRevision_;
+    if (sliceHistory_.isEmpty())
+        return;
+    slices_ = sliceHistory_.takeLast();
+    emit slicesChanged();
+    update();
+}
+
+void WaveformView::removeSliceNearPlayhead()
+{
+    if (!view_.valid() || slices_.isEmpty())
+        return;
+    const auto reference = hoverX_ >= 0 ? frameAt(hoverX_) : frameAtPosition(position_);
+    if (reference < 0)
+        return;
+    const auto reach = qMax<qint64>(1, qint64(std::llround(view_.length() * 8.0 / qMax(1, width()))));
+    qint64 best = -1;
+    qint64 distance = reach;
+    for (const auto slice : slices_) {
+        const auto offset = std::abs(slice - reference);
+        if (offset <= distance) {
+            distance = offset;
+            best = slice;
+        }
+    }
+    if (best < 0)
+        return;
+    pushSliceHistory();
+    ++editRevision_;
+    slices_.removeOne(best);
+    emit slicesChanged();
+    update();
 }
 
 QRectF WaveformView::selectionHitRect() const
@@ -446,19 +658,43 @@ void WaveformView::mousePressEvent(QMouseEvent *event)
         event->accept();
         return;
     }
-    if (view_.valid() && event->position().y() >= rulerHeight()) {
+    const auto position = event->position();
+    // The overview rail lives at the very bottom: a press there scrolls the
+    // view to that point instead of seeking the transport.
+    if (navigatorHeight() > 0 && position.y() >= height() - navigatorHeight()) {
+        if (event->button() == Qt::LeftButton && event->modifiers() == Qt::NoModifier) {
+            // Dragging the window box moves it by exactly the distance the
+            // pointer travels: keep the frame the press landed on under the
+            // pointer instead of snapping the centre to it, which made a wide
+            // window jump by half its width the moment it was grabbed.
+            const auto frame = frameAtNavigator(position.x());
+            if (frame >= view_.first && frame <= view_.end) {
+                navigatorGrab_ = frame - view_.first;
+            } else {
+                navigatorGrab_ = view_.length() / 2;
+                navigateTo(position.x());
+            }
+            gesture_ = Gesture::Navigator;
+            event->accept();
+            return;
+        }
+        QWidget::mousePressEvent(event);
+        return;
+    }
+    if (view_.valid() && position.y() >= rulerHeight()) {
         if (event->button() == Qt::LeftButton && event->modifiers() == Qt::ShiftModifier) {
             ++editRevision_;
-            anchor_ = frameAt(event->position().x());
+            anchor_ = frameAt(position.x());
             dragSelection_ = {};
             gesture_ = Gesture::Selection;
             event->accept();
             return;
         }
         if (event->button() == Qt::LeftButton && event->modifiers() == Qt::AltModifier) {
-            const auto frame = frameAt(event->position().x());
+            const auto frame = frameAt(position.x());
             const auto item = std::lower_bound(slices_.cbegin(), slices_.cend(), frame);
             if (frame > 0 && frame < frames_ && (item == slices_.cend() || *item != frame)) {
+                pushSliceHistory();
                 ++editRevision_;
                 slices_.insert(std::distance(slices_.cbegin(), item), frame);
                 emit slicesChanged();
@@ -469,23 +705,71 @@ void WaveformView::mousePressEvent(QMouseEvent *event)
             event->accept();
             return;
         }
+        // A right press on a cut point removes just that slice, so a set of
+        // temporary slices can be pruned without losing the rest.
+        if (event->button() == Qt::RightButton && event->modifiers() == Qt::NoModifier) {
+            if (const auto slice = sliceAt(position.x())) {
+                pushSliceHistory();
+                ++editRevision_;
+                slices_.removeOne(*slice);
+                emit slicesChanged();
+                update();
+                event->accept();
+                return;
+            }
+        }
         if (event->button() == Qt::MiddleButton && event->modifiers() == Qt::NoModifier) {
             initialVerticalZoom_ = verticalZoom_;
-            dragY_ = event->position().y();
+            dragY_ = position.y();
             gesture_ = Gesture::VerticalZoom;
             event->accept();
             return;
         }
+        // The A and B chips are live handles: grabbing one moves that boundary
+        // alone, leaving the other point where the user put it.
+        if (event->button() == Qt::LeftButton && event->modifiers() == Qt::NoModifier) {
+            const int chip = loopChipAt(position);
+            if (chip > 0) {
+                loopDragChip_ = chip;
+                gesture_ = Gesture::LoopDrag;
+                event->accept();
+                return;
+            }
+        }
     }
     if (event->button() == Qt::LeftButton && event->modifiers() == Qt::NoModifier && (duration_ > 0 || view_.valid())) {
-        if (selectionHitRect().contains(event->position())) {
+        if (selectionHitRect().contains(position)) {
             gesture_ = Gesture::ClipDrag;
-            clipDragStart_ = event->position();
+            clipDragStart_ = position;
             clipDragRequested_ = false;
             event->accept();
             return;
         }
-        emit seekRequested(qBound<qint64>(0, qRound64(timeAt(event->position().x()) * 1000), duration_));
+        // A cut point is the finer target: it wins over a selection edge that
+        // happens to share its column, since the edge can be taken anywhere
+        // else along its length.
+        if (view_.valid() && position.y() < plotBottom()) {
+            if (const auto slice = sliceAt(position.x())) {
+                pushSliceHistory();
+                ++editRevision_;
+                sliceDragValue_ = *slice;
+                slices_.removeOne(*slice);
+                gesture_ = Gesture::SliceDrag;
+                update();
+                event->accept();
+                return;
+            }
+        }
+        const auto edge = selectionEdgeAt(position);
+        if (edge > 0) {
+            edge_ = edge == 1 ? SelectionEdge::Start : SelectionEdge::End;
+            edgeOriginal_ = selection_;
+            ++editRevision_;
+            gesture_ = Gesture::SelectionEdge;
+            event->accept();
+            return;
+        }
+        emit seekRequested(qBound<qint64>(0, qRound64(timeAt(position.x()) * 1000), duration_));
         event->accept();
         return;
     }
@@ -494,13 +778,14 @@ void WaveformView::mousePressEvent(QMouseEvent *event)
 
 void WaveformView::mouseMoveEvent(QMouseEvent *event)
 {
-    if (event->position().x() != hoverX_) {
-        hoverX_ = event->position().x();
+    const auto position = event->position();
+    if (position.x() != hoverX_) {
+        hoverX_ = position.x();
         update();
     }
     if (gesture_ == Gesture::ClipDrag) {
         setCursor(Qt::ClosedHandCursor);
-        if (!clipDragRequested_ && (event->position() - clipDragStart_).manhattanLength() >= QApplication::startDragDistance()) {
+        if (!clipDragRequested_ && (position - clipDragStart_).manhattanLength() >= QApplication::startDragDistance()) {
             clipDragRequested_ = true;
             emit clipDragRequested(++clipDragRequest_, selection_);
         }
@@ -509,35 +794,95 @@ void WaveformView::mouseMoveEvent(QMouseEvent *event)
     }
     if (gesture_ == Gesture::Selection) {
         setCursor(Qt::IBeamCursor);
-        dragSelection_ = between(anchor_, frameAt(event->position().x()));
+        dragSelection_ = between(anchor_, frameAt(position.x()));
         update();
+        event->accept();
+        return;
+    }
+    if (gesture_ == Gesture::SelectionEdge) {
+        setCursor(Qt::SizeHorCursor);
+        const auto frame = frameAt(position.x());
+        if (edge_ == SelectionEdge::Start)
+            selection_ = between(qMin(frame, selection_.end - 1), selection_.end);
+        else
+            selection_ = between(selection_.first, qMax(frame, selection_.first + 1));
+        update();
+        event->accept();
+        return;
+    }
+    if (gesture_ == Gesture::SliceDrag) {
+        setCursor(Qt::SizeHorCursor);
+        sliceDragValue_ = qBound<qint64>(1, frameAt(position.x()), qMax<qint64>(1, frames_ - 1));
+        update();
+        event->accept();
+        return;
+    }
+    if (gesture_ == Gesture::LoopDrag) {
+        setCursor(Qt::SizeHorCursor);
+        const auto frame = qBound<qint64>(0, frameAt(position.x()), frames_);
+        if (loopDragChip_ == 1) {
+            const auto limit = loopEndFrame_ > 0 ? loopEndFrame_ - 1 : frames_;
+            loopStartFrame_ = qBound<qint64>(0, frame, qMax<qint64>(0, limit));
+        } else {
+            const auto floor = qMin<qint64>(frames_, qMax<qint64>(0, loopStartFrame_) + 1);
+            loopEndFrame_ = qBound<qint64>(floor, frame, frames_);
+        }
+        update();
+        emit loopPointsEdited(loopStartFrame_, loopEndFrame_);
+        event->accept();
+        return;
+    }
+    if (gesture_ == Gesture::Navigator) {
+        setCursor(Qt::SizeHorCursor);
+        navigateTo(position.x());
         event->accept();
         return;
     }
     if (gesture_ == Gesture::VerticalZoom) {
         setCursor(Qt::SizeVerCursor);
-        verticalZoom_ = qBound(1.0, initialVerticalZoom_ * std::exp2((dragY_ - event->position().y()) / 48), 64.0);
+        verticalZoom_ = qBound(1.0, initialVerticalZoom_ * std::exp2((dragY_ - position.y()) / 48), 64.0);
         update();
         event->accept();
         return;
     }
     if (duration_ > 0 || sampleRate_ > 0) {
-        if (selectionHitRect().contains(event->position())) {
+        if (navigatorHeight() > 0 && position.y() >= height() - navigatorHeight()) {
+            setCursor(Qt::PointingHandCursor);
+            QToolTip::showText(event->globalPosition().toPoint(), tr("Drag to scroll the view"), this);
+            return;
+        }
+        if (selectionHitRect().contains(position)) {
             setCursor(Qt::OpenHandCursor);
             QToolTip::showText(event->globalPosition().toPoint(), tr("Drag selection as a WAV clip"), this);
             return;
         }
-        setCursor(event->position().y() >= rulerHeight() ? Qt::CrossCursor : Qt::ArrowCursor);
-        const auto time = timeAt(event->position().x());
-        auto text = tr("%1 s").arg(time, 0, 'f', 3);
-        if (sampleRate_ > 0 && event->position().y() >= rulerHeight())
-            text += u'\n' + tr("Frame %1").arg(frameAt(event->position().x()));
-        if (event->position().y() < rulerHeight()) {
+        if (selectionEdgeAt(position) > 0) {
+            setCursor(Qt::SizeHorCursor);
+            QToolTip::showText(event->globalPosition().toPoint(), tr("Drag to adjust this selection edge"), this);
+            return;
+        }
+        if (loopChipAt(position) > 0) {
+            setCursor(Qt::SizeHorCursor);
+            QToolTip::showText(event->globalPosition().toPoint(), tr("Drag to move this loop point"), this);
+            return;
+        }
+        if (view_.valid() && position.y() < plotBottom() && sliceAt(position.x())) {
+            setCursor(Qt::SizeHorCursor);
+            QToolTip::showText(event->globalPosition().toPoint(),
+                               tr("Drag to move · Right-click to remove this slice"), this);
+            return;
+        }
+        setCursor(position.y() >= rulerHeight() && position.y() < plotBottom() ? Qt::CrossCursor : Qt::ArrowCursor);
+        const auto time = timeAt(position.x());
+        auto text = clockText(time);
+        if (sampleRate_ > 0 && position.y() >= rulerHeight() && position.y() < plotBottom())
+            text += u'\n' + tr("Frame %1").arg(frameAt(position.x()));
+        if (position.y() < rulerHeight()) {
             const auto rangeSeconds = timeAt(width()) - timeAt(0);
             for (const auto &marker : std::as_const(markers_)) {
                 if (rangeSeconds > 0 && !marker.label.isEmpty()
                     && std::abs((marker.positionMs / 1000.0 - time) * width() / rangeSeconds) <= 5) {
-                    text = marker.label + u'\n' + tr("%1 s").arg(marker.positionMs / 1000.0, 0, 'f', 3);
+                    text = marker.label + u'\n' + clockText(marker.positionMs * 0.001);
                     break;
                 }
             }
@@ -558,6 +903,36 @@ void WaveformView::mouseReleaseEvent(QMouseEvent *event)
         }
         update();
         event->accept();
+    } else if (gesture_ == Gesture::SelectionEdge && event->button() == Qt::LeftButton) {
+        gesture_ = Gesture::None;
+        const auto range = selection_;
+        // Restore the pre-drag bounds first so the history keeps the range the
+        // user started from and one step of undo puts it back.
+        selection_ = edgeOriginal_;
+        commitSelection(range);
+        if (snap_ != WaveformSnap::Off && range.valid())
+            emit snapRequested(editRevision_, {range.first, range.end}, snap_);
+        update();
+        event->accept();
+    } else if (gesture_ == Gesture::SliceDrag && event->button() == Qt::LeftButton) {
+        gesture_ = Gesture::None;
+        const auto value = qBound<qint64>(1, sliceDragValue_, qMax<qint64>(1, frames_ - 1));
+        sliceDragValue_ = -1;
+        const auto item = std::lower_bound(slices_.cbegin(), slices_.cend(), value);
+        if (item == slices_.cend() || *item != value)
+            slices_.insert(std::distance(slices_.cbegin(), item), value);
+        emit slicesChanged();
+        if (snap_ != WaveformSnap::Off)
+            emit snapRequested(editRevision_, {value}, snap_);
+        update();
+        event->accept();
+    } else if (gesture_ == Gesture::LoopDrag && event->button() == Qt::LeftButton) {
+        gesture_ = Gesture::None;
+        emit loopPointsEdited(loopStartFrame_, loopEndFrame_);
+        event->accept();
+    } else if (gesture_ == Gesture::Navigator && event->button() == Qt::LeftButton) {
+        gesture_ = Gesture::None;
+        event->accept();
     } else if ((gesture_ == Gesture::VerticalZoom && event->button() == Qt::MiddleButton)
                || (gesture_ == Gesture::ClipDrag && event->button() == Qt::LeftButton)) {
         const bool cancelDrag = gesture_ == Gesture::ClipDrag && clipDragRequested_;
@@ -570,14 +945,40 @@ void WaveformView::mouseReleaseEvent(QMouseEvent *event)
     }
 }
 
+void WaveformView::keyPressEvent(QKeyEvent *event)
+{
+    // Delete removes the cut point under the pointer, or the nearest one to
+    // the playhead when the pointer is elsewhere, so a single slice can be
+    // dropped without clearing the set.
+    if (event->key() == Qt::Key_Delete || event->key() == Qt::Key_Backspace) {
+        if (!slices_.isEmpty()) {
+            removeSliceNearPlayhead();
+            event->accept();
+            return;
+        }
+    }
+    QWidget::keyPressEvent(event);
+}
+
 void WaveformView::wheelEvent(QWheelEvent *event)
 {
-    const double delta = event->angleDelta().y() ? event->angleDelta().y() : event->pixelDelta().y() * 3.0;
+    const auto vertical = event->angleDelta().y() ? event->angleDelta().y() : event->pixelDelta().y() * 3.0;
+    const auto horizontal = event->angleDelta().x() ? event->angleDelta().x() : event->pixelDelta().x() * 3.0;
+    const auto delta = vertical != 0 ? vertical : horizontal;
     if (!view_.valid() || delta == 0 || gesture_ != Gesture::None) {
         QWidget::wheelEvent(event);
         return;
     }
-    const auto factor = std::exp2(qBound(-12.0, -delta / 240.0, 12.0));
+    // Shift turns the wheel into a horizontal scrub, and a trackpad's
+    // horizontal axis does the same on its own. It also works while fully
+    // zoomed out, where it simply cannot move any further.
+    if ((event->modifiers() & Qt::ShiftModifier) || (vertical == 0 && horizontal != 0)) {
+        const auto step = qint64(std::llround(view_.length() * 0.12 * (delta / 120.0)));
+        panView(-step);
+        event->accept();
+        return;
+    }
+    const auto factor = std::exp2(qBound(-12.0, -vertical / 240.0, 12.0));
     const auto minimum = qMin<qint64>(frames_, 8);
     const auto ideal = view_.length() * static_cast<long double>(factor);
     const auto length = ideal >= frames_ ? frames_ : qMax(minimum, static_cast<qint64>(std::round(ideal)));
@@ -635,13 +1036,18 @@ void WaveformView::paintEvent(QPaintEvent *event)
         painter.fillRect(fromDevice.mapRect(QRectF(bounds.left(), top, bounds.width(), 1)), brush);
     };
 
+    // The overview rail is carved from the lane area only while the view is
+    // narrower than the file, so an unzoomed canvas keeps its full height.
+    const int navigatorBand = navigatorHeight();
+    const int plotHeight = qMax(1, height() - rulerBand - navigatorBand);
+
     horizontal(rulerBand, gridColor);
     const int lanes = laneCount();
-    const auto laneHeight = (height() - rulerBand) / qMax(1, lanes);
+    const auto laneHeight = plotHeight / qMax(1, lanes);
     for (int lane = 0; lane < lanes; ++lane)
         horizontal(rulerBand + laneHeight * (lane + 0.5), gridColor);
 
-    const auto plot = toDevice.mapRect(QRectF(0, rulerBand, width(), height() - rulerBand));
+    const auto plot = toDevice.mapRect(QRectF(0, rulerBand, width(), plotHeight));
     const int columns = qMax(1, qRound(plot.width()));
     const auto renderRange = view_.valid() ? view_ : FrameRange{0, qMax<qint64>(1, duration_)};
     const auto frameFraction = [&](qint64 frame) {
@@ -653,6 +1059,14 @@ void WaveformView::paintEvent(QPaintEvent *event)
         const auto frame = (milliseconds / 1000.0L) * sampleRate_;
         return frame >= frames_ ? frames_ : static_cast<qint64>(std::round(frame));
     };
+    // Sub-millisecond ticks cannot ride the millisecond lambda above without
+    // rounding into a stack of identical columns, so the ruler places marks
+    // straight from seconds.
+    const auto frameForSeconds = [&](double seconds) {
+        if (sampleRate_ > 0)
+            return qBound<qint64>(0, qint64(std::llround(seconds * sampleRate_)), frames_);
+        return qint64(std::llround(seconds * 1000.0));
+    };
     const auto frameX = [&](qint64 frame) {
         return std::floor(plot.left() + (columns - 1) * frameFraction(frame));
     };
@@ -662,29 +1076,56 @@ void WaveformView::paintEvent(QPaintEvent *event)
         ? double(renderRange.length()) / sampleRate_
         : double(renderRange.length()) / 1000.0;
     const double startSeconds = sampleRate_ > 0 ? double(renderRange.first) / sampleRate_ : 0;
+    auto labelFont = font();
+    labelFont.setPointSizeF(qMax(6.0, labelFont.pointSizeF() - 2.0));
+    labelFont.setFeature("tnum", 1);
+    labelFont.setFeature("zero", 1);
+    const QFontMetricsF rulerMetrics(labelFont);
+    double tickStep = 0;
     double labelStep = 0;
+    int labelDecimals = 0;
+    const int plotColumns = qMax(1, width());
     if ((duration_ > 0 || view_.valid()) && visibleSeconds > 0) {
-        static constexpr double steps[] = {0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600,
-                                           900, 1800, 3600, 7200, 14400, 43200, 86400};
-        const double target = visibleSeconds * 88.0 / qMax(1, width());
-        labelStep = steps[sizeof(steps) / sizeof(steps[0]) - 1];
-        for (double candidate : steps) {
-            if (candidate >= target) {
-                labelStep = candidate;
+        // Ticks first: a readable 14 px grid that keeps a scale at every zoom,
+        // down to the microsecond steps a transient view needs.
+        const double tickTarget = visibleSeconds * 14.0 / plotColumns;
+        tickStep = rulerSteps[sizeof(rulerSteps) / sizeof(rulerSteps[0]) - 1];
+        for (double candidate : rulerSteps) {
+            if (candidate >= tickTarget) {
+                tickStep = candidate;
                 break;
             }
         }
+        // Labels climb multiples of that ladder until the widest one reads
+        // without touching its neighbour: deep zooms need more fractional
+        // digits, and longer labels have to be spaced further apart.
+        int multiple = 1;
+        for (; multiple <= 20; ++multiple) {
+            const auto candidate = tickStep * multiple;
+            const auto digits = rulerDecimals(candidate);
+            const auto text = clockText(std::ceil(startSeconds / candidate) * candidate, digits);
+            const auto spacing = candidate / visibleSeconds * plotColumns;
+            if (spacing >= rulerMetrics.horizontalAdvance(text) + 16) {
+                labelStep = candidate;
+                labelDecimals = digits;
+                break;
+            }
+        }
+        if (labelStep == 0) {
+            labelStep = tickStep * multiple;
+            labelDecimals = rulerDecimals(labelStep);
+        }
     }
-    if (labelStep > 0) {
-        const double minorStep = labelStep / 5;
-        const int firstTick = int(std::floor(startSeconds / minorStep));
-        const int lastTick = int(std::ceil((startSeconds + visibleSeconds) / minorStep));
-        for (int index = firstTick; index <= lastTick; ++index) {
-            const double seconds = index * minorStep;
-            if (seconds < startSeconds - 1e-9 || seconds > startSeconds + visibleSeconds + 1e-9)
+    if (tickStep > 0) {
+        const auto firstTick = qint64(std::floor(startSeconds / tickStep));
+        const auto lastTick = qint64(std::ceil((startSeconds + visibleSeconds) / tickStep));
+        for (auto index = firstTick; index <= lastTick; ++index) {
+            const double seconds = double(index) * tickStep;
+            if (seconds < startSeconds - tickStep * 1e-6 || seconds > startSeconds + visibleSeconds + tickStep * 1e-6)
                 continue;
-            const auto left = frameX(frameAtTime(qint64(std::llround(seconds * 1000.0))));
-            const auto top = std::floor(toDevice.map(QPointF(0, index % 5 == 0 ? rulerBand / 3.0 : rulerBand * 2.0 / 3.0)).y());
+            const bool major = labelStep > 0 && std::abs(std::remainder(seconds, labelStep)) <= tickStep / 2;
+            const auto left = frameX(frameForSeconds(seconds));
+            const auto top = std::floor(toDevice.map(QPointF(0, major ? rulerBand / 3.0 : rulerBand * 2.0 / 3.0)).y());
             const auto bottom = std::floor(toDevice.map(QPointF(0, rulerBand)).y());
             painter.fillRect(fromDevice.mapRect(QRectF(left, top, 1, bottom - top)), gridColor);
         }
@@ -733,16 +1174,8 @@ void WaveformView::paintEvent(QPaintEvent *event)
     // that vanished against the peaks. A start point on its own already
     // draws its boundary, so setting A is visible before B arrives.
     auto loopEdge = theme_ ? theme_->accentAudio : palette().highlight().color();
-    qint64 loopStartFrame = -1;
-    qint64 loopEndFrame = -1;
-    if (loopFrames_.valid()) {
-        loopStartFrame = loopFrames_.first;
-        loopEndFrame = loopFrames_.end;
-    } else if (regionStart_ >= 0) {
-        loopStartFrame = frameAtTime(regionStart_);
-        if (regionEnd_ > regionStart_)
-            loopEndFrame = frameAtTime(regionEnd_);
-    }
+    const auto loopStartFrame = loopStartFrame_;
+    const auto loopEndFrame = loopEndFrame_;
     if (loopStartFrame >= 0 && loopEndFrame > loopStartFrame) {
         QColor loopShade = loopEdge;
         loopShade.setAlpha(theme_ && theme_->dark ? 58 : 46);
@@ -871,6 +1304,10 @@ void WaveformView::paintEvent(QPaintEvent *event)
         }
         for (const auto slice : std::as_const(slices_))
             drawMarker(slice, sliceColor, false);
+        // The cut point being dragged follows the pointer live; its old line is
+        // already out of the list, so only the new position is drawn.
+        if (gesture_ == Gesture::SliceDrag && sliceDragValue_ >= 0)
+            drawMarker(sliceDragValue_, handleColor, false);
         const auto selection = gesture_ == Gesture::Selection ? dragSelection_ : selection_;
         if (selection.valid())
             shadeRange(selection, selectionFill, selectionEdge);
@@ -881,7 +1318,7 @@ void WaveformView::paintEvent(QPaintEvent *event)
             pen.setStyle(Qt::DashLine);
             pen.setCosmetic(true);
             painter.setPen(pen);
-            painter.drawLine(QPointF(hoverX_, rulerBand), QPointF(hoverX_, height()));
+            painter.drawLine(QPointF(hoverX_, rulerBand), QPointF(hoverX_, plotBottom()));
             painter.fillRect(QRectF(hoverX_ - 3, 0, 7, 3), hover);
         }
         // The loop boundaries read as part of the region: a crisp 2px accent
@@ -922,6 +1359,9 @@ void WaveformView::paintEvent(QPaintEvent *event)
             // The chip sits just under the ruler so it never covers the tick
             // labels, but still rides the top of the lane where the eye lands.
             const QRectF badge(left, rulerBand + 3, badgeW, badgeH);
+            // Remember where the chip landed so the next press can grab it and
+            // drag this boundary on its own.
+            loopChips_[letter == 'A' ? 0 : 1] = badge;
             painter.save();
             painter.setRenderHint(QPainter::Antialiasing, true);
             painter.setPen(Qt::NoPen);
@@ -968,6 +1408,7 @@ void WaveformView::paintEvent(QPaintEvent *event)
                                   glyphImage);
             }
         };
+        loopChips_[0] = loopChips_[1] = {};
         if (loopStartFrame >= 0)
             drawLoopBoundary(loopStartFrame, 'A');
         if (loopEndFrame > loopStartFrame)
@@ -1002,32 +1443,128 @@ void WaveformView::paintEvent(QPaintEvent *event)
             painter.drawLine(QPointF(tip.x() - 3.0, tip.y()), tip);
             painter.drawLine(QPointF(tip.x(), tip.y() + 3.0), tip);
         }
+        // Each bound carries a slim grip so either edge can be nudged on its
+        // own; the corner handle still starts a clip drag from the end.
+        if (selection.valid() && gesture_ != Gesture::Selection) {
+            const qreal middle = rulerBand + plotHeight * 0.5;
+            for (const auto frame : {selection.first, selection.end}) {
+                if (frame < renderRange.first || frame > renderRange.end)
+                    continue;
+                const auto x = xForFrame(frame);
+                painter.fillRect(QRectF(x - 1.5, middle - 7, 3, 14), handleColor);
+                painter.fillRect(QRectF(x - 0.5, middle - 4, 1, 8), QColor(0xFF, 0xFF, 0xFF));
+            }
+        }
+        // The selection reads out its own bounds, length and frame count, so a
+        // trimmed edit can be checked without leaving the canvas.
+        if (selection.valid() && sampleRate_ > 0 && plotHeight > 34) {
+            auto readoutFont = font();
+            readoutFont.setPointSizeF(qMax(6.0, readoutFont.pointSizeF() - 2.0));
+            readoutFont.setFeature("tnum", 1);
+            const QFontMetricsF readoutMetrics(readoutFont);
+            const auto text = QStringLiteral("%1 – %2  ·  %3 s  ·  %4")
+                .arg(clockText(double(selection.first) / sampleRate_),
+                     clockText(double(selection.end) / sampleRate_),
+                     QString::number(double(selection.length()) / sampleRate_, 'f', 3),
+                     tr("%1 smp").arg(QLocale().toString(selection.length())));
+            constexpr qreal pad = 5;
+            const qreal boxW = readoutMetrics.horizontalAdvance(text) + pad * 2;
+            const qreal boxH = readoutMetrics.height() + 4;
+            const QRectF box(6, plotBottom() - boxH - 5, boxW, boxH);
+            QColor chip = canvasColor;
+            chip.setAlpha(theme_ && theme_->dark ? 210 : 225);
+            painter.fillRect(box, chip);
+            painter.fillRect(QRectF(box.left(), box.top(), 2, box.height()), selectionEdge);
+            painter.setFont(readoutFont);
+            painter.setPen(labelColor);
+            painter.drawText(box.adjusted(pad + 2, 0, -pad, 0), Qt::AlignLeft | Qt::AlignVCenter, text);
+            painter.setFont(font());
+        }
 
-        // Sparse time labels: enough to read the span, never one per tick.
+        // Sparse time labels: enough to read the span, never one per tick. The
+        // decimal count follows the step, so a microsecond grid prints the
+        // digits it needs instead of collapsing every label onto the same text.
         if (labelStep > 0) {
-            const bool tenths = labelStep < 1;
-            auto labelFont = font();
-            labelFont.setPointSizeF(qMax(6.0, labelFont.pointSizeF() - 2.0));
-            labelFont.setFeature("tnum", 1);
-            labelFont.setFeature("zero", 1);
             painter.setFont(labelFont);
             painter.setPen(labelColor);
-            const QFontMetricsF metrics(labelFont);
-            const int firstIndex = int(std::ceil(startSeconds / labelStep));
-            const int lastIndex = int(std::floor((startSeconds + visibleSeconds) / labelStep));
-            for (int index = firstIndex; index <= lastIndex; ++index) {
-                const double seconds = index * labelStep;
-                const auto deviceX = frameX(frameAtTime(qint64(std::llround(seconds * 1000.0))));
+            const auto firstIndex = qint64(std::ceil(startSeconds / labelStep));
+            const auto lastIndex = qint64(std::floor((startSeconds + visibleSeconds) / labelStep));
+            for (auto index = firstIndex; index <= lastIndex; ++index) {
+                const double seconds = double(index) * labelStep;
+                const auto deviceX = frameX(frameForSeconds(seconds));
                 const auto x = fromDevice.map(QPointF(deviceX, 0)).x();
-                const auto text = clockText(seconds, tenths);
-                const auto textWidth = metrics.horizontalAdvance(text);
-                const bool onLeft = x + 4 + textWidth > width();
-                const QRectF box(onLeft ? x - 4 - textWidth : x + 4, 0, textWidth, rulerBand);
+                const auto text = clockText(seconds, labelDecimals);
+                const auto textWidth = rulerMetrics.horizontalAdvance(text);
+                // A label that would run past the right edge is dropped rather
+                // than flipped inward, where it would collide with the label
+                // before it on a dense grid.
+                if (x + 4 + textWidth > width())
+                    continue;
+                const QRectF box(x + 4, 0, textWidth, rulerBand);
                 painter.drawText(box, Qt::AlignLeft | Qt::AlignVCenter, text);
             }
             painter.setFont(font());
         }
 
+    }
+
+    // Overview rail: the whole file at a glance with the current window on it.
+    // Pressing or dragging inside it scrolls the lanes above, which is the one
+    // gesture the wheel alone cannot offer once the view is a narrow slice.
+    if (navigatorBand > 0 && frames_ > 0) {
+        const qreal railTop = height() - navigatorBand;
+        const QColor rail = theme_ ? theme_->bgPrimary : canvasColor.darker(108);
+        const QColor railLine = theme_ ? theme_->borderSubtle : gridColor;
+        painter.fillRect(QRectF(0, railTop, width(), navigatorBand), rail);
+        painter.fillRect(QRectF(0, railTop, width(), 1), railLine);
+
+        const auto railPlot = navigatorPlot();
+        const auto centre = railPlot.center().y();
+        const auto amplitude = railPlot.height() * 0.45;
+        if (peaks_.bins > 0) {
+            QColor envelope = peakColor;
+            envelope.setAlpha(theme_ && theme_->dark ? 165 : 130);
+            const int steps = qMax(1, int(railPlot.width()));
+            const auto binsPerColumn = double(peaks_.bins) / steps;
+            for (int column = 0; column < steps; ++column) {
+                const int firstBin = qBound(0, int(column * binsPerColumn), peaks_.bins - 1);
+                const int endBin = qBound(firstBin + 1, int((column + 1) * binsPerColumn) + 1, peaks_.bins);
+                float low = 0;
+                float high = 0;
+                for (int bin = firstBin; bin < endBin; ++bin) {
+                    for (int channel = 0; channel < peaks_.channels; ++channel) {
+                        const auto &range = peaks_.ranges.at(bin * peaks_.channels + channel);
+                        low = qMin(low, range.low);
+                        high = qMax(high, range.high);
+                    }
+                }
+                if (high <= low)
+                    continue;
+                const auto x = railPlot.left() + column;
+                const auto top = centre - qMin(1.0f, high) * amplitude;
+                const auto bottom = centre - qMax(-1.0f, low) * amplitude;
+                painter.fillRect(QRectF(x, top, 1, qMax(1.0, bottom - top)), envelope);
+            }
+        }
+
+        const auto windowLeft = railPlot.left() + railPlot.width() * (double(view_.first) / frames_);
+        const auto windowRight = railPlot.left() + railPlot.width() * (double(view_.end) / frames_);
+        QColor windowFill = loopEdge;
+        windowFill.setAlpha(theme_ && theme_->dark ? 52 : 40);
+        painter.fillRect(QRectF(windowLeft, railTop + 1, qMax<qreal>(1.0, windowRight - windowLeft),
+                                navigatorBand - 2), windowFill);
+        QPen windowPen(loopEdge);
+        windowPen.setWidth(1);
+        painter.setPen(windowPen);
+        painter.setBrush(Qt::NoBrush);
+        painter.drawRect(QRectF(windowLeft + 0.5, railTop + 1.5, qMax<qreal>(1.0, windowRight - windowLeft - 1),
+                                navigatorBand - 3));
+        painter.setPen(Qt::NoPen);
+        const auto railPosition = sampleRate_ > 0 ? frameAtTime(position_) : 0;
+        if (railPosition >= 0 && railPosition <= frames_) {
+            const auto x = std::floor(railPlot.left() + railPlot.width() * (double(railPosition) / frames_));
+            painter.fillRect(QRectF(x, railTop + 1, 1, navigatorBand - 1), playheadColor);
+        }
     }
 }
 

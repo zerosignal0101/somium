@@ -116,6 +116,11 @@ private:
     void updatePitchSpeed();
     void updateSpectrumCapture();
     void playSelection(bool restart);
+    void playSelectionOnce();
+    void setLoopStartHere();
+    void setLoopEndHere();
+    void clearLoopRegion();
+    void applyLoopRegion();
     void audition(const QString &path, bool restart, std::optional<FrameRange> triggerRange = std::nullopt);
     void openTriggerMapping();
     void togglePlayback();
@@ -330,6 +335,7 @@ private:
     qint64 duration_ = 0;
     qint64 auditionStarted_ = 0;
     qint64 loopStart_ = -1;
+    qint64 loopEnd_ = -1;
     bool activePlayback_ = false;
     bool pausedPlayback_ = false;
     bool transportPlaying_ = false;

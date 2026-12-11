@@ -33,6 +33,7 @@ public:
     void setTimeline(int sampleRate, qint64 frames);
     void resetTimeline();
     void setPosition(qint64 position, qint64 duration);
+    void setFollowing(bool following);
     void setSeparateChannels(bool enabled);
     void setChannelCount(int channels);
     void setLaneHeight(int height);
@@ -40,23 +41,35 @@ public:
     int channelCount() const { return channels_; }
     int laneCount() const;
     int rulerHeight() const;
+    // The overview rail is carved out of the lane area only while the view is
+    // narrower than the file, so an unzoomed canvas keeps its full height.
+    int navigatorHeight() const;
     int minimumCanvasHeight() const;
     int preferredHeight() const;
     void setSnap(WaveformSnap mode);
-    // A negative start clears the region. A start without a later end keeps
-    // just the A boundary visible, so the first point already reads on screen.
-    void setLoopRegion(qint64 start, qint64 end);
+    // Both points live in source frames. A negative start clears the region;
+    // a start without a later end keeps just the A boundary visible, so the
+    // first marked point already reads on screen. B does not have to be set
+    // after A, and either point can be moved on its own.
+    void setLoopPoints(qint64 startFrame, qint64 endFrame);
     void setLoopFrames(FrameRange range);
+    qint64 loopStartFrame() const { return loopStartFrame_; }
+    qint64 loopEndFrame() const { return loopEndFrame_; }
+    qint64 frameAtPosition(qint64 positionMs) const;
+    qint64 positionAtFrame(qint64 frame) const;
     void setMarkers(QList<AudioMarker> markers);
     void jumpToMarker(bool forward);
     FrameRange selection() const { return selection_; }
     FrameRange detailRange() const;
     QList<FrameRange> sliceRanges() const;
     bool canRestoreSelection() const { return !selectionHistory_.isEmpty(); }
+    bool canUndoSliceEdit() const { return !sliceHistory_.isEmpty(); }
     bool takeClipDrag(quint64 request);
     void applySnappedPoints(quint64 revision, const QList<qint64> &original, const QList<qint64> &snapped);
     void restoreSelection();
+    void undoSliceEdit();
     void clearSelection();
+    void removeSliceNearPlayhead();
     void clearSlices();
     void resetZoom();
 
@@ -66,6 +79,7 @@ signals:
     void preferredHeightChanged();
     void selectionChanged(FrameRange range);
     void slicesChanged();
+    void loopPointsEdited(qint64 startFrame, qint64 endFrame);
     void clipDragRequested(quint64 request, FrameRange range);
     void clipDragCanceled(quint64 request);
     void snapRequested(quint64 revision, const QList<qint64> &points, WaveformSnap mode);
@@ -77,23 +91,38 @@ protected:
     void mouseMoveEvent(QMouseEvent *event) override;
     void mouseReleaseEvent(QMouseEvent *event) override;
     void wheelEvent(QWheelEvent *event) override;
+    void keyPressEvent(QKeyEvent *event) override;
     void leaveEvent(QEvent *event) override;
 
 private:
-    enum class Gesture { None, Selection, VerticalZoom, ClipDrag };
+    enum class Gesture { None, Selection, SelectionEdge, VerticalZoom, ClipDrag, SliceDrag, LoopDrag, Navigator };
+    enum class SelectionEdge { Start, End };
 
+    bool zoomed() const;
+    int plotBottom() const;
+    qreal xForFrame(qint64 frame) const;
     qint64 frameAt(qreal x) const;
     double timeAt(qreal x) const;
+    QRectF navigatorPlot() const;
+    qint64 frameAtNavigator(qreal x) const;
     QRectF selectionHandle() const;
     QRectF selectionHitRect() const;
+    int selectionEdgeAt(const QPointF &position) const;
+    std::optional<qint64> sliceAt(qreal x) const;
+    int loopChipAt(const QPointF &position) const;
     void changeView(FrameRange range);
+    void panView(qint64 frames);
+    void followPlayhead(qint64 frame);
     void commitSelection(FrameRange range);
+    void pushSliceHistory();
+    void navigateTo(qreal x);
 
     WaveformPeaks peaks_;
     WaveformPeaks detail_;
     std::optional<ThemeTokens> theme_;
     QList<AudioMarker> markers_;
     QList<FrameRange> selectionHistory_;
+    QList<QList<qint64>> sliceHistory_;
     QList<qint64> slices_;
     FrameRange view_;
     FrameRange selection_;
@@ -104,9 +133,9 @@ private:
     qint64 duration_ = 0;
     qint64 lastPlayheadDuration_ = -1;
     int lastPlayheadColumn_ = -1;
-    qint64 regionStart_ = -1;
-    qint64 regionEnd_ = -1;
-    FrameRange loopFrames_;
+    qint64 loopStartFrame_ = -1;
+    qint64 loopEndFrame_ = -1;
+    QRectF loopChips_[2];
     int sampleRate_ = 0;
     int channels_ = 0;
     int laneHeight_ = defaultLaneHeight;
@@ -117,10 +146,16 @@ private:
     QPointF clipDragStart_;
     quint64 clipDragRequest_ = 0;
     quint64 editRevision_ = 0;
+    FrameRange edgeOriginal_;
+    SelectionEdge edge_ = SelectionEdge::Start;
+    qint64 sliceDragValue_ = -1;
+    qint64 navigatorGrab_ = 0;
+    int loopDragChip_ = 0;
     Gesture gesture_ = Gesture::None;
     WaveformSnap snap_ = WaveformSnap::Off;
     bool clipDragRequested_ = false;
     bool separate_ = true;
+    bool following_ = false;
 };
 
 } // namespace somium

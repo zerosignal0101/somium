@@ -1,4 +1,5 @@
 #include "ui/waveformview.h"
+#include "ui/timeformat.h"
 
 #include <QApplication>
 #include <QImage>
@@ -93,9 +94,112 @@ int main(int argc, char *argv[])
     QApplication::sendEvent(&waveform, &zoom);
     if (view != somium::FrameRange{9000, 21000} || waveform.detailRange() != view)
         return 1;
-    waveform.resetZoom();
-    if (view != somium::FrameRange{0, 48000})
+    // Zoomed in, the canvas grows an overview rail out of the lane area
+    // without asking the window for a taller canvas.
+    if (waveform.navigatorHeight() <= 0 || waveform.preferredHeight() != waveform.rulerHeight() + 47)
         return 1;
+
+    // Shift turns the wheel into a horizontal scrub that keeps the window's
+    // length, so detail next to the current view is reachable without
+    // zooming back out.
+    QWheelEvent pan(anchor, waveform.mapToGlobal(anchor), {}, {0, 120}, Qt::NoButton, Qt::ShiftModifier,
+                    Qt::NoScrollPhase, false);
+    QApplication::sendEvent(&waveform, &pan);
+    if (view.length() != 12000 || view.first >= 9000)
+        return 1;
+
+    // A trackpad's horizontal axis pans on its own too.
+    const auto panned = view;
+    QWheelEvent sideways(anchor, waveform.mapToGlobal(anchor), {}, {-120, 0}, Qt::NoButton, Qt::NoModifier,
+                         Qt::NoScrollPhase, false);
+    QApplication::sendEvent(&waveform, &sideways);
+    if (view.length() != panned.length() || view.first <= panned.first)
+        return 1;
+
+    // The window box on the rail travels with the pointer pixel for pixel.
+    // Mapping the pointer through the current window would fold the pan back
+    // into the next position and let the box outrun the drag.
+    const int railY = waveform.height() - waveform.navigatorHeight() + 8;
+    const double plotWidth = waveform.width() - 12;
+    const int grabX = int(6 + plotWidth * (double(view.first + view.length() / 2) / 48000));
+    const auto beforeGrab = view;
+    mouse(QEvent::MouseButtonPress, {grabX, railY}, Qt::LeftButton, Qt::NoModifier);
+    mouse(QEvent::MouseMove, {grabX + 20, railY}, Qt::LeftButton, Qt::NoModifier);
+    const auto firstStep = view.first - beforeGrab.first;
+    mouse(QEvent::MouseMove, {grabX + 40, railY}, Qt::LeftButton, Qt::NoModifier);
+    const auto secondStep = view.first - beforeGrab.first;
+    mouse(QEvent::MouseButtonRelease, {grabX + 40, railY}, Qt::LeftButton, Qt::NoModifier);
+    const double framesPerPixel = 48000.0 / plotWidth;
+    if (firstStep <= 0 || std::abs(firstStep - 20 * framesPerPixel) > 2 * framesPerPixel
+        || std::abs(secondStep - 2 * firstStep) > 2 * framesPerPixel || view.length() != beforeGrab.length()) {
+        qCritical("Rail drag moved %.0f then %.0f frames instead of one step per move.", double(firstStep),
+                  double(secondStep - firstStep));
+        return 1;
+    }
+
+    // While playing, the view pages itself to keep the playhead visible.
+    waveform.resetZoom();
+    QApplication::sendEvent(&waveform, &zoom);
+    if (view != somium::FrameRange{9000, 21000})
+        return 1;
+    waveform.setFollowing(true);
+    waveform.setPosition(21500 * 1000 / 48000, 1000);
+    if (view.first <= 15000 || view.length() != 12000)
+        return 1;
+    waveform.setFollowing(false);
+    waveform.resetZoom();
+    if (view != somium::FrameRange{0, 48000} || waveform.navigatorHeight() != 0)
+        return 1;
+
+    // Either selection bound can be dragged on its own instead of redrawing
+    // the range from scratch.
+    mouse(QEvent::MouseButtonPress, {200, 40}, Qt::LeftButton, Qt::NoModifier);
+    mouse(QEvent::MouseMove, {250, 40}, Qt::LeftButton, Qt::NoModifier);
+    if (waveform.selection() != somium::FrameRange{12000, 30000})
+        return 1;
+    mouse(QEvent::MouseButtonRelease, {250, 40}, Qt::LeftButton, Qt::NoModifier);
+    if (waveform.selection() != somium::FrameRange{12000, 30000})
+        return 1;
+    waveform.restoreSelection();
+    if (waveform.selection() != somium::FrameRange{12000, 24000})
+        return 1;
+
+    // A single cut point can be dragged, removed and restored, leaving its
+    // neighbours alone.
+    mouse(QEvent::MouseButtonPress, {100, 60}, Qt::LeftButton, Qt::NoModifier);
+    mouse(QEvent::MouseMove, {150, 60}, Qt::LeftButton, Qt::NoModifier);
+    mouse(QEvent::MouseButtonRelease, {150, 60}, Qt::LeftButton, Qt::NoModifier);
+    if (waveform.sliceRanges() != QList<somium::FrameRange>{{0, 18000}, {18000, 36000}, {36000, 48000}})
+        return 1;
+    mouse(QEvent::MouseButtonPress, {300, 60}, Qt::RightButton, Qt::NoModifier);
+    if (waveform.sliceRanges() != QList<somium::FrameRange>{{0, 18000}, {18000, 48000}})
+        return 1;
+    waveform.undoSliceEdit();
+    if (waveform.sliceRanges() != QList<somium::FrameRange>{{0, 18000}, {18000, 36000}, {36000, 48000}})
+        return 1;
+
+    // A and B are independent points: setting one keeps the other.
+    waveform.setLoopPoints(12000, -1);
+    if (waveform.loopStartFrame() != 12000 || waveform.loopEndFrame() >= 0)
+        return 1;
+    waveform.setLoopPoints(12000, 24000);
+    if (waveform.loopStartFrame() != 12000 || waveform.loopEndFrame() != 24000)
+        return 1;
+    waveform.setLoopPoints(6000, 24000);
+    if (waveform.loopStartFrame() != 6000 || waveform.loopEndFrame() != 24000)
+        return 1;
+    waveform.setLoopPoints(-1, -1);
+    if (waveform.loopStartFrame() >= 0 || waveform.loopEndFrame() >= 0)
+        return 1;
+
+    // One clock for every surface, from the header's minute count to the
+    // fractional digits a deep zoom needs.
+    if (somium::timeText(5400000) != QStringLiteral("90:00.000")
+        || somium::clockText(0.05, 3) != QStringLiteral("0:00.050")
+        || somium::clockText(3725.5, 0) != QStringLiteral("62:06")
+        || somium::clockText(0.000012, 6) != QStringLiteral("0:00.000012"))
+        return 1;
+
     quint64 dragRequest = 0;
     quint64 canceledDrag = 0;
     somium::FrameRange dragRange;

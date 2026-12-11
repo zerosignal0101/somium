@@ -25,6 +25,7 @@
 #include "ui/spectrumview.h"
 #include "ui/textdelegate.h"
 #include "ui/theme.h"
+#include "ui/timeformat.h"
 #include "ui/waveformview.h"
 
 #include <QAbstractSpinBox>
@@ -290,12 +291,6 @@ qsizetype completionStart(QStringView text, qsizetype position)
            && text[position - 1] != u'|' && !text[position - 1].isSpace())
         --position;
     return position;
-}
-
-    QString timeText(qint64 position)
-{
-    return QStringLiteral("%1:%2.%3").arg(position / 60000)
-        .arg(position / 1000 % 60, 2, 10, QChar(u'0')).arg(position % 1000, 3, 10, QChar(u'0'));
 }
 
 QFrame *makeDivider(Qt::Orientation orientation, QWidget *parent, bool subtle = false)
@@ -1538,23 +1533,31 @@ void MainWindow::buildUi()
     auto *selectionMenu = menuBar()->addMenu(tr("&Selection"));
     auto *restoreRange = selectionMenu->addAction(tr("Restore Previous Selection"), waveform_, &WaveformView::restoreSelection);
     auto *clearRange = selectionMenu->addAction(tr("Clear Selection"), waveform_, &WaveformView::clearSelection);
+    auto *undoSlice = selectionMenu->addAction(tr("Undo Slice Edit"), waveform_, &WaveformView::undoSliceEdit);
+    bindShortcut(QStringLiteral("undo_slice"), undoSlice, {QKeySequence::Undo});
+    auto *removeSlice = selectionMenu->addAction(tr("Remove Slice at Playhead"), waveform_, &WaveformView::removeSliceNearPlayhead);
     auto *clearSlices = selectionMenu->addAction(tr("Clear Temporary Slices"), waveform_, &WaveformView::clearSlices);
     auto *mapping = selectionMenu->addAction(tr("Instant Mapping…"), this, &MainWindow::openTriggerMapping);
     bindShortcut(QStringLiteral("instant_mapping"), mapping);
+    auto *playOnce = selectionMenu->addAction(tr("Play Selection Once"), this, &MainWindow::playSelectionOnce);
+    bindShortcut(QStringLiteral("play_selection_once"), playOnce, {QKeySequence(Qt::SHIFT | Qt::Key_Space)});
     auto *loopRange = selectionMenu->addAction(tr("Loop Selection"), this, [this] {
         const auto range = waveform_->selection();
         if (!range.valid() || playingPath_.isEmpty())
             return;
-        loopStart_ = -1;
-        pointAButton_->setChecked(false);
-        pointBButton_->setChecked(false);
-        playback_->setSelectionLoop(range);
-        waveform_->setLoopFrames(range);
+        loopStart_ = range.first;
+        loopEnd_ = range.end;
+        applyLoopRegion();
         if (!activePlayback_)
             audition(playingPath_, false);
         else if (pausedPlayback_)
             togglePlayback();
     });
+    auto *loopStart = selectionMenu->addAction(tr("Set Loop Start (A)"), this, &MainWindow::setLoopStartHere);
+    bindShortcut(QStringLiteral("loop_start"), loopStart, {QKeySequence(Qt::Key_A)});
+    auto *loopEnd = selectionMenu->addAction(tr("Set Loop End (B)"), this, &MainWindow::setLoopEndHere);
+    bindShortcut(QStringLiteral("loop_end"), loopEnd, {QKeySequence(Qt::Key_B)});
+    selectionMenu->addAction(tr("Clear Loop Region"), this, &MainWindow::clearLoopRegion);
     selectionMenu->addSeparator();
     auto *crop = selectionMenu->addAction(tr("Quick Crop"), this, [this] { startClipExport(false, false); });
     auto *cropTo = selectionMenu->addAction(tr("Quick Crop to Folder…"), this, [this] { startClipExport(false, true); });
@@ -1589,7 +1592,12 @@ void MainWindow::buildUi()
         const bool hasSlices = !waveform_->sliceRanges().isEmpty();
         restoreRange->setEnabled(waveform_->canRestoreSelection());
         clearRange->setEnabled(hasRange);
+        undoSlice->setEnabled(waveform_->canUndoSliceEdit());
+        removeSlice->setEnabled(hasSlices);
         loopRange->setEnabled(hasRange);
+        loopStart->setEnabled(duration_ > 0);
+        loopEnd->setEnabled(duration_ > 0);
+        playOnce->setEnabled(hasRange && !playingPath_.isEmpty());
         clearSlices->setEnabled(hasSlices);
         crop->setEnabled(hasRange && !clipExportPending_);
         cropTo->setEnabled(crop->isEnabled());
@@ -1716,9 +1724,12 @@ void MainWindow::buildTransport(QVBoxLayout *layout, QWidget *content)
         const int height = qBound(waveform_->minimumCanvasHeight(), canvasStrip_->height() + delta, limit);
         canvasStrip_->setFixedHeight(height);
         const int lanes = qMax(1, waveform_->laneCount());
+        // The overview rail is carved out of the canvas while zoomed, so the
+        // lane preference has to discount it or a zoomed canvas would come
+        // back shorter than the height the user dragged to.
         preferences_.waveformLaneHeight =
             qBound(WaveformView::minLaneHeight,
-                   qRound(qreal(height - waveform_->rulerHeight()) / lanes),
+                   qRound(qreal(height - waveform_->rulerHeight() - waveform_->navigatorHeight()) / lanes),
                    WaveformView::maxLaneHeight);
     };
     grip->released = [this] {
@@ -1783,12 +1794,12 @@ void MainWindow::buildTransport(QVBoxLayout *layout, QWidget *content)
     playback_->setLoop(preferences_.loopPlayback);
 
     pointAButton_ = new QPushButton(tr("A"), transportBar);
-    pointAButton_->setToolTip(tr("Set loop start (A)"));
+    pointAButton_->setToolTip(tr("Set loop start (A) · Drag the A chip in the waveform to move it"));
     pointAButton_->setAccessibleName(tr("Set A"));
     pointAButton_->setCheckable(true);
     pointAButton_->setProperty("accentRole", QStringLiteral("audio"));
     pointBButton_ = new QPushButton(tr("B"), transportBar);
-    pointBButton_->setToolTip(tr("Set loop end (B)"));
+    pointBButton_->setToolTip(tr("Set loop end (B) · Drag the B chip in the waveform to move it"));
     pointBButton_->setAccessibleName(tr("Set B"));
     pointBButton_->setCheckable(true);
     pointBButton_->setProperty("accentRole", QStringLiteral("audio"));
@@ -1860,36 +1871,22 @@ void MainWindow::buildTransport(QVBoxLayout *layout, QWidget *content)
         profile_.savePreferences(preferences_);
         refreshIcons();
     });
-    connect(pointAButton_, &QPushButton::clicked, this, [this] {
-        if (duration_ > 0 && position_ < duration_)
-            loopStart_ = position_;
-        // Point A draws on its own, so the first press is already visible
-        // without waiting for B.
-        playback_->setLoopRegion(0, 0);
-        waveform_->setLoopRegion(loopStart_, -1);
-        pointAButton_->setChecked(loopStart_ >= 0);
-        pointBButton_->setChecked(false);
-        if (loopStart_ >= 0)
-            statusBar()->showMessage(tr("Loop start set to %1").arg(timeText(loopStart_)), 2000);
-    });
-    connect(pointBButton_, &QPushButton::clicked, this, [this] {
-        if (loopStart_ < 0 || position_ <= loopStart_) {
-            pointBButton_->setChecked(false);
-            statusBar()->showMessage(tr("Set A before B to define a loop."), 2500);
-            return;
-        }
-        playback_->setLoopRegion(loopStart_, position_);
-        waveform_->setLoopRegion(loopStart_, position_);
-        pointAButton_->setChecked(true);
-        pointBButton_->setChecked(true);
-        statusBar()->showMessage(tr("Loop region %1 – %2").arg(timeText(loopStart_), timeText(position_)), 2000);
-    });
-    connect(clearRegionButton_, &QToolButton::clicked, this, [this] {
-        loopStart_ = -1;
-        playback_->setLoopRegion(0, 0);
-        waveform_->setLoopRegion(-1, -1);
-        pointAButton_->setChecked(false);
-        pointBButton_->setChecked(false);
+    connect(pointAButton_, &QPushButton::clicked, this, &MainWindow::setLoopStartHere);
+    connect(pointBButton_, &QPushButton::clicked, this, &MainWindow::setLoopEndHere);
+    connect(clearRegionButton_, &QToolButton::clicked, this, &MainWindow::clearLoopRegion);
+    // Dragging an A or B chip in the canvas moves that point alone; the
+    // transport follows the drag so the loop can be heard while it is shaped.
+    connect(waveform_, &WaveformView::loopPointsEdited, this, [this](qint64 startFrame, qint64 endFrame) {
+        loopStart_ = startFrame;
+        loopEnd_ = endFrame;
+        applyLoopRegion();
+        if (startFrame >= 0 && endFrame > startFrame)
+            statusBar()->showMessage(tr("Loop region %1 – %2")
+                .arg(timeText(waveform_->positionAtFrame(startFrame)),
+                     timeText(waveform_->positionAtFrame(endFrame))), 1500);
+        else if (startFrame >= 0)
+            statusBar()->showMessage(tr("Loop start set to %1")
+                .arg(timeText(waveform_->positionAtFrame(startFrame))), 1500);
     });
     connect(gainBar_, &GainBar::valueChanged, this, [this, showGain](int gain) {
         volumeDirty_ = true;
@@ -2498,6 +2495,82 @@ void MainWindow::playSelection(bool restart)
         audition(path, restart);
 }
 
+void MainWindow::playSelectionOnce()
+{
+    const auto range = waveform_->selection();
+    if (!range.valid() || playingPath_.isEmpty())
+        return;
+    // A one-shot audition of the selection, without touching the loop points:
+    // the worker fades the slice in and out and stops at its end.
+    audition(playingPath_, true, range);
+}
+
+void MainWindow::setLoopStartHere()
+{
+    if (duration_ <= 0 || position_ >= duration_)
+        return;
+    const auto frame = waveform_->frameAtPosition(position_);
+    if (frame < 0)
+        return;
+    loopStart_ = frame;
+    // B survives an A press: only a B that would now sit on or before A is
+    // dropped, so either point can be re-taken on its own.
+    if (loopEnd_ >= 0 && loopEnd_ <= loopStart_)
+        loopEnd_ = -1;
+    applyLoopRegion();
+    if (loopEnd_ > loopStart_)
+        statusBar()->showMessage(tr("Loop region %1 – %2")
+            .arg(timeText(waveform_->positionAtFrame(loopStart_)),
+                 timeText(waveform_->positionAtFrame(loopEnd_))), 2000);
+    else
+        statusBar()->showMessage(tr("Loop start set to %1")
+            .arg(timeText(waveform_->positionAtFrame(loopStart_))), 2000);
+}
+
+void MainWindow::setLoopEndHere()
+{
+    if (duration_ <= 0 || position_ <= 0)
+        return;
+    const auto frame = waveform_->frameAtPosition(position_);
+    if (frame < 0)
+        return;
+    if (loopStart_ < 0) {
+        statusBar()->showMessage(tr("Set A before B to define a loop."), 2500);
+        return;
+    }
+    if (frame <= loopStart_) {
+        statusBar()->showMessage(tr("B has to lie after A; move the playhead or re-take A."), 2500);
+        return;
+    }
+    loopEnd_ = frame;
+    applyLoopRegion();
+    statusBar()->showMessage(tr("Loop region %1 – %2")
+        .arg(timeText(waveform_->positionAtFrame(loopStart_)),
+             timeText(waveform_->positionAtFrame(loopEnd_))), 2000);
+}
+
+void MainWindow::clearLoopRegion()
+{
+    loopStart_ = -1;
+    loopEnd_ = -1;
+    applyLoopRegion();
+}
+
+void MainWindow::applyLoopRegion()
+{
+    const bool hasStart = loopStart_ >= 0;
+    const bool hasEnd = hasStart && loopEnd_ > loopStart_;
+    // Frames drive the loop: the canvas and the worker both address source
+    // frames, so a region shaped at sample level survives the round trip
+    // through the transport's millisecond readout.
+    playback_->setSelectionLoop(hasEnd ? FrameRange{loopStart_, loopEnd_} : FrameRange{});
+    waveform_->setLoopPoints(hasStart ? loopStart_ : -1, hasEnd ? loopEnd_ : -1);
+    if (pointAButton_)
+        pointAButton_->setChecked(hasStart);
+    if (pointBButton_)
+        pointBButton_->setChecked(hasEnd);
+}
+
 void MainWindow::audition(const QString &path, bool restart, std::optional<FrameRange> triggerRange)
 {
     pendingSeeks_ = 0;
@@ -2526,6 +2599,7 @@ void MainWindow::audition(const QString &path, bool restart, std::optional<Frame
             clipExport_.cancel();
         duration_ = 0;
         loopStart_ = -1;
+        loopEnd_ = -1;
         pointAButton_->setChecked(false);
         pointBButton_->setChecked(false);
         format_->setText(tr("—"));
@@ -2852,8 +2926,11 @@ void MainWindow::updateTransport()
     track_->setText(filename.isEmpty() ? tr("No Track") : filename);
     track_->setToolTip(playingPath_);
     timecode_->setText(QStringLiteral("%1 / %2").arg(timeText(position_), timeText(duration_)));
+    waveform_->setFollowing(activePlayback_ && !pausedPlayback_);
     waveform_->setPosition(position_, duration_);
     const bool playing = activePlayback_ && !pausedPlayback_;
+    // While the transport runs, a zoomed canvas pages itself to keep the
+    // playhead on screen; pausing hands the view back to the user.
     playPause_->setText(playing ? tr("Pause") : tr("Play"));
     if (playPause_->property("active").toBool() != playing) {
         playPause_->setProperty("active", playing);
