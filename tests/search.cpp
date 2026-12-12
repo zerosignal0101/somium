@@ -2,6 +2,7 @@
 #include "metadata/export.h"
 #include "search/libraryindex.h"
 #include "search/query.h"
+#include "search/searchfields.h"
 #include "storage/usertags.h"
 #include "ui/filefiltermodel.h"
 #include "ui/filemodel.h"
@@ -603,13 +604,51 @@ bool benchmarkIndex()
     return true;
 }
 
+// The field list the window offers is only honest while it matches the list
+// the parser accepts and every example in it actually parses. Both halves had
+// drifted apart before the catalogue existed, so the test checks both.
+bool exerciseFieldCatalogue()
+{
+    using namespace somium;
+    QStringList documented;
+    for (const auto &field : searchFields()) {
+        if (!field.prefix.endsWith(u':') || field.example.isEmpty() || field.summary.isEmpty()) {
+            qCritical("Search field %s is incomplete.", qUtf8Printable(field.prefix));
+            return false;
+        }
+        documented.append(field.prefix.chopped(1));
+        QString error;
+        if (!Query::parse(field.example, error) || !error.isEmpty()) {
+            qCritical("Search field %s quotes an example that does not parse: %s", qUtf8Printable(field.prefix),
+                      qUtf8Printable(error));
+            return false;
+        }
+    }
+    documented.sort();
+    auto accepted = Query::fieldNames();
+    accepted.sort();
+    if (documented != accepted) {
+        qCritical() << "Documented fields" << documented << "do not match the parser's" << accepted;
+        return false;
+    }
+    for (const auto &entry : searchOperators()) {
+        QString error;
+        if (!Query::parse(entry.syntax, error) || !error.isEmpty()) {
+            qCritical("Search operator sample %s does not parse: %s", qUtf8Printable(entry.syntax),
+                      qUtf8Printable(error));
+            return false;
+        }
+    }
+    return true;
+}
+
 } // namespace
 
 int main(int argc, char *argv[])
 {
     QCoreApplication application(argc, argv);
-    if (!exerciseSyntax() || !exerciseInspectorSearch() || !exercisePresentation() || !exerciseVolume()
-        || !exerciseIndex() || !exerciseAcousticIndex()) {
+    if (!exerciseSyntax() || !exerciseFieldCatalogue() || !exerciseInspectorSearch()
+        || !exercisePresentation() || !exerciseVolume() || !exerciseIndex() || !exerciseAcousticIndex()) {
         qCritical("Folder query or presentation verification failed.");
         return 1;
     }

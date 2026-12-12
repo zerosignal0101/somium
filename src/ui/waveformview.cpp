@@ -904,6 +904,15 @@ void WaveformView::mouseMoveEvent(QMouseEvent *event)
                 }
             }
         }
+        // The two gestures without a handle of their own announce themselves
+        // while their modifier is held, which is the moment a reader is about
+        // to try one.
+        if (position.y() >= rulerHeight() && position.y() < plotBottom()) {
+            if (event->modifiers().testFlag(Qt::ShiftModifier))
+                text = tr("Shift+drag selects · Shift+scroll pans") + u'\n' + text;
+            else if (event->modifiers().testFlag(Qt::AltModifier))
+                text = tr("Alt+click adds a cut point") + u'\n' + text;
+        }
         QToolTip::showText(event->globalPosition().toPoint(), text, this);
     }
 }

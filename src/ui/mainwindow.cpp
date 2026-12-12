@@ -10,6 +10,7 @@
 #include "platform/autostart.h"
 #include "platform/midiinput.h"
 #include "platform/filemanager.h"
+#include "search/searchfields.h"
 #include "storage/usertags.h"
 #include "ui/activitystatus.h"
 #include "ui/batchdock.h"
@@ -23,10 +24,12 @@
 #include "ui/filemodel.h"
 #include "ui/folderbadgedelegate.h"
 #include "ui/gainbar.h"
+#include "ui/helpdialog.h"
 #include "ui/icons.h"
 #include "ui/metadatadock.h"
 #include "ui/metrics.h"
 #include "ui/preferencesdialog.h"
+#include "ui/scanmodehelp.h"
 #include "ui/searchlineedit.h"
 #include "ui/spectrumview.h"
 #include "ui/textdelegate.h"
@@ -1447,6 +1450,9 @@ void MainWindow::buildUi()
     search_ = new SearchLineEdit(searchContainer);
     search_->setAccessibleName(tr("Filter files"));
     search_->setPlaceholderText(tr("Filter files  (e.g. desc:metal hz:>=96000 -snow)"));
+    search_->setToolTip(tr("Name, ext, parent, path, desc, artist, orig, tag, has, lossless, hz, bits, ch, "
+                           "dur, size, bpm, key.\nType a field name or press Ctrl+Space for the list; F1 "
+                           "opens the full reference."));
     search_->setClearButtonEnabled(true);
     search_->installEventFilter(this);
     auto *searchBar = new QHBoxLayout;
@@ -1503,6 +1509,57 @@ void MainWindow::buildUi()
     searchBar->addWidget(clearSimilarity_);
     searchBar->addWidget(facetButton_);
     searchOuter->addLayout(searchBar);
+
+    // A placeholder can teach one example; the vocabulary is what a first
+    // reader cannot guess. The strip holds four working samples and the whole
+    // field list, and it stays hidden unless the field is focused and empty, so
+    // it measures nothing once a query is under way.
+    searchHints_ = new QWidget(searchContainer);
+    auto *hintRow = new QHBoxLayout(searchHints_);
+    hintRow->setContentsMargins(0, 0, 0, 0);
+    hintRow->setSpacing(4);
+    const auto addSample = [this, hintRow](const QString &sample) {
+        auto *chip = new QPushButton(sample, searchHints_);
+        chip->setProperty("flatAction", true);
+        chip->setFocusPolicy(Qt::NoFocus);
+        chip->setToolTip(tr("Insert %1").arg(sample));
+        connect(chip, &QPushButton::clicked, this, [this, sample] { insertSearchSample(sample); });
+        hintRow->addWidget(chip);
+    };
+    for (const auto &sample : {QStringLiteral("desc:\"metal scrape\""), QStringLiteral("tag:bright"),
+                               QStringLiteral("hz:>=96000"), QStringLiteral("-snow")})
+        addSample(sample);
+    auto *fieldsButton = new QToolButton(searchHints_);
+    fieldsButton->setText(tr("Fields"));
+    fieldsButton->setPopupMode(QToolButton::InstantPopup);
+    fieldsButton->setToolButtonStyle(Qt::ToolButtonTextOnly);
+    fieldsButton->setFocusPolicy(Qt::NoFocus);
+    fieldsButton->setProperty("flatAction", true);
+    fieldsButton->setToolTip(tr("Every field the filter understands"));
+    auto *fieldsMenu = new QMenu(fieldsButton);
+    fieldsMenu->setToolTipsVisible(true);
+    // Grouped by what a qualifier does: seventeen names in one run read as a
+    // wall, three short runs read as a vocabulary.
+    std::array<QMenu *, 3> kindMenus{};
+    const auto addKind = [fieldsMenu, &kindMenus](SearchFieldInfo::Kind kind, const QString &label) {
+        auto *submenu = fieldsMenu->addMenu(label);
+        kindMenus[static_cast<int>(kind)] = submenu;
+    };
+    addKind(SearchFieldInfo::Kind::Text, tr("Text fields"));
+    addKind(SearchFieldInfo::Kind::Presence, tr("Presence tests"));
+    addKind(SearchFieldInfo::Kind::Number, tr("Number fields"));
+    for (const auto &field : searchFields()) {
+        auto *action = kindMenus[static_cast<int>(field.kind)]->addAction(field.prefix);
+        action->setToolTip(field.summary);
+        connect(action, &QAction::triggered, this, [this, prefix = field.prefix] { insertSearchSample(prefix); });
+    }
+    fieldsMenu->addSeparator();
+    fieldsMenu->addAction(tr("Open the reference…"), this, [this] { showHelp(HelpDialog::Page::Search); });
+    fieldsButton->setMenu(fieldsMenu);
+    hintRow->addWidget(fieldsButton);
+    hintRow->addStretch(1);
+    searchHints_->hide();
+    searchOuter->addWidget(searchHints_);
 
     facetChipsBar_ = new QWidget(searchContainer);
     facetChipsLayout_ = new QHBoxLayout(facetChipsBar_);
@@ -1893,6 +1950,7 @@ void MainWindow::buildUi()
         table_->addAction(action);
         bindShortcut(id, action, key.isEmpty() ? QList<QKeySequence>{} : QList<QKeySequence>{key});
         connect(action, &QAction::triggered, this, operation);
+        return action;
     };
     addFileShortcut(QStringLiteral("cut_files"), tr("Cut Files"), QKeySequence::Cut, [this] { setFileClipboard(true); });
     addFileShortcut(QStringLiteral("copy_files"), tr("Copy Files"), QKeySequence::Copy, [this] { setFileClipboard(false); });
@@ -1920,12 +1978,15 @@ void MainWindow::buildUi()
         if (!paths.isEmpty())
             editEmbeddedMetadata(paths);
     });
-    addFileShortcut(QStringLiteral("find_similar"), tr("Find Similar Sounds"),
-                    QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_S), [this] {
-        if (const auto path = selectedPath();
-            !path.isEmpty() && preferences_.indexAcoustics && !preferences_.indexRoots.isEmpty())
-            findSimilarSounds(path);
+    // The command never hides: a reader who has never set up the index still
+    // has to be able to find it, and the setup is one confirmation away.
+    similarAction_ = addFileShortcut(QStringLiteral("find_similar"), tr("Find Similar Sounds"),
+                                     QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_S), [this] {
+        if (const auto path = selectedPath(); !path.isEmpty())
+            ensureSimilarityReady(path);
     });
+    similarAction_->setToolTip(tr("Searches the index for sounds whose acoustic features are close to the "
+                                  "selected file"));
     browser->insertWidget(0, navigation);
     browser->addWidget(tablePane);
     browser->setStretchFactor(1, 1);
@@ -1973,23 +2034,35 @@ void MainWindow::buildUi()
         title->applyTheme(theme_.tokens);
 
     connect(search_, &QLineEdit::textChanged, this, &MainWindow::applySearchText);
-    auto *completer = new QCompleter(QStringLiteral("name: ext: parent: path: desc: artist: orig: tag: "
-        "has: lossless: hz: bits: ch: dur: size: bpm: key:").split(u' '), search_);
-    completer->setWidget(search_);
-    completer->setCaseSensitivity(Qt::CaseInsensitive);
-    connect(search_, &QLineEdit::textEdited, this, [this, completer](const QString &text) {
+    connect(search_, &QLineEdit::textChanged, this, &MainWindow::updateSearchHints);
+    // The list is the catalogue the reference prints, so the popup cannot offer
+    // a qualifier the parser would reject.
+    QStringList qualifiers;
+    for (const auto &field : searchFields())
+        qualifiers.append(field.prefix);
+    completion_ = new QCompleter(qualifiers, search_);
+    completion_->setWidget(search_);
+    completion_->setCaseSensitivity(Qt::CaseInsensitive);
+    connect(search_, &QLineEdit::textEdited, this, [this](const QString &text) {
         const auto position = search_->cursorPosition();
-        const auto token = QStringView(text).sliced(completionStart(text, position), position - completionStart(text, position));
-        if (token.endsWith(u':')) {
-            completer->setCompletionPrefix(token.toString());
-            if (completer->completionCount() == 0)
-                completer->setCompletionPrefix(QString{});
-            completer->complete();
-        } else {
-            completer->popup()->hide();
+        const auto start = completionStart(text, position);
+        const auto token = QStringView(text).sliced(start, position - start);
+        // The popup used to wait for a typed colon, which asked the reader to
+        // know the field name before the field name could be offered. A bare
+        // prefix opens it instead, so "hz" offers "hz:" as it is typed. Once
+        // the colon is in, the qualifier is complete and the list closes.
+        if (token.size() < 2 || token.endsWith(u':')) {
+            completion_->popup()->hide();
+            return;
         }
+        completion_->setCompletionPrefix(token.toString());
+        if (completion_->completionCount() == 0) {
+            completion_->popup()->hide();
+            return;
+        }
+        completion_->complete();
     });
-    connect(completer, qOverload<const QString &>(&QCompleter::activated), this, [this](const QString &field) {
+    connect(completion_, qOverload<const QString &>(&QCompleter::activated), this, [this](const QString &field) {
         auto text = search_->text();
         const auto position = search_->cursorPosition();
         const auto start = completionStart(text, position);
@@ -2068,6 +2141,7 @@ void MainWindow::buildUi()
     syncHistoryActions();
 
     auto *viewMenu = menuBar()->addMenu(tr("&View"));
+    viewMenu->setToolTipsVisible(true);
     // Directory travel lives at the top of View, where the path strip's own
     // buttons point. Alt+Left/Right already step through waveform markers, so
     // the history keys keep Shift to stay out of their way.
@@ -2131,6 +2205,15 @@ void MainWindow::buildUi()
         {QKeySequence(Qt::CTRL | Qt::Key_K), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_F)});
     auto *dim = viewMenu->addAction(tr("Toggle Dim Nonmatches"), dimMatches_, &QPushButton::click);
     bindShortcut(QStringLiteral("dim_nonmatches"), dim);
+    // The chord and the row command already exist, but both live where a
+    // reader who has never used the feature will not look; the menu entry is
+    // the same action, shown where searches are launched.
+    viewMenu->addAction(similarAction_);
+    connect(viewMenu, &QMenu::aboutToShow, this, [this] {
+        // A table command shown on the menu bar follows the table's selection,
+        // so the entry cannot promise a file it does not have.
+        similarAction_->setEnabled(!selectedPath().isEmpty());
+    });
     viewMenu->addSeparator();
     auto *showMetadata = new QAction(tr("Metadata"), this);
     showMetadata->setCheckable(true);
@@ -2183,6 +2266,10 @@ void MainWindow::buildUi()
         scanMenu->addAction(action);
         action->setCheckable(true);
         action->setData(static_cast<int>(mode));
+        // The three names are the whole visible difference between modes; the
+        // sentence that says what each one reads rides with the item, because
+        // the status bar has room for one word and no more.
+        action->setToolTip(scanModeSummary(mode));
         if (mode == preferences_.folderScanMode) {
             action->setChecked(true);
             scanMode->setText(label);
@@ -2192,6 +2279,7 @@ void MainWindow::buildUi()
                 return;
             preferences_.folderScanMode = mode;
             scanMode->setText(label);
+            updateScanModeTooltip();
             refreshIcons();
             const bool saved = profile_.savePreferences(preferences_);
             if (!openingFiles_) {
@@ -2205,6 +2293,7 @@ void MainWindow::buildUi()
                 showStatusError(tr("Could not save preferences."));
         });
     }
+    scanMenu->setToolTipsVisible(true);
     scanMenu->addSeparator();
     auto *pauseScans = scanMenu->addAction(tr("Pause Background Scans"));
     pauseScans->setCheckable(true);
@@ -2233,9 +2322,13 @@ void MainWindow::buildUi()
     scanMenu->addSeparator();
     scanMenu->addAction(tr("Folder Scan Settings…"), this,
         [this] { showPreferences(PreferencesPage::Workspace); });
+    scanMenu->addAction(tr("What the modes mean…"), this, [this] {
+        showHelp(HelpDialog::Page::Browsing);
+    });
     scanMode->setMenu(scanMenu);
     scanModeMenu_ = scanMenu;
     statusBar()->addPermanentWidget(scanMode);
+    updateScanModeTooltip();
     auto *escape = new QAction(tr("Hide to Tray"), this);
     addAction(escape);
     bindShortcut(QStringLiteral("hide_to_tray"), escape, {QKeySequence(Qt::Key_Escape)});
@@ -2390,6 +2483,13 @@ void MainWindow::buildUi()
     addSnap(tr("Zero Crossing"), WaveformSnap::ZeroCrossing);
     addSnap(tr("Transient"), WaveformSnap::Transient);
     selectionMenu->addSeparator();
+    // The canvas is where every undocumented gesture happens, so the gesture
+    // reference is offered from the menu that owns the same operations.
+    auto *gestures = selectionMenu->addAction(tr("Waveform Gestures…"), this,
+        [this] { showHelp(HelpDialog::Page::Gestures); });
+    gestures->setToolTip(tr("Every mouse and key gesture the canvas accepts, including the ones with no "
+                            "button on screen"));
+    selectionMenu->addSeparator();
     selectionMenu->addAction(tr("WAV Export Preset…"), this, [this] {
         const auto preset = editClipPreset(this, preferences_.clipPreset);
         if (preset && *preset != preferences_.clipPreset) {
@@ -2401,6 +2501,20 @@ void MainWindow::buildUi()
     selectionMenu->addSeparator();
     selectionMenu->addAction(tr("Selection Settings…"), this,
         [this] { showPreferences(PreferencesPage::Workspace); });
+    auto *helpMenu = menuBar()->addMenu(tr("&Help"));
+    auto *reference = helpMenu->addAction(tr("Gestures and Legend"), this,
+        [this] { showHelp(HelpDialog::Page::Gestures); });
+    // F1 rather than the platform's HelpContents binding: the reference is
+    // promised as F1 in the help text and in the search field's tooltip, and a
+    // theme that maps HelpContents elsewhere would break that promise. The
+    // chord is there for keyboards or input methods that claim F1 first, which
+    // is common on desktops with a system-level help grab.
+    reference->setShortcuts({QKeySequence(Qt::Key_F1),
+                             QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_Slash)});
+    reference->setShortcutContext(Qt::WindowShortcut);
+    reference->setToolTip(tr("What the canvas, the table and the name-column marks mean"));
+    helpMenu->addAction(tr("Search Syntax…"), this, [this] { showHelp(HelpDialog::Page::Search); });
+    helpMenu->addAction(tr("What the Marks Mean…"), this, [this] { showHelp(HelpDialog::Page::Marks); });
     connect(selectionMenu, &QMenu::aboutToShow, this, [=, this] {
         const bool hasRange = waveform_->selection().valid();
         const bool hasSlices = !waveform_->sliceRanges().isEmpty();
@@ -3372,8 +3486,26 @@ bool MainWindow::eventFilter(QObject *object, QEvent *event)
             return true;
         }
     }
+    if (object == search_ && (event->type() == QEvent::FocusIn || event->type() == QEvent::FocusOut)) {
+        // The sample strip is for an empty field that has the reader's
+        // attention, and it leaves as soon as either changes.
+        if (event->type() == QEvent::FocusIn)
+            updateSearchHints();
+        else if (searchHints_)
+            searchHints_->hide();
+    }
     if (event->type() == QEvent::KeyPress && (object == search_ || object == table_)) {
         const auto &key = *static_cast<QKeyEvent *>(event);
+        if (object == search_ && key.key() == Qt::Key_Space && key.modifiers().testFlag(Qt::ControlModifier)
+            && completion_) {
+            // Ctrl+Space asks for the vocabulary on purpose, including from an
+            // empty field where no prefix could have opened the popup.
+            const auto position = search_->cursorPosition();
+            const auto start = completionStart(search_->text(), position);
+            completion_->setCompletionPrefix(search_->text().mid(start, position - start));
+            completion_->complete();
+            return true;
+        }
         if (object == table_ && key.matches(QKeySequence::SelectAll)) {
             table_->selectionModel()->select(filtered_->matchingSelection(), QItemSelectionModel::ClearAndSelect);
             return true;
@@ -4416,6 +4548,8 @@ void MainWindow::applyTheme()
         frameOutline_->setColor(theme_.tokens.borderFloating);
     if (search_)
         search_->setTheme(theme_.tokens);
+    if (help_)
+        help_->setTheme(theme_.tokens);
     if (auto *corr = static_cast<PhaseCorrelationBar *>(correlationMeter_))
         corr->setTheme(theme_.tokens);
     if (tableDelegate_) {
@@ -4667,6 +4801,7 @@ bool MainWindow::applyPreferences(const Preferences &candidate)
             if (active && scanModeButton_)
                 scanModeButton_->setText(action->text());
         }
+        updateScanModeTooltip();
     }
     if (preferences_.folderScanMode != previous.folderScanMode && !openingFiles_) {
         refreshIcons();
@@ -5406,6 +5541,52 @@ void MainWindow::applySearchText()
     }
 }
 
+void MainWindow::updateSearchHints()
+{
+    if (!searchHints_ || !search_)
+        return;
+    searchHints_->setVisible(search_->hasFocus() && search_->text().isEmpty());
+}
+
+void MainWindow::insertSearchSample(const QString &sample)
+{
+    auto text = search_->text();
+    auto from = search_->hasSelectedText() ? search_->selectionStart() : search_->cursorPosition();
+    const auto length = search_->hasSelectedText() ? static_cast<int>(search_->selectedText().size()) : 0;
+    from = qBound(0, from, static_cast<int>(text.size()));
+    text.replace(from, qMin(length, static_cast<int>(text.size()) - from), sample);
+    search_->setText(text);
+    search_->setFocus(Qt::OtherFocusReason);
+    // A sample that carries a value selects it, so the next keystroke replaces
+    // the placeholder instead of appending to it; a bare qualifier leaves the
+    // caret ready for the value.
+    const auto open = static_cast<int>(sample.indexOf(u'"'));
+    const auto close = open >= 0 ? static_cast<int>(sample.indexOf(u'"', open + 1)) : -1;
+    if (close > open + 1)
+        search_->setSelection(from + open + 1, close - open - 1);
+    else
+        search_->setCursorPosition(from + static_cast<int>(sample.size()));
+}
+
+void MainWindow::showHelp(HelpDialog::Page page)
+{
+    if (!help_) {
+        help_ = new HelpDialog(theme_.tokens, this);
+        help_->setAttribute(Qt::WA_DeleteOnClose);
+    }
+    help_->showPage(page);
+}
+
+void MainWindow::updateScanModeTooltip()
+{
+    if (!scanModeButton_)
+        return;
+    // The button can only show the mode's name, so the tooltip carries the
+    // sentence that says what the active mode reads.
+    scanModeButton_->setToolTip(tr("Folder scan mode · %1\n%2")
+        .arg(scanModeName(preferences_.folderScanMode), scanModeSummary(preferences_.folderScanMode)));
+}
+
 void MainWindow::showFacets()
 {
     QMenu menu(facetButton_);
@@ -5702,6 +5883,8 @@ void MainWindow::showIndexRoots(const QPoint &position)
         auto *acoustics = menu.addAction(tr("Analyze Acoustics for Similarity Search"));
         acoustics->setCheckable(true);
         acoustics->setChecked(preferences_.indexAcoustics);
+        acoustics->setToolTip(tr("Stores acoustic features during indexing, which adds bright, dark and "
+                                 "percussive tags and enables Find Similar Sounds."));
         connect(acoustics, &QAction::toggled, this, [this](bool enabled) {
             preferences_.indexAcoustics = enabled;
             profile_.savePreferences(preferences_);
@@ -5712,7 +5895,10 @@ void MainWindow::showIndexRoots(const QPoint &position)
             rebuildIndex();
         });
         menu.addAction(tr("Refresh Index"), this, &MainWindow::rebuildIndex);
+        menu.addAction(tr("What Similarity Search Needs…"), this,
+            [this] { showHelp(HelpDialog::Page::Search); });
     }
+    menu.setToolTipsVisible(true);
     menu.exec(indexRoots_->mapToGlobal(position));
 }
 
@@ -5907,8 +6093,11 @@ void MainWindow::showFileMenu(const QPoint &position)
     }
     auto *tags = menu.addAction(tr("Edit User Tags…"), this, [this, tagPaths] { editUserTags(tagPaths); });
     tags->setEnabled(!tagPaths.isEmpty());
-    if (preferences_.indexAcoustics && !preferences_.indexRoots.isEmpty())
-        menu.addAction(tr("Find Similar Sounds"), this, [this, path = file.path] { findSimilarSounds(path); });
+    // The row command is offered whether or not the index is ready: the help it
+    // needs is a single confirmation, and hiding it kept the feature invisible.
+    auto *similar = menu.addAction(tr("Find Similar Sounds"), this,
+        [this, path = file.path] { ensureSimilarityReady(path); });
+    similar->setToolTip(tr("Searches the index for sounds whose acoustic features are close to this file"));
     auto *edit = menu.addAction(tr("Edit Embedded Metadata…"), this, [this, editPaths] {
         editEmbeddedMetadata(editPaths);
     });
@@ -5949,7 +6138,10 @@ void MainWindow::showFileMenu(const QPoint &position)
     auto *rename = menu.addAction(tr("Rename File…"), this, &MainWindow::renameSelectedFile);
     rename->setEnabled(filesOnline && selection.size() == 1);
     menu.addAction(tr("Move to Trash…"), this, &MainWindow::trashSelectedFiles)->setEnabled(filesOnline);
-    menu.addAction(tr("Show in File Manager"), this, [this, file] { showInFileManager(file.path, this); })->setEnabled(!file.offline);
+    auto *locate = menu.addAction(tr("Show in File Manager"), this,
+        [this, file] { showInFileManager(file.path, this); });
+    locate->setEnabled(!file.offline);
+    locate->setToolTip(tr("Shift+right-click a row does the same thing without opening this menu."));
     menu.exec(table_->viewport()->mapToGlobal(position));
 }
 
@@ -6122,6 +6314,57 @@ void MainWindow::trashSelectedFiles()
     }));
 }
 
+bool MainWindow::ensureSimilarityReady(const QString &path)
+{
+    if (path.isEmpty())
+        return false;
+    const auto directory = QFileInfo(path).absolutePath();
+    const auto covered = std::any_of(preferences_.indexRoots.cbegin(), preferences_.indexRoots.cend(),
+        [&directory](const QString &root) {
+            const auto clean = QDir::cleanPath(root);
+            return directory == clean || directory.startsWith(clean + u'/');
+        });
+    if (covered && preferences_.indexAcoustics) {
+        findSimilarSounds(path);
+        return true;
+    }
+
+    // The chain that used to gate this feature - index the folder from the
+    // tree, switch to Global, open Index Folders, tick Analyze Acoustics - was
+    // never visible in one place. The command asks once and does those steps.
+    QMessageBox box(this);
+    box.setIcon(QMessageBox::Question);
+    box.setWindowTitle(tr("Find Similar Sounds"));
+    box.setText(tr("Similarity search compares acoustic features, so it needs this folder in the search "
+                   "index with acoustic analysis switched on."));
+    QStringList steps;
+    if (!covered)
+        steps.append(tr("add %1 to the index").arg(QDir::toNativeSeparators(directory)));
+    if (!preferences_.indexAcoustics)
+        steps.append(tr("analyze acoustics while indexing"));
+    box.setInformativeText(tr("Somium will %1. The first pass can take a while for a large folder, and the "
+                              "results come from the indexed folders only.").arg(steps.join(tr(" and "))));
+    auto *go = box.addButton(tr("Index and Search"), QMessageBox::AcceptRole);
+    box.addButton(QMessageBox::Cancel);
+    box.exec();
+    if (box.clickedButton() != go)
+        return false;
+
+    if (!covered)
+        preferences_.indexRoots.append(QDir::cleanPath(directory));
+    preferences_.indexAcoustics = true;
+    if (!profile_.savePreferences(preferences_))
+        showStatusError(tr("Could not save the similarity search settings."));
+    updateFolderMarkers();
+    indexOffset_ = 0;
+    // One rebuild carries both changes; adding the root and the analysis switch
+    // separately would read the whole library twice.
+    rebuildIndex();
+    updateEmptyState();
+    findSimilarSounds(path);
+    return true;
+}
+
 void MainWindow::findSimilarSounds(const QString &path)
 {
     if (!globalMode_)
@@ -6242,6 +6485,10 @@ void MainWindow::showColumnMenu(const QPoint &position)
     presets->addAction(tr("Sound Effects View"), this, [applyPreset] { applyPreset(2); });
     presets->addSeparator();
     presets->addAction(tr("Reset to Default"), this, [applyPreset] { applyPreset(0); });
+    menu.addSeparator();
+    // The marks are drawn beside every name and explained nowhere; this is the
+    // menu a reader opens when a column looks wrong.
+    menu.addAction(tr("What the Marks Mean…"), this, [this] { showHelp(HelpDialog::Page::Marks); });
     menu.exec(header->viewport()->mapToGlobal(position));
 }
 

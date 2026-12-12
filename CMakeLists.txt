@@ -70,6 +70,7 @@ qt_add_executable(somium WIN32
     src/platform/midiinput.cpp
     src/search/query.cpp
     src/search/libraryindex.cpp
+    src/search/searchfields.cpp
     src/storage/profile.cpp
     src/storage/usertags.cpp
     src/ui/activitystatus.cpp
@@ -83,11 +84,14 @@ qt_add_executable(somium WIN32
     src/ui/filemodel.cpp
     src/ui/filefiltermodel.cpp
     src/ui/folderbadgedelegate.cpp
+    src/ui/formatmark.cpp
     src/ui/gainbar.cpp
+    src/ui/helpdialog.cpp
     src/ui/icons.cpp
     src/ui/mainwindow.cpp
     src/ui/metadatadock.cpp
     src/ui/preferencesdialog.cpp
+    src/ui/scanmodehelp.cpp
     src/ui/searchlineedit.cpp
     src/ui/shortcutconflicts.cpp
     src/ui/spectrumview.cpp
@@ -292,7 +296,8 @@ if(BUILD_TESTING)
     endif()
 
     add_executable(somium_search_test tests/search.cpp src/library/directory.cpp src/platform/libraryvolumes.cpp src/search/libraryindex.cpp
-        src/search/query.cpp src/storage/usertags.cpp src/ui/filefiltermodel.cpp src/ui/filemodel.cpp)
+        src/search/query.cpp src/search/searchfields.cpp src/storage/usertags.cpp src/ui/filefiltermodel.cpp
+        src/ui/filemodel.cpp)
     set_target_properties(somium_search_test PROPERTIES CXX_EXTENSIONS OFF)
     target_link_libraries(somium_search_test PRIVATE somium_audio_core Qt6::Gui Qt6::Sql)
     add_dependencies(somium_search_test somium_media)

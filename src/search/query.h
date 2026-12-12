@@ -4,6 +4,8 @@
 #include "metadata/filemetadata.h"
 
 #include <QRegularExpression>
+#include <QHash>
+#include <QStringList>
 #include <QtTypes>
 
 namespace somium {
@@ -47,6 +49,10 @@ class Query
 public:
     static std::optional<Query> parse(QStringView input, QString &error);
     static QString appendFilter(QStringView input, QStringView filter, QString &error);
+    // Every qualifier the parser accepts, without the colon. The field
+    // catalogue the window shows is checked against this list so a qualifier
+    // cannot be documented and then rejected, or accepted and never offered.
+    static QStringList fieldNames();
 
     bool matches(const SearchFile &file, const SearchMetadata *metadata = nullptr) const;
     bool usesMetadata() const;
@@ -58,6 +64,8 @@ private:
     enum class Field { Any, Name, Extension, Parent, Path, Description, Artist, Originator, Tag,
                        Has, Lossless, Rate, Bits, Channels, Duration, Size, Bpm, Key };
     enum class Comparison { Equal, Less, LessEqual, Greater, GreaterEqual, Range };
+
+    static const QHash<QString, Field> &fields();
 
     struct Term
     {

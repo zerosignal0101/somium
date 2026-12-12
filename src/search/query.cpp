@@ -203,9 +203,9 @@ QString Query::appendFilter(QStringView input, QStringView filter, QString &erro
     return parse(text, error) ? text : QString{};
 }
 
-std::optional<Query> Query::parse(QStringView input, QString &error)
+const QHash<QString, Query::Field> &Query::fields()
 {
-    static const QHash<QString, Field> fields = {
+    static const QHash<QString, Field> table = {
         {QStringLiteral("name"), Field::Name}, {QStringLiteral("ext"), Field::Extension},
         {QStringLiteral("parent"), Field::Parent}, {QStringLiteral("path"), Field::Path},
         {QStringLiteral("desc"), Field::Description}, {QStringLiteral("artist"), Field::Artist},
@@ -215,6 +215,19 @@ std::optional<Query> Query::parse(QStringView input, QString &error)
         {QStringLiteral("dur"), Field::Duration}, {QStringLiteral("size"), Field::Size}, {QStringLiteral("bpm"), Field::Bpm},
         {QStringLiteral("key"), Field::Key},
     };
+    return table;
+}
+
+QStringList Query::fieldNames()
+{
+    auto names = fields().keys();
+    names.sort();
+    return names;
+}
+
+std::optional<Query> Query::parse(QStringView input, QString &error)
+{
+    const auto &fields = Query::fields();
     static const QRegularExpression number(QStringLiteral(R"(^(\d+(?:\.\d+)?|\.\d+)([a-z]*)$)"));
     const auto numericValue = [](QStringView token, Field field) -> std::optional<double> {
         const auto match = number.matchView(token);

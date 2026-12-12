@@ -2,6 +2,7 @@
 
 #include "ui/filefiltermodel.h"
 #include "ui/filemodel.h"
+#include "ui/formatmark.h"
 #include "ui/typography.h"
 
 #include <QApplication>
@@ -15,108 +16,6 @@
 
 namespace somium {
 namespace {
-
-QColor categoryColor(FormatCategory category, const ThemeTokens *theme, const QColor &fallback)
-{
-    if (!theme)
-        return fallback;
-    switch (category) {
-    case FormatCategory::Lossless: return theme->formatLossless;
-    case FormatCategory::Lossy: return theme->formatLossy;
-    case FormatCategory::Midi: return theme->formatMidi;
-    case FormatCategory::Video: return theme->formatVideo;
-    case FormatCategory::Special: return theme->formatSpecial;
-    case FormatCategory::Unknown: return {};
-    }
-    return fallback;
-}
-
-// The format mark reads on two axes that never depend on each other: the shape
-// carries the channel topology, the pattern carries the media category. The hue
-// stays the category colour, but a reader who cannot separate those hues still
-// gets lossless (solid), lossy (hollow), MIDI (slotted), video (notched) and
-// special (cored) apart.
-enum class MarkPattern
-{
-    Solid,
-    Hollow,
-    Slotted,
-    Notched,
-    Cored,
-};
-
-MarkPattern patternFor(FormatCategory category)
-{
-    switch (category) {
-    case FormatCategory::Lossless: return MarkPattern::Solid;
-    case FormatCategory::Lossy: return MarkPattern::Hollow;
-    case FormatCategory::Midi: return MarkPattern::Slotted;
-    case FormatCategory::Video: return MarkPattern::Notched;
-    case FormatCategory::Special: return MarkPattern::Cored;
-    case FormatCategory::Unknown: break;
-    }
-    return MarkPattern::Solid;
-}
-
-void drawTopologySymbol(QPainter *painter, const QPoint &center, ChannelTopology topology,
-                        MarkPattern pattern, const QColor &color, const QColor &paper)
-{
-    // Normalised into an 8x8 slot centred on the 16x16 mark slot.
-    const QRectF slot(center.x() - 4, center.y() - 4, 8, 8);
-    const auto box = [&slot](qreal x, qreal y, qreal width, qreal height) {
-        return QRectF(slot.left() + x, slot.top() + y, width, height);
-    };
-
-    QList<QRectF> parts;
-    switch (topology) {
-    case ChannelTopology::Mono: parts.append(box(2, 2, 4, 4)); break;
-    case ChannelTopology::Stereo: parts.append(box(0, 0, 8, 8)); break;
-    case ChannelTopology::Multichannel:
-        parts << box(0, 0, 3, 3) << box(5, 0, 3, 3) << box(0, 5, 3, 3) << box(5, 5, 3, 3);
-        break;
-    case ChannelTopology::Stems:
-        parts << box(0, 0, 8, 1) << box(0, 2, 8, 1) << box(0, 4, 8, 1) << box(0, 6, 8, 1);
-        break;
-    case ChannelTopology::Unknown: parts.append(box(1, 1, 6, 6)); break;
-    }
-
-    painter->save();
-    painter->setRenderHint(QPainter::Antialiasing, false);
-    for (const auto &part : parts) {
-        // A single-pixel band cannot be hollowed out, so it keeps its weight.
-        if (pattern == MarkPattern::Hollow && part.width() > 1.0 && part.height() > 1.0) {
-            painter->setPen(QPen(color, 1));
-            painter->setBrush(Qt::NoBrush);
-            painter->drawRect(part.adjusted(0, 0, -1, -1));
-        } else {
-            painter->setPen(Qt::NoPen);
-            painter->setBrush(color);
-            painter->fillRect(part, color);
-        }
-    }
-
-    QRectF bounds = parts.isEmpty() ? slot : parts.first();
-    for (const auto &part : std::as_const(parts))
-        bounds = bounds.united(part);
-
-    switch (pattern) {
-    case MarkPattern::Slotted:
-        painter->fillRect(QRectF(bounds.left(), bounds.top() + qRound(bounds.height() / 2.0) - 0.5,
-                                 bounds.width(), 1),
-                          paper);
-        break;
-    case MarkPattern::Notched:
-        painter->fillRect(QRectF(bounds.right() - 1.5, bounds.top(), 2, 2), paper);
-        break;
-    case MarkPattern::Cored:
-        painter->fillRect(QRectF(bounds.center().x() - 1, bounds.center().y() - 1, 2, 2), color);
-        break;
-    case MarkPattern::Solid:
-    case MarkPattern::Hollow:
-        break;
-    }
-    painter->restore();
-}
 
 void drawPlayingArrow(QPainter *painter, const QRect &slot, const QColor &color)
 {
@@ -206,7 +105,7 @@ void TextDelegate::paint(QPainter *painter, const QStyleOptionViewItem &option,
         const auto formatVar = index.data(FileModel::formatCategoryRole);
         const auto category = formatVar.isValid()
             ? static_cast<FormatCategory>(formatVar.toInt()) : FormatCategory::Unknown;
-        QColor symbolColor = categoryColor(category, theme_, index.data(FileModel::categoryRole).value<QColor>());
+        QColor symbolColor = formatMarkColor(category, theme_, index.data(FileModel::categoryRole).value<QColor>());
         if (symbolColor.isValid()) {
             if (dimmed && !selected && theme_)
                 symbolColor = theme_->textDimmed;
@@ -214,7 +113,7 @@ void TextDelegate::paint(QPainter *painter, const QStyleOptionViewItem &option,
             const auto topology = topoVar.isValid()
                 ? static_cast<ChannelTopology>(topoVar.toInt()) : ChannelTopology::Unknown;
             const QPoint center(option.rect.left() + leftOffset + 8, option.rect.center().y() + 1);
-            drawTopologySymbol(painter, center, topology, patternFor(category), symbolColor, bg);
+            drawFormatMark(painter, center, topology, category, symbolColor, bg);
             leftOffset += 20;
         }
         if (playing) {

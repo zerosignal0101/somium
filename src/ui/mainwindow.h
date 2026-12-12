@@ -9,6 +9,7 @@
 #include "platform/globalshortcut.h"
 #include "search/libraryindex.h"
 #include "storage/profile.h"
+#include "ui/helpdialog.h"
 #include "ui/preferencesdialog.h"
 #include "ui/theme.h"
 #include "ui/typography.h"
@@ -28,6 +29,7 @@
 class QAction;
 class QCheckBox;
 class QComboBox;
+class QCompleter;
 class QMenuBar;
 class QFileSystemModel;
 class QFileSystemWatcher;
@@ -196,6 +198,9 @@ private:
     void setFolderFavorite(const QString &path, bool favorite);
     void updateFolderMarkers();
     void applySearchText();
+    // The filter's own vocabulary and the sample chips under it.
+    void updateSearchHints();
+    void insertSearchSample(const QString &sample);
     void showFacets();
     void showSavedSearches();
     void setGlobalSearch(bool enabled);
@@ -211,6 +216,12 @@ private:
     void reopenRenamedPlayback(const QString &path, qint64 position, bool paused);
     void trashSelectedFiles();
     void findSimilarSounds(const QString &path);
+    // Similarity search needs an indexed root and acoustic analysis; when
+    // either is missing this offers to set both up and reports whether the
+    // search can go ahead.
+    bool ensureSimilarityReady(const QString &path);
+    void showHelp(HelpDialog::Page page);
+    void updateScanModeTooltip();
     void showColumnMenu(const QPoint &position);
     void restoreFolderTree();
     void scheduleFolderTreeReveal();
@@ -318,6 +329,7 @@ private:
     QList<QAction *> playbackModeActions_;
     QList<QAction *> snapActions_;
     QMenu *scanModeMenu_ = nullptr;
+    QAction *similarAction_ = nullptr;
     QTreeView *folderTree_ = nullptr;
     FolderBadgeDelegate *folderBadges_ = nullptr;
     bool folderTreePathLoading_ = false;
@@ -326,6 +338,9 @@ private:
     int folderTreeRevealGeneration_ = 0;
     QPersistentModelIndex folderTreeWaitParent_;
     SearchLineEdit *search_ = nullptr;
+    QCompleter *completion_ = nullptr;
+    QWidget *searchHints_ = nullptr;
+    QPointer<HelpDialog> help_;
     QLabel *searchError_ = nullptr;
     QWidget *facetChipsBar_ = nullptr;
     QHBoxLayout *facetChipsLayout_ = nullptr;
