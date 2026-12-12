@@ -10,6 +10,12 @@ if(WIN32)
     set(SOMIUM_VOLUME_LIBS mpr)
 endif()
 
+# Debug builds of the large UI translation units overflow the COFF section
+# limit with GNU ld's default object format.
+if(MINGW)
+    add_compile_options(-Wa,-mbig-obj)
+endif()
+
 find_package(Threads REQUIRED)
 find_package(Qt6 6.8 REQUIRED COMPONENTS Concurrent Multimedia Network Sql Widgets LinguistTools)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
