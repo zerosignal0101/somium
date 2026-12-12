@@ -400,8 +400,12 @@ if(BUILD_TESTING)
     # compiled .qm carries the fixed strings of that language.
     set(SOMIUM_I18N_LANGUAGES zh_CN zh_TW de es fr ja ru)
     foreach(somium_i18n_language IN LISTS SOMIUM_I18N_LANGUAGES)
+        # qt_add_translations writes the .qm files into the build directory,
+        # which is not the executable directory on multi-config generators
+        # (MSVC keeps the binary in Release/).
         add_test(NAME app.i18n.${somium_i18n_language} COMMAND somium_i18n_test
-            "${somium_i18n_language}" $<TARGET_FILE_DIR:somium>/somium_${somium_i18n_language}.qm)
+            "${somium_i18n_language}"
+            "${CMAKE_CURRENT_BINARY_DIR}/somium_${somium_i18n_language}.qm")
     endforeach()
     add_test(NAME app.bootstrap COMMAND somium --smoke-test)
     add_test(NAME app.lifecycle COMMAND somium_lifecycle_test $<TARGET_FILE:somium>)
