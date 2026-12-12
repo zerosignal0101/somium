@@ -16,7 +16,11 @@ int main(int argc, char **argv)
     if (!workspace.isValid())
         return 1;
     const auto root = QFileInfo(workspace.path()).canonicalFilePath();
+    // QDir::tempPath() reads TMPDIR on Unix and TEMP/TMP on Windows, so point
+    // the sweep at the workspace through the variable the platform follows.
     qputenv("TMPDIR", QFile::encodeName(root));
+    qputenv("TEMP", QFile::encodeName(root));
+    qputenv("TMP", QFile::encodeName(root));
     QDir temporary(root);
     if (!temporary.mkdir(QStringLiteral("somium-clips-old"))
         || !temporary.mkdir(QStringLiteral("clip-target")))
