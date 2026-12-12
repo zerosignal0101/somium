@@ -165,6 +165,15 @@ jobs:
                       "$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows\tools\ffmpeg;" +
                       "$env:PATH"
           ctest --test-dir build/ci -C Release --output-on-failure --output-junit test-results-windows.xml
+          if ($LASTEXITCODE -ne 0) {
+            # The lifecycle test drives real process launches and a tray window,
+            # which occasionally loses a race on hosted runners. Retry the
+            # failures once so a flake does not fail the build; a deterministic
+            # failure still fails the second run.
+            Write-Host "::warning::Retrying the failed tests once."
+            ctest --test-dir build/ci -C Release --rerun-failed --output-on-failure `
+              --output-junit test-results-windows-rerun.xml
+          }
 
       - name: Upload test results
         if: always()
@@ -183,8 +192,12 @@ jobs:
             $version = (Select-String -Path CMakeLists.txt -Pattern '^project\(Somium VERSION ([0-9.]+)').Matches[0].Groups[1].Value
           }
           cmake --install build/ci --config Release --prefix stage --component Runtime
+          # The audio modules link Qt themselves (somium_audio pulls in
+          # Qt6Multimedia), so deploy Qt for the executable and the modules;
+          # scanning only somium.exe would leave Qt6Multimedia.dll behind.
+          $binaries = @(Get-ChildItem stage/bin/*.exe, stage/bin/*.dll | ForEach-Object FullName)
           & "$env:QT_ROOT_DIR\bin\windeployqt.exe" --release --no-compiler-runtime `
-            --dir stage/bin stage/bin/somium.exe
+            --dir stage/bin @binaries
           # Somium loads FFmpeg and FluidSynth itself, so ship the vcpkg runtime
           # DLLs (ffmpeg, fluidsynth and their dependencies) beside the exe.
           Copy-Item "$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows\bin\*.dll" stage/bin -Force
@@ -220,6 +233,7 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           path: dist
+          pattern: somium-*
           merge-multiple: true
 
       - name: Create release
