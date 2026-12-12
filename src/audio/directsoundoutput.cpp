@@ -3,6 +3,7 @@
 #include <QCoreApplication>
 #include <QElapsedTimer>
 #include <QTimer>
+#include <QUuid>
 
 #include <windows.h>
 #include <mmsystem.h>
