@@ -182,6 +182,9 @@ if(WIN32)
         COMPILE_FLAGS "-I\"${CMAKE_CURRENT_SOURCE_DIR}\" -I\"${CMAKE_CURRENT_BINARY_DIR}\""
         OBJECT_DEPENDS "${SOMIUM_ICON_FILES};${CMAKE_CURRENT_SOURCE_DIR}/assets/somium.manifest;${CMAKE_CURRENT_BINARY_DIR}/SomiumVersion.h")
     target_sources(somium PRIVATE assets/somium.rc)
+    # The resource script embeds assets/somium.manifest. Without this the linker
+    # generates a second RT_MANIFEST and cvtres aborts with CVT1100.
+    target_link_options(somium PRIVATE "/MANIFEST:NO")
     target_link_libraries(somium PRIVATE user32 shell32 ole32 winmm ${SOMIUM_VOLUME_LIBS})
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_sources(somium PRIVATE src/platform/shortcutportal.cpp)
