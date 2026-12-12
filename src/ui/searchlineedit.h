@@ -29,6 +29,10 @@ protected:
 private:
     void resetCursorBlink();
 
+    // The column the query is drawn from, measured while the field is empty so
+    // the caret cannot perturb it. -1 asks for a fresh measurement.
+    qreal textOrigin_ = -1;
+
     std::optional<ThemeTokens> theme_;
     QAction *searchIcon_ = nullptr;
     QTimer *blinkTimer_ = nullptr;

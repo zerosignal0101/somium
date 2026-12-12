@@ -15,6 +15,7 @@
 #include <QToolButton>
 
 #include <algorithm>
+#include <cmath>
 
 namespace somium {
 namespace {
@@ -117,6 +118,7 @@ SearchLineEdit::SearchLineEdit(QWidget *parent)
 void SearchLineEdit::setTheme(const ThemeTokens &tokens)
 {
     theme_ = tokens;
+    textOrigin_ = -1;
     if (searchIcon_)
         searchIcon_->setIcon(uiIcon(UiIcon::Search, tokens.textMuted, 14));
     update();
@@ -154,6 +156,8 @@ void SearchLineEdit::inputMethodEvent(QInputMethodEvent *event)
 void SearchLineEdit::paintEvent(QPaintEvent *event)
 {
     if (!theme_ || composing_ || text().isEmpty() || echoMode() != QLineEdit::Normal) {
+        if (text().isEmpty() && !composing_)
+            textOrigin_ = cursorRect().center().x();
         QLineEdit::paintEvent(event);
         return;
     }
@@ -202,10 +206,18 @@ void SearchLineEdit::paintEvent(QPaintEvent *event)
 
     const qreal cursorAdvance = line.cursorToX(cursorPosition());
     const QRect cRect = cursorRect();
-    // Align originX directly with QLineEdit's internal layout so mouse hit-testing & selection stay pixel-exact.
-    qreal originX = cRect.center().x() - cursorAdvance;
-    if (line.naturalTextWidth() <= content.width())
-        originX = qMax(originX, qreal(content.left()));
+    // The column Qt started the run from. It is measured once while the field
+    // is empty, where the caret contributes nothing; recovering it from the
+    // caret on every paint wobbled by a pixel, because cursorRect() is whole
+    // pixels while the advance is fractional. A field that has scrolled
+    // follows the caret instead, since the line moves there by design.
+    const qreal caretOrigin = cRect.center().x() - cursorAdvance;
+    qreal originX = caretOrigin;
+    if (line.naturalTextWidth() <= content.width()) {
+        if (textOrigin_ < 0)
+            textOrigin_ = std::round(caretOrigin);
+        originX = textOrigin_;
+    }
     const qreal originY = content.top() + (content.height() - line.height()) / 2.0;
 
     painter.save();

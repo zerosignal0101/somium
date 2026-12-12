@@ -297,6 +297,12 @@ if(BUILD_TESTING)
     set_target_properties(somium_waveform_test PROPERTIES CXX_EXTENSIONS OFF)
     target_link_libraries(somium_waveform_test PRIVATE Qt6::Widgets)
 
+    add_executable(somium_searchfield_test tests/searchlineedit_pixels.cpp src/ui/searchlineedit.cpp src/ui/icons.cpp)
+    target_include_directories(somium_searchfield_test PRIVATE src)
+    target_compile_features(somium_searchfield_test PRIVATE cxx_std_20)
+    set_target_properties(somium_searchfield_test PROPERTIES CXX_EXTENSIONS OFF)
+    target_link_libraries(somium_searchfield_test PRIVATE Qt6::Widgets)
+
     add_executable(somium_typography_test tests/typography.cpp src/storage/profile.cpp src/platform/libraryvolumes.cpp src/ui/typography.cpp)
     target_include_directories(somium_typography_test PRIVATE src)
     target_compile_features(somium_typography_test PRIVATE cxx_std_20)
@@ -409,6 +415,14 @@ if(BUILD_TESTING)
             TIMEOUT 45
         )
     endif()
+    foreach(scale IN ITEMS 1 2)
+        add_test(NAME app.searchfield_pixels.${scale} COMMAND somium_searchfield_test)
+        set_tests_properties(app.searchfield_pixels.${scale} PROPERTIES
+            ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_SCALE_FACTOR=${scale}"
+            ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
+            TIMEOUT 10
+        )
+    endforeach()
     foreach(scale IN ITEMS 1 1.25 1.5 1.75 2 2.5)
         add_test(NAME app.waveform_pixels.${scale} COMMAND somium_waveform_test)
         set_tests_properties(app.waveform_pixels.${scale} PROPERTIES
