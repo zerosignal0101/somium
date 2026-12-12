@@ -5,52 +5,52 @@
     <message>
         <location filename="../src/audio/decoder.cpp" line="62" />
         <source>This file is not a supported PCM or float WAV.</source>
-        <translation type="unfinished" />
+        <translation>此文件不是受支持的 PCM 或浮点 WAV。</translation>
     </message>
     <message>
         <location filename="../src/audio/decoder.cpp" line="187" />
         <source>Choose a SoundFont (.sf2) on the Playback tab in Preferences to audition MIDI.</source>
-        <translation type="unfinished" />
+        <translation>请在首选项的“播放”选项卡中选择 SoundFont (.sf2)，以便试听 MIDI。</translation>
     </message>
     <message>
         <location filename="../src/audio/decoder.cpp" line="192" />
         <source>Could not read the SoundFont %1. Check the path on the Playback tab in Preferences.</source>
-        <translation type="unfinished" />
+        <translation>无法读取 SoundFont %1。请检查首选项“播放”选项卡中的路径。</translation>
     </message>
     <message>
         <location filename="../src/audio/decoder.cpp" line="200" />
         <source>Could not load the MIDI renderer.</source>
-        <translation type="unfinished" />
+        <translation>无法加载 MIDI 渲染器。</translation>
     </message>
     <message>
         <location filename="../src/audio/decoder.cpp" line="214" />
         <source>Could not load the media decoder.</source>
-        <translation type="unfinished" />
+        <translation>无法加载媒体解码器。</translation>
     </message>
     <message>
         <location filename="../src/audio/ffmpegdecoder.cpp" line="66" />
         <source>This file has no audio track.</source>
-        <translation type="unfinished" />
+        <translation>此文件没有音频轨道。</translation>
     </message>
     <message>
         <location filename="../src/audio/ffmpegdecoder.cpp" line="68" />
         <source>This file's container format is not supported.</source>
-        <translation type="unfinished" />
+        <translation>不支持此文件的容器格式。</translation>
     </message>
     <message>
         <location filename="../src/audio/ffmpegdecoder.cpp" line="70" />
         <source>This file's audio codec is not supported.</source>
-        <translation type="unfinished" />
+        <translation>不支持此文件的音频编码。</translation>
     </message>
     <message>
         <location filename="../src/audio/ffmpegdecoder.cpp" line="76" />
         <source>Could not decode this audio file. %1</source>
-        <translation type="unfinished" />
+        <translation>无法解码此音频文件。%1</translation>
     </message>
     <message>
         <location filename="../src/audio/ffmpegdecoder.cpp" line="579" />
         <source>Tracker module</source>
-        <translation type="unfinished" />
+        <translation>Tracker 模块</translation>
     </message>
 </context>
 <context>
@@ -58,7 +58,7 @@
     <message>
         <location filename="../src/audio/stagedasset.cpp" line="33" />
         <source>Could not find an unused name for the audio file.</source>
-        <translation type="unfinished" />
+        <translation>无法为音频文件找到未使用的名称。</translation>
     </message>
 </context>
 <context>
@@ -66,32 +66,32 @@
     <message>
         <location filename="../src/audio/qtoutput.cpp" line="29" />
         <source>No default audio output is available.</source>
-        <translation type="unfinished" />
+        <translation>没有可用的默认音频输出。</translation>
     </message>
     <message>
         <location filename="../src/audio/qtoutput.cpp" line="30" />
         <source>The selected audio output is no longer available. Choose another output device in Playback preferences.</source>
-        <translation type="unfinished" />
+        <translation>所选音频输出已不可用。请在播放首选项中改选其他输出设备。</translation>
     </message>
     <message>
         <location filename="../src/audio/qtoutput.cpp" line="66" />
         <source>%1 has no compatible mono or stereo format.</source>
-        <translation type="unfinished" />
+        <translation>%1 没有兼容的单声道或立体声格式。</translation>
     </message>
     <message>
         <location filename="../src/audio/qtoutput.cpp" line="73" />
         <source>Could not open audio output: %1</source>
-        <translation type="unfinished" />
+        <translation>无法打开音频输出：%1</translation>
     </message>
     <message>
         <location filename="../src/audio/qtoutput.cpp" line="169" />
         <source>No audio output</source>
-        <translation type="unfinished" />
+        <translation>无音频输出</translation>
     </message>
     <message>
         <location filename="../src/audio/qtoutput.cpp" line="170" />
         <source>Default output · %1</source>
-        <translation type="unfinished" />
+        <translation>默认输出 · %1</translation>
     </message>
 </context>
 <context>
@@ -99,7 +99,7 @@
     <message>
         <location filename="../src/audio/ffmpegdecoder.cpp" line="552" />
         <source>Could not configure audio conversion. %1</source>
-        <translation type="unfinished" />
+        <translation>无法配置音频转换。%1</translation>
     </message>
 </context>
 <context>
@@ -112,8 +112,8 @@
     <message numerus="yes">
         <location filename="../src/metadata/filemetadata.cpp" line="189" />
         <source>%n note(s)</source>
-        <translation type="unfinished">
-            <numerusform />
+        <translation>
+            <numerusform>%n 条备注</numerusform>
         </translation>
     </message>
 </context>
@@ -127,12 +127,12 @@
     <message>
         <location filename="../src/ui/filemodel.cpp" line="24" />
         <source>Subtitle</source>
-        <translation type="unfinished" />
+        <translation>副标题</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="25" />
         <source>Original Title</source>
-        <translation type="unfinished" />
+        <translation>原标题</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="26" />
@@ -142,22 +142,22 @@
     <message>
         <location filename="../src/ui/filemodel.cpp" line="27" />
         <source>Album Artist</source>
-        <translation type="unfinished" />
+        <translation>专辑艺术家</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="28" />
         <source>Composer</source>
-        <translation type="unfinished" />
+        <translation>作曲</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="29" />
         <source>Lyricist</source>
-        <translation type="unfinished" />
+        <translation>作词</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="30" />
         <source>Engineer</source>
-        <translation type="unfinished" />
+        <translation>工程师</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="31" />
@@ -167,12 +167,12 @@
     <message>
         <location filename="../src/ui/filemodel.cpp" line="32" />
         <source>Original Album</source>
-        <translation type="unfinished" />
+        <translation>原专辑</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="33" />
         <source>Library</source>
-        <translation type="unfinished" />
+        <translation>库</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="34" />
@@ -187,22 +187,22 @@
     <message>
         <location filename="../src/ui/filemodel.cpp" line="36" />
         <source>Subcategory</source>
-        <translation type="unfinished" />
+        <translation>子分类</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="37" />
         <source>Keywords</source>
-        <translation type="unfinished" />
+        <translation>关键词</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="38" />
         <source>Subject</source>
-        <translation type="unfinished" />
+        <translation>主题</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="39" />
         <source>Effect Name</source>
-        <translation type="unfinished" />
+        <translation>效果名称</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="40" />
@@ -212,17 +212,17 @@
     <message>
         <location filename="../src/ui/filemodel.cpp" line="41" />
         <source>Track Number</source>
-        <translation type="unfinished" />
+        <translation>音轨号</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="42" />
         <source>Disc Number</source>
-        <translation type="unfinished" />
+        <translation>光盘号</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="43" />
         <source>Beat Count</source>
-        <translation type="unfinished" />
+        <translation>节拍数</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="44" />
@@ -232,7 +232,7 @@
     <message>
         <location filename="../src/ui/filemodel.cpp" line="45" />
         <source>Software</source>
-        <translation type="unfinished" />
+        <translation>软件</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="46" />
@@ -247,12 +247,12 @@
     <message>
         <location filename="../src/ui/filemodel.cpp" line="48" />
         <source>Channel Layout</source>
-        <translation type="unfinished" />
+        <translation>声道布局</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="49" />
         <source>Average Bitrate</source>
-        <translation type="unfinished" />
+        <translation>平均比特率</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="50" />
@@ -262,7 +262,7 @@
     <message>
         <location filename="../src/ui/filemodel.cpp" line="51" />
         <source>BPM</source>
-        <translation type="unfinished" />
+        <translation>BPM</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="52" />
@@ -272,262 +272,262 @@
     <message>
         <location filename="../src/ui/filemodel.cpp" line="53" />
         <source>Scale</source>
-        <translation type="unfinished" />
+        <translation>音阶</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="54" />
         <source>Root Note</source>
-        <translation type="unfinished" />
+        <translation>根音</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="55" />
         <source>Time Signature</source>
-        <translation type="unfinished" />
+        <translation>拍号</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="56" />
         <source>Loop Type</source>
-        <translation type="unfinished" />
+        <translation>循环类型</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="57" />
         <source>Date</source>
-        <translation type="unfinished" />
+        <translation>日期</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="58" />
         <source>Year</source>
-        <translation type="unfinished" />
+        <translation>年份</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="59" />
         <source>Originator</source>
-        <translation type="unfinished" />
+        <translation>创建者</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="60" />
         <source>Originator Reference</source>
-        <translation type="unfinished" />
+        <translation>创建者参考</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="61" />
         <source>Origination Date</source>
-        <translation type="unfinished" />
+        <translation>创建日期</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="62" />
         <source>Origination Time</source>
-        <translation type="unfinished" />
+        <translation>创建时间</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="63" />
         <source>Time Reference</source>
-        <translation type="unfinished" />
+        <translation>时间参考</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="64" />
         <source>BWF Version</source>
-        <translation type="unfinished" />
+        <translation>BWF 版本</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="65" />
         <source>UMID</source>
-        <translation type="unfinished" />
+        <translation>UMID</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="66" />
         <source>Coding History</source>
-        <translation type="unfinished" />
+        <translation>编码历史</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="67" />
         <source>Project</source>
-        <translation type="unfinished" />
+        <translation>项目</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="68" />
         <source>Scene</source>
-        <translation type="unfinished" />
+        <translation>场景</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="69" />
         <source>Take</source>
-        <translation type="unfinished" />
+        <translation>条次</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="70" />
         <source>Tape</source>
-        <translation type="unfinished" />
+        <translation>磁带</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="71" />
         <source>iXML Note</source>
-        <translation type="unfinished" />
+        <translation>iXML 备注</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="72" />
         <source>Master Speed</source>
-        <translation type="unfinished" />
+        <translation>母带速度</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="73" />
         <source>Timecode Rate</source>
-        <translation type="unfinished" />
+        <translation>时间码速率</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="74" />
         <source>Timecode Flag</source>
-        <translation type="unfinished" />
+        <translation>时间码标志</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="75" />
         <source>Microphone</source>
-        <translation type="unfinished" />
+        <translation>麦克风</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="76" />
         <source>Publisher</source>
-        <translation type="unfinished" />
+        <translation>发行商</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="77" />
         <source>Copyright</source>
-        <translation type="unfinished" />
+        <translation>版权</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="78" />
         <source>Manufacturer</source>
-        <translation type="unfinished" />
+        <translation>制造商</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="79" />
         <source>Designer</source>
-        <translation type="unfinished" />
+        <translation>设计者</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="80" />
         <source>Archival Location</source>
-        <translation type="unfinished" />
+        <translation>存档位置</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="81" />
         <source>Commissioned</source>
-        <translation type="unfinished" />
+        <translation>委托方</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="82" />
         <source>Integrated Loudness</source>
-        <translation type="unfinished" />
+        <translation>综合响度</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="83" />
         <source>Loudness Range</source>
-        <translation type="unfinished" />
+        <translation>响度范围</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="84" />
         <source>Maximum True Peak</source>
-        <translation type="unfinished" />
+        <translation>最大真峰值</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="86" />
         <source>Maximum Momentary Loudness</source>
-        <translation type="unfinished" />
+        <translation>最大瞬时响度</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="88" />
         <source>Maximum Short-Term Loudness</source>
-        <translation type="unfinished" />
+        <translation>最大短期响度</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="89" />
         <source>Markers</source>
-        <translation type="unfinished" />
+        <translation>标记</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="90" />
         <source>MIDI Format</source>
-        <translation type="unfinished" />
+        <translation>MIDI 格式</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="91" />
         <source>MIDI Tracks</source>
-        <translation type="unfinished" />
+        <translation>MIDI 轨道</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="92" />
         <source>MIDI Track Details</source>
-        <translation type="unfinished" />
+        <translation>MIDI 轨道详情</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="93" />
         <source>iXML Version</source>
-        <translation type="unfinished" />
+        <translation>iXML 版本</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="94" />
         <source>BWF UID</source>
-        <translation type="unfinished" />
+        <translation>BWF UID</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="95" />
         <source>Family UID</source>
-        <translation type="unfinished" />
+        <translation>系列 UID</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="96" />
         <source>User Bits</source>
-        <translation type="unfinished" />
+        <translation>用户位</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="97" />
         <source>Location Type</source>
-        <translation type="unfinished" />
+        <translation>位置类型</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="98" />
         <source>Location Time</source>
-        <translation type="unfinished" />
+        <translation>位置时间</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="99" />
         <source>Take Type</source>
-        <translation type="unfinished" />
+        <translation>条次类型</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="101" />
         <source>ReplayGain Track Gain</source>
-        <translation type="unfinished" />
+        <translation>ReplayGain 音轨增益</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="103" />
         <source>ReplayGain Track Peak</source>
-        <translation type="unfinished" />
+        <translation>ReplayGain 音轨峰值</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="105" />
         <source>ReplayGain Album Gain</source>
-        <translation type="unfinished" />
+        <translation>ReplayGain 专辑增益</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="107" />
         <source>ReplayGain Album Peak</source>
-        <translation type="unfinished" />
+        <translation>ReplayGain 专辑峰值</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="109" />
         <source>ReplayGain Reference</source>
-        <translation type="unfinished" />
+        <translation>ReplayGain 参考</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="110" />
         <source>R128 Track Gain</source>
-        <translation type="unfinished" />
+        <translation>R128 音轨增益</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="111" />
         <source>R128 Album Gain</source>
-        <translation type="unfinished" />
+        <translation>R128 专辑增益</translation>
     </message>
 </context>
 <context>
@@ -535,7 +535,7 @@
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="147" />
         <source>%1 %2 mark</source>
-        <translation type="unfinished" />
+        <translation>%1 %2 标记</translation>
     </message>
 </context>
 <context>
@@ -543,7 +543,7 @@
     <message>
         <location filename="../src/audio/ffmpegwriter.cpp" line="25" />
         <source>Could not write rendered audio. %1</source>
-        <translation type="unfinished" />
+        <translation>无法写入渲染的音频。%1</translation>
     </message>
 </context>
 <context>
@@ -551,102 +551,102 @@
     <message>
         <location filename="../src/metadata/id3edits.cpp" line="24" />
         <source>ID3 Title</source>
-        <translation type="unfinished" />
+        <translation>ID3 标题</translation>
     </message>
     <message>
         <location filename="../src/metadata/id3edits.cpp" line="25" />
         <source>ID3 Artist</source>
-        <translation type="unfinished" />
+        <translation>ID3 艺术家</translation>
     </message>
     <message>
         <location filename="../src/metadata/id3edits.cpp" line="26" />
         <source>ID3 Album</source>
-        <translation type="unfinished" />
+        <translation>ID3 专辑</translation>
     </message>
     <message>
         <location filename="../src/metadata/id3edits.cpp" line="27" />
         <source>ID3 Album Artist</source>
-        <translation type="unfinished" />
+        <translation>ID3 专辑艺术家</translation>
     </message>
     <message>
         <location filename="../src/metadata/id3edits.cpp" line="28" />
         <source>ID3 Genre</source>
-        <translation type="unfinished" />
+        <translation>ID3 流派</translation>
     </message>
     <message>
         <location filename="../src/metadata/id3edits.cpp" line="29" />
         <source>ID3 Recording Year (YYYY)</source>
-        <translation type="unfinished" />
+        <translation>ID3 录制年份 (YYYY)</translation>
     </message>
     <message>
         <location filename="../src/metadata/id3edits.cpp" line="30" />
         <source>ID3 Track Number</source>
-        <translation type="unfinished" />
+        <translation>ID3 音轨号</translation>
     </message>
     <message>
         <location filename="../src/metadata/id3edits.cpp" line="31" />
         <source>ID3 Copyright</source>
-        <translation type="unfinished" />
+        <translation>ID3 版权</translation>
     </message>
     <message>
         <location filename="../src/metadata/waveedits.cpp" line="35" />
         <source>BWF Description</source>
-        <translation type="unfinished" />
+        <translation>BWF 描述</translation>
     </message>
     <message>
         <location filename="../src/metadata/waveedits.cpp" line="36" />
         <source>BWF Originator</source>
-        <translation type="unfinished" />
+        <translation>BWF 创建者</translation>
     </message>
     <message>
         <location filename="../src/metadata/waveedits.cpp" line="37" />
         <source>BWF Originator Reference</source>
-        <translation type="unfinished" />
+        <translation>BWF 创建者参考</translation>
     </message>
     <message>
         <location filename="../src/metadata/waveedits.cpp" line="38" />
         <source>BWF Origination Date (YYYY-MM-DD)</source>
-        <translation type="unfinished" />
+        <translation>BWF 创建日期 (YYYY-MM-DD)</translation>
     </message>
     <message>
         <location filename="../src/metadata/waveedits.cpp" line="39" />
         <source>BWF Origination Time (HH:MM:SS)</source>
-        <translation type="unfinished" />
+        <translation>BWF 创建时间 (HH:MM:SS)</translation>
     </message>
     <message>
         <location filename="../src/metadata/waveedits.cpp" line="40" />
         <source>BWF Time Reference (samples)</source>
-        <translation type="unfinished" />
+        <translation>BWF 时间参考（采样）</translation>
     </message>
     <message>
         <location filename="../src/metadata/waveedits.cpp" line="41" />
         <source>BWF UMID (hexadecimal)</source>
-        <translation type="unfinished" />
+        <translation>BWF UMID（十六进制）</translation>
     </message>
     <message>
         <location filename="../src/metadata/waveedits.cpp" line="42" />
         <source>iXML Project</source>
-        <translation type="unfinished" />
+        <translation>iXML 项目</translation>
     </message>
     <message>
         <location filename="../src/metadata/waveedits.cpp" line="43" />
         <source>iXML Scene</source>
-        <translation type="unfinished" />
+        <translation>iXML 场景</translation>
     </message>
     <message>
         <location filename="../src/metadata/waveedits.cpp" line="44" />
         <source>iXML Take</source>
-        <translation type="unfinished" />
+        <translation>iXML 条次</translation>
     </message>
     <message>
         <location filename="../src/metadata/waveedits.cpp" line="45" />
         <source>iXML Tape</source>
-        <translation type="unfinished" />
+        <translation>iXML 磁带</translation>
     </message>
     <message>
         <location filename="../src/metadata/waveedits.cpp" line="46" />
         <source>iXML Note</source>
-        <translation type="unfinished" />
+        <translation>iXML 备注</translation>
     </message>
 </context>
 <context>
@@ -654,150 +654,150 @@
     <message>
         <location filename="../src/audio/clip.cpp" line="133" />
         <source>Could not load the audio converter.</source>
-        <translation type="unfinished" />
+        <translation>无法加载音频转换器。</translation>
     </message>
     <message>
         <location filename="../src/audio/clip.cpp" line="150" />
         <source>Could not convert the selected audio.</source>
-        <translation type="unfinished" />
+        <translation>无法转换所选音频。</translation>
     </message>
     <message>
         <location filename="../src/audio/clip.cpp" line="184" />
         <source>Could not read every selected frame from the source.</source>
-        <translation type="unfinished" />
+        <translation>无法从源中读取全部所选帧。</translation>
     </message>
     <message>
         <location filename="../src/audio/clip.cpp" line="208" />
         <source>Audio conversion produced an unexpected number of frames.</source>
-        <translation type="unfinished" />
+        <translation>音频转换产生的帧数不符合预期。</translation>
     </message>
     <message>
         <location filename="../src/audio/clip.cpp" line="219" />
         <source>The selection is outside the source audio.</source>
-        <translation type="unfinished" />
+        <translation>选区超出源音频范围。</translation>
     </message>
     <message>
         <location filename="../src/audio/clip.cpp" line="239" />
         <source>The selected output format or clip length is unsupported.</source>
-        <translation type="unfinished" />
+        <translation>不支持所选的输出格式或片段长度。</translation>
     </message>
     <message>
         <location filename="../src/audio/clip.cpp" line="246" />
         <source>Could not retain source metadata for this selection.</source>
-        <translation type="unfinished" />
+        <translation>无法为此选区保留源元数据。</translation>
     </message>
     <message>
         <location filename="../src/audio/clip.cpp" line="267" />
         <source>The exported WAV failed verification.</source>
-        <translation type="unfinished" />
+        <translation>导出的 WAV 未通过校验。</translation>
     </message>
     <message>
         <location filename="../src/audio/clip.cpp" line="291" />
         <source>Could not read the complete source audio.</source>
-        <translation type="unfinished" />
+        <translation>无法读取完整的源音频。</translation>
     </message>
     <message>
         <location filename="../src/audio/clip.cpp" line="310" />
         <source>Choose an existing output folder and at least one audio range.</source>
-        <translation type="unfinished" />
+        <translation>请选择现有的输出文件夹和至少一个音频范围。</translation>
     </message>
     <message>
         <location filename="../src/audio/clip.cpp" line="342" />
         <source>The source file changed during export.</source>
-        <translation type="unfinished" />
+        <translation>导出期间源文件发生了变化。</translation>
     </message>
     <message>
         <location filename="../src/metadata/export.cpp" line="90" />
         <location filename="../src/metadata/export.cpp" line="320" />
         <source>Description</source>
-        <translation type="unfinished" />
+        <translation>描述</translation>
     </message>
     <message>
         <location filename="../src/metadata/export.cpp" line="91" />
         <source>Originator</source>
-        <translation type="unfinished" />
+        <translation>创建者</translation>
     </message>
     <message>
         <location filename="../src/metadata/export.cpp" line="106" />
         <source>Enter a template of up to 8,192 characters. Use {file_name} for a field and {{ or }} for literal braces.</source>
-        <translation type="unfinished" />
+        <translation>请输入最多 8,192 个字符的模板。用 {file_name} 表示字段，用 {{ 或 }} 表示字面大括号。</translation>
     </message>
     <message>
         <location filename="../src/metadata/export.cpp" line="139" />
         <source>Plain Text</source>
-        <translation type="unfinished" />
+        <translation>纯文本</translation>
     </message>
     <message>
         <location filename="../src/metadata/export.cpp" line="143" />
         <source>Markdown</source>
-        <translation type="unfinished" />
+        <translation>Markdown</translation>
     </message>
     <message>
         <location filename="../src/metadata/export.cpp" line="144" />
         <source>Technical Summary</source>
-        <translation type="unfinished" />
+        <translation>技术摘要</translation>
     </message>
     <message>
         <location filename="../src/metadata/export.cpp" line="145" />
         <source>Paths</source>
-        <translation type="unfinished" />
+        <translation>路径</translation>
     </message>
     <message>
         <location filename="../src/metadata/export.cpp" line="146" />
         <source>Names Without Extensions</source>
-        <translation type="unfinished" />
+        <translation>不含扩展名的名称</translation>
     </message>
     <message>
         <location filename="../src/metadata/export.cpp" line="147" />
         <source>Custom Template</source>
-        <translation type="unfinished" />
+        <translation>自定义模板</translation>
     </message>
     <message>
         <location filename="../src/metadata/export.cpp" line="236" />
         <source>Field</source>
-        <translation type="unfinished" />
+        <translation>字段</translation>
     </message>
     <message>
         <location filename="../src/metadata/export.cpp" line="236" />
         <source>Value</source>
-        <translation type="unfinished" />
+        <translation>值</translation>
     </message>
     <message>
         <location filename="../src/metadata/export.cpp" line="332" />
         <source>Choose a regular .%1 file for this export.</source>
-        <translation type="unfinished" />
+        <translation>请为此导出选择常规 .%1 文件。</translation>
     </message>
     <message>
         <location filename="../src/metadata/filemetadata.cpp" line="80" />
         <location filename="../src/ui/preferencesdialog.cpp" line="1188" />
         <source>Mono</source>
-        <translation type="unfinished" />
+        <translation>单声道</translation>
     </message>
     <message>
         <location filename="../src/metadata/filemetadata.cpp" line="82" />
         <location filename="../src/ui/preferencesdialog.cpp" line="1189" />
         <source>Stereo</source>
-        <translation type="unfinished" />
+        <translation>立体声</translation>
     </message>
     <message>
         <location filename="../src/metadata/filemetadata.cpp" line="102" />
         <source>%1 ms</source>
-        <translation type="unfinished" />
+        <translation>%1 ms</translation>
     </message>
     <message>
         <location filename="../src/metadata/filemetadata.cpp" line="105" />
         <source>Markers</source>
-        <translation type="unfinished" />
+        <translation>标记</translation>
     </message>
     <message>
         <location filename="../src/metadata/filemetadata.cpp" line="112" />
         <source>Loop Type</source>
-        <translation type="unfinished" />
+        <translation>循环类型</translation>
     </message>
     <message>
         <location filename="../src/metadata/filemetadata.cpp" line="112" />
         <source>One-shot</source>
-        <translation type="unfinished" />
+        <translation>单次</translation>
     </message>
     <message>
         <location filename="../src/metadata/filemetadata.cpp" line="112" />
@@ -807,22 +807,22 @@
     <message>
         <location filename="../src/metadata/filemetadata.cpp" line="114" />
         <source>Beat Count</source>
-        <translation type="unfinished" />
+        <translation>节拍数</translation>
     </message>
     <message>
         <location filename="../src/metadata/filemetadata.cpp" line="116" />
         <source>Time Signature</source>
-        <translation type="unfinished" />
+        <translation>拍号</translation>
     </message>
     <message>
         <location filename="../src/metadata/filemetadata.cpp" line="119" />
         <source>BPM</source>
-        <translation type="unfinished" />
+        <translation>BPM</translation>
     </message>
     <message>
         <location filename="../src/metadata/filemetadata.cpp" line="124" />
         <source>Root Note</source>
-        <translation type="unfinished" />
+        <translation>根音</translation>
     </message>
     <message>
         <location filename="../src/metadata/filemetadata.cpp" line="126" />
@@ -832,27 +832,27 @@
     <message>
         <location filename="../src/metadata/filemetadata.cpp" line="129" />
         <source>Scale</source>
-        <translation type="unfinished" />
+        <translation>音阶</translation>
     </message>
     <message>
         <location filename="../src/metadata/filemetadata.cpp" line="129" />
         <source>Major and minor</source>
-        <translation type="unfinished" />
+        <translation>大调与小调</translation>
     </message>
     <message>
         <location filename="../src/metadata/filemetadata.cpp" line="150" />
         <source>File Name</source>
-        <translation type="unfinished" />
+        <translation>文件名</translation>
     </message>
     <message>
         <location filename="../src/metadata/filemetadata.cpp" line="151" />
         <source>Extension</source>
-        <translation type="unfinished" />
+        <translation>扩展名</translation>
     </message>
     <message>
         <location filename="../src/metadata/filemetadata.cpp" line="152" />
         <source>Parent</source>
-        <translation type="unfinished" />
+        <translation>父文件夹</translation>
     </message>
     <message>
         <location filename="../src/metadata/filemetadata.cpp" line="153" />
@@ -868,62 +868,62 @@
     <message>
         <location filename="../src/metadata/filemetadata.cpp" line="155" />
         <source>Modified</source>
-        <translation type="unfinished" />
+        <translation>修改时间</translation>
     </message>
     <message>
         <location filename="../src/metadata/filemetadata.cpp" line="168" />
         <source>Standard MIDI File</source>
-        <translation type="unfinished" />
+        <translation>标准 MIDI 文件</translation>
     </message>
     <message>
         <location filename="../src/metadata/filemetadata.cpp" line="172" />
         <source>Stereo render</source>
-        <translation type="unfinished" />
+        <translation>立体声渲染</translation>
     </message>
     <message>
         <location filename="../src/metadata/filemetadata.cpp" line="174" />
         <source>MIDI Format</source>
-        <translation type="unfinished" />
+        <translation>MIDI 格式</translation>
     </message>
     <message>
         <location filename="../src/metadata/filemetadata.cpp" line="175" />
         <source>MIDI Tracks</source>
-        <translation type="unfinished" />
+        <translation>MIDI 轨道</translation>
     </message>
     <message>
         <location filename="../src/metadata/filemetadata.cpp" line="186" />
         <source>Track %1</source>
-        <translation type="unfinished" />
+        <translation>轨道 %1</translation>
     </message>
     <message>
         <location filename="../src/metadata/filemetadata.cpp" line="188" />
         <source>Channels %1</source>
-        <translation type="unfinished" />
+        <translation>声道 %1</translation>
     </message>
     <message>
         <location filename="../src/metadata/filemetadata.cpp" line="195" />
         <source>%1 more tracks</source>
-        <translation type="unfinished" />
+        <translation>另有 %1 条轨道</translation>
     </message>
     <message>
         <location filename="../src/metadata/filemetadata.cpp" line="196" />
         <source>MIDI Track Details</source>
-        <translation type="unfinished" />
+        <translation>MIDI 轨道详情</translation>
     </message>
     <message>
         <location filename="../src/metadata/filemetadata.cpp" line="216" />
         <source>Soundminer %1</source>
-        <translation type="unfinished" />
+        <translation>Soundminer %1</translation>
     </message>
     <message>
         <location filename="../src/metadata/filemetadata.cpp" line="226" />
         <source>IEEE Float PCM</source>
-        <translation type="unfinished" />
+        <translation>IEEE 浮点 PCM</translation>
     </message>
     <message>
         <location filename="../src/metadata/filemetadata.cpp" line="226" />
         <source>Integer PCM</source>
-        <translation type="unfinished" />
+        <translation>整数 PCM</translation>
     </message>
     <message>
         <location filename="../src/metadata/filemetadata.cpp" line="266" />
@@ -933,17 +933,17 @@
     <message>
         <location filename="../src/metadata/filemetadata.cpp" line="267" />
         <source>Sample Rate</source>
-        <translation type="unfinished" />
+        <translation>采样率</translation>
     </message>
     <message>
         <location filename="../src/metadata/filemetadata.cpp" line="268" />
         <source>Channels</source>
-        <translation type="unfinished" />
+        <translation>声道</translation>
     </message>
     <message>
         <location filename="../src/metadata/filemetadata.cpp" line="269" />
         <source>Channel Layout</source>
-        <translation type="unfinished" />
+        <translation>声道布局</translation>
     </message>
     <message>
         <location filename="../src/metadata/filemetadata.cpp" line="270" />
@@ -953,12 +953,12 @@
     <message>
         <location filename="../src/metadata/filemetadata.cpp" line="271" />
         <source>Duration</source>
-        <translation type="unfinished" />
+        <translation>时长</translation>
     </message>
     <message>
         <location filename="../src/metadata/filemetadata.cpp" line="272" />
         <source>Average Bitrate</source>
-        <translation type="unfinished" />
+        <translation>平均比特率</translation>
     </message>
     <message>
         <location filename="../src/metadata/filemetadata.cpp" line="273" />
@@ -968,285 +968,285 @@
     <message>
         <location filename="../src/metadata/filemetadata.cpp" line="305" />
         <source>%1 s</source>
-        <translation type="unfinished" />
+        <translation>%1 s</translation>
     </message>
     <message>
         <location filename="../src/metadata/filemetadata.cpp" line="310" />
         <source>%1 dB</source>
-        <translation type="unfinished" />
+        <translation>%1 dB</translation>
     </message>
     <message>
         <location filename="../src/metadata/filemetadata.cpp" line="320" />
         <location filename="../src/ui/preferencesdialog.cpp" line="1180" />
         <location filename="../src/ui/preferencesdialog.cpp" line="1182" />
         <source>%1 Hz</source>
-        <translation type="unfinished" />
+        <translation>%1 Hz</translation>
     </message>
     <message>
         <location filename="../src/metadata/filemetadata.cpp" line="322" />
         <source>%1 bit</source>
-        <translation type="unfinished" />
+        <translation>%1 位</translation>
     </message>
     <message>
         <location filename="../src/metadata/filemetadata.cpp" line="324" />
         <source>%1 kbps</source>
-        <translation type="unfinished" />
+        <translation>%1 kbps</translation>
     </message>
     <message>
         <location filename="../src/metadata/filemetadata.cpp" line="326" />
         <source>Yes</source>
-        <translation type="unfinished" />
+        <translation>是</translation>
     </message>
     <message>
         <location filename="../src/metadata/filemetadata.cpp" line="326" />
         <source>No</source>
-        <translation type="unfinished" />
+        <translation>否</translation>
     </message>
     <message>
         <location filename="../src/metadata/flacedits.cpp" line="179" />
         <source>Vorbis %1</source>
-        <translation type="unfinished" />
+        <translation>Vorbis %1</translation>
     </message>
     <message>
         <location filename="../src/metadata/flacedits.cpp" line="190" />
         <source>Unknown Vorbis comment field.</source>
-        <translation type="unfinished" />
+        <translation>未知的 Vorbis 注释字段。</translation>
     </message>
     <message>
         <location filename="../src/metadata/flacedits.cpp" line="192" />
         <source>Invalid or oversized value for %1.</source>
-        <translation type="unfinished" />
+        <translation>%1 的值无效或过大。</translation>
     </message>
     <message>
         <location filename="../src/metadata/flacedits.cpp" line="202" />
         <source>The native FLAC stream has an invalid or unsupported metadata layout.</source>
-        <translation type="unfinished" />
+        <translation>原生 FLAC 流的元数据布局无效或不受支持。</translation>
     </message>
     <message>
         <location filename="../src/metadata/flacedits.cpp" line="208" />
         <location filename="../src/metadata/oggedits.cpp" line="189" />
         <source>The Vorbis comment block is malformed or too large.</source>
-        <translation type="unfinished" />
+        <translation>Vorbis 注释块格式错误或过大。</translation>
     </message>
     <message>
         <location filename="../src/metadata/id3edits.cpp" line="191" />
         <source>Unknown ID3 field.</source>
-        <translation type="unfinished" />
+        <translation>未知的 ID3 字段。</translation>
     </message>
     <message>
         <location filename="../src/metadata/id3edits.cpp" line="194" />
         <location filename="../src/metadata/waveedits.cpp" line="336" />
         <source>Invalid value for %1.</source>
-        <translation type="unfinished" />
+        <translation>%1 的值无效。</translation>
     </message>
     <message>
         <location filename="../src/metadata/id3edits.cpp" line="205" />
         <location filename="../src/metadata/id3edits.cpp" line="240" />
         <source>The ID3 tag has an unsupported version, flags, or size.</source>
-        <translation type="unfinished" />
+        <translation>ID3 标签的版本、标志或大小不受支持。</translation>
     </message>
     <message>
         <location filename="../src/metadata/id3edits.cpp" line="212" />
         <source>The ID3 tag has unexpected trailing bytes.</source>
-        <translation type="unfinished" />
+        <translation>ID3 标签末尾有多余字节。</translation>
     </message>
     <message>
         <location filename="../src/metadata/id3edits.cpp" line="217" />
         <source>The ID3 tag has malformed, flagged or duplicate edited frames.</source>
-        <translation type="unfinished" />
+        <translation>ID3 标签含有格式错误、带标志或重复的已编辑帧。</translation>
     </message>
     <message>
         <location filename="../src/metadata/id3edits.cpp" line="248" />
         <source>The file does not begin with a supported MPEG Layer III stream.</source>
-        <translation type="unfinished" />
+        <translation>文件开头不是受支持的 MPEG Layer III 流。</translation>
     </message>
     <message>
         <location filename="../src/metadata/id3edits.cpp" line="271" />
         <source>An appended ID3v2 tag or invalid stream end prevents safe editing.</source>
-        <translation type="unfinished" />
+        <translation>附加的 ID3v2 标签或无效的流结尾导致无法安全编辑。</translation>
     </message>
     <message>
         <location filename="../src/metadata/oggedits.cpp" line="176" />
         <source>The Ogg file does not have supported Vorbis or Opus headers.</source>
-        <translation type="unfinished" />
+        <translation>Ogg 文件没有受支持的 Vorbis 或 Opus 头。</translation>
     </message>
     <message>
         <location filename="../src/metadata/oggedits.cpp" line="182" />
         <source>The Ogg comment header is malformed.</source>
-        <translation type="unfinished" />
+        <translation>Ogg 注释头格式错误。</translation>
     </message>
     <message>
         <location filename="../src/metadata/oggedits.cpp" line="199" />
         <source>This edit does not fit in the existing Ogg header pages.</source>
-        <translation type="unfinished" />
+        <translation>此修改无法容纳在现有 Ogg 头页中。</translation>
     </message>
     <message>
         <location filename="../src/metadata/waveedits.cpp" line="332" />
         <source>Unknown metadata field.</source>
-        <translation type="unfinished" />
+        <translation>未知的元数据字段。</translation>
     </message>
     <message>
         <location filename="../src/metadata/waveedits.cpp" line="337" />
         <source>Use up to %1 printable ASCII characters for %2.</source>
-        <translation type="unfinished" />
+        <translation>%2 最多使用 %1 个可打印 ASCII 字符。</translation>
     </message>
     <message>
         <location filename="../src/metadata/waveedits.cpp" line="368" />
         <source>The WAVE container is unsupported or has an invalid or ambiguous chunk layout.</source>
-        <translation type="unfinished" />
+        <translation>WAVE 容器不受支持，或其块布局无效或存在歧义。</translation>
     </message>
     <message>
         <location filename="../src/metadata/waveedits.cpp" line="387" />
         <source>The iXML chunk is invalid, too large, or contains ambiguous fields.</source>
-        <translation type="unfinished" />
+        <translation>iXML 块无效、过大或包含有歧义的字段。</translation>
     </message>
     <message>
         <location filename="../src/metadata/waveedits.cpp" line="408" />
         <source>This edit would exceed the RIFF size limit.</source>
-        <translation type="unfinished" />
+        <translation>此修改会超出 RIFF 大小限制。</translation>
     </message>
     <message>
         <location filename="../src/metadata/waveedits.cpp" line="428" />
         <source>The WAVE container or an embedded chunk is malformed or unsupported.</source>
-        <translation type="unfinished" />
+        <translation>WAVE 容器或内嵌块格式错误或不受支持。</translation>
     </message>
     <message>
         <location filename="../src/metadata/waveedits.cpp" line="433" />
         <source>The BWF version is unsupported.</source>
-        <translation type="unfinished" />
+        <translation>不支持该 BWF 版本。</translation>
     </message>
     <message>
         <location filename="../src/metadata/waveedits.cpp" line="444" />
         <source>Unexpected bytes after %1.</source>
-        <translation type="unfinished" />
+        <translation>%1 之后出现意外字节。</translation>
     </message>
     <message>
         <location filename="../src/metadata/waveedits.cpp" line="450" />
         <source>Invalid embedded value for %1.</source>
-        <translation type="unfinished" />
+        <translation>%1 的内嵌值无效。</translation>
     </message>
     <message>
         <location filename="../src/metadata/waveedits.cpp" line="457" />
         <source>The iXML chunk is malformed or unsupported.</source>
-        <translation type="unfinished" />
+        <translation>iXML 块格式错误或不受支持。</translation>
     </message>
     <message>
         <location filename="../src/metadata/writeback.cpp" line="106" />
         <source>Could not flush the directory. %1</source>
-        <translation type="unfinished" />
+        <translation>无法刷新目录。%1</translation>
     </message>
     <message>
         <location filename="../src/metadata/writeback.cpp" line="121" />
         <source>Could not preserve the original file's attributes. %1</source>
-        <translation type="unfinished" />
+        <translation>无法保留原文件的属性。%1</translation>
     </message>
     <message>
         <location filename="../src/metadata/writeback.cpp" line="127" />
         <location filename="../src/metadata/writeback.cpp" line="481" />
         <source>The original is shared by multiple hard links.</source>
-        <translation type="unfinished" />
+        <translation>原文件被多个硬链接共享。</translation>
     </message>
     <message>
         <location filename="../src/metadata/writeback.cpp" line="244" />
         <source>The metadata recovery journal is unreadable. Keep it with any staged files for recovery.</source>
-        <translation type="unfinished" />
+        <translation>元数据恢复日志无法读取。请将其与所有暂存文件一起保留以便恢复。</translation>
     </message>
     <message>
         <location filename="../src/metadata/writeback.cpp" line="252" />
         <source>Could not remove %1.</source>
-        <translation type="unfinished" />
+        <translation>无法移除 %1。</translation>
     </message>
     <message>
         <location filename="../src/metadata/writeback.cpp" line="279" />
         <source>Could not move the original to %1. %2</source>
-        <translation type="unfinished" />
+        <translation>无法将原文件移动到 %1。%2</translation>
     </message>
     <message>
         <location filename="../src/metadata/writeback.cpp" line="304" />
         <source>Could not atomically replace the original. %1</source>
-        <translation type="unfinished" />
+        <translation>无法原子替换原文件。%1</translation>
     </message>
     <message>
         <location filename="../src/metadata/writeback.cpp" line="377" />
         <source>Could not verify %1 or the file changed during verification.</source>
-        <translation type="unfinished" />
+        <translation>无法校验 %1，或文件在校验期间发生了变化。</translation>
     </message>
     <message>
         <location filename="../src/metadata/writeback.cpp" line="397" />
         <source>Could not flush the staged file. %1</source>
-        <translation type="unfinished" />
+        <translation>无法刷新暂存文件。%1</translation>
     </message>
     <message>
         <location filename="../src/metadata/writeback.cpp" line="417" />
         <source>Restored the original after an incomplete replacement. %1</source>
-        <translation type="unfinished" />
+        <translation>替换未完成后已恢复原文件。%1</translation>
     </message>
     <message>
         <location filename="../src/metadata/writeback.cpp" line="430" />
         <source>The source now differs from both recorded versions. Recovery files are still available.</source>
-        <translation type="unfinished" />
+        <translation>源文件现在与两个已记录版本都不相同。恢复文件仍然可用。</translation>
     </message>
     <message>
         <location filename="../src/metadata/writeback.cpp" line="438" />
         <source>The source or recovery file changed during replacement verification.</source>
-        <translation type="unfinished" />
+        <translation>替换校验期间源文件或恢复文件发生了变化。</translation>
     </message>
     <message>
         <location filename="../src/metadata/writeback.cpp" line="444" />
         <source>The original changed during replacement and was restored. %1</source>
-        <translation type="unfinished" />
+        <translation>原文件在替换期间发生变化，已恢复。%1</translation>
     </message>
     <message>
         <location filename="../src/metadata/writeback.cpp" line="452" />
         <source>The requested backup does not match the recorded original.</source>
-        <translation type="unfinished" />
+        <translation>请求的备份与记录的原文件不匹配。</translation>
     </message>
     <message>
         <location filename="../src/metadata/writeback.cpp" line="477" />
         <source>The selection is unsupported, missing, unreadable, or a link.</source>
-        <translation type="unfinished" />
+        <translation>所选文件不受支持、不存在、无法读取或是链接。</translation>
     </message>
     <message>
         <location filename="../src/metadata/writeback.cpp" line="504" />
         <source>Could not write the staged file. %1</source>
-        <translation type="unfinished" />
+        <translation>无法写入暂存文件。%1</translation>
     </message>
     <message>
         <location filename="../src/metadata/writeback.cpp" line="510" />
         <source>The staged file did not contain the requested metadata.</source>
-        <translation type="unfinished" />
+        <translation>暂存文件不包含所请求的元数据。</translation>
     </message>
     <message>
         <location filename="../src/metadata/writeback.cpp" line="518" />
         <source>The staged file did not match the expected bytes.</source>
-        <translation type="unfinished" />
+        <translation>暂存文件与预期字节不匹配。</translation>
     </message>
     <message>
         <location filename="../src/metadata/writeback.cpp" line="529" />
         <source>The original or staged file changed before replacement.</source>
-        <translation type="unfinished" />
+        <translation>替换前原文件或暂存文件发生了变化。</translation>
     </message>
     <message>
         <location filename="../src/metadata/writeback.cpp" line="571" />
         <source>The selected file format does not support metadata editing.</source>
-        <translation type="unfinished" />
+        <translation>所选文件格式不支持元数据编辑。</translation>
     </message>
     <message>
         <location filename="../src/metadata/writeback.cpp" line="631" />
         <location filename="../src/metadata/writeback.cpp" line="668" />
         <source>Another Somium session is editing metadata.</source>
-        <translation type="unfinished" />
+        <translation>另一个 Somium 会话正在编辑元数据。</translation>
     </message>
     <message>
         <location filename="../src/metadata/writeback.cpp" line="663" />
         <source>Could not create the metadata journal directory.</source>
-        <translation type="unfinished" />
+        <translation>无法创建元数据日志目录。</translation>
     </message>
     <message>
         <location filename="../src/metadata/writeback.cpp" line="673" />
         <location filename="../src/metadata/writeback.cpp" line="696" />
         <source>Metadata recovery could not finish.</source>
-        <translation type="unfinished" />
+        <translation>元数据恢复未能完成。</translation>
     </message>
     <message>
         <location filename="../src/metadata/writeback.cpp" line="693" />
@@ -1254,257 +1254,258 @@
         <location filename="../src/metadata/writeback.cpp" line="729" />
         <source>%1
 %2</source>
-        <translation type="unfinished" />
+        <translation>%1
+%2</translation>
     </message>
     <message>
         <location filename="../src/metadata/writeback.cpp" line="693" />
         <source>Could not update metadata.</source>
-        <translation type="unfinished" />
+        <translation>无法更新元数据。</translation>
     </message>
     <message>
         <location filename="../src/metadata/writeback.cpp" line="728" />
         <source>Could not open or verify this audio header.</source>
-        <translation type="unfinished" />
+        <translation>无法打开或校验此音频头。</translation>
     </message>
     <message>
         <location filename="../src/library/batchqueue.cpp" line="138" />
         <source>Could not read batch queue entry %1.</source>
-        <translation type="unfinished" />
+        <translation>无法读取批处理队列条目 %1。</translation>
     </message>
     <message>
         <location filename="../src/library/batchqueue.cpp" line="146" />
         <source>Batch queue entry %1 is invalid.</source>
-        <translation type="unfinished" />
+        <translation>批处理队列条目 %1 无效。</translation>
     </message>
     <message>
         <location filename="../src/library/batchqueue.cpp" line="164" />
         <source>The batch destination is unavailable.</source>
-        <translation type="unfinished" />
+        <translation>批处理目标不可用。</translation>
     </message>
     <message>
         <location filename="../src/library/batchqueue.cpp" line="181" />
         <source>The source is missing, is a link, or is not a regular file or folder. %1</source>
-        <translation type="unfinished" />
+        <translation>源不存在、是链接，或不是常规文件或文件夹。%1</translation>
     </message>
     <message>
         <location filename="../src/library/batchqueue.cpp" line="190" />
         <source>Choose a destination outside the source folder. %1</source>
-        <translation type="unfinished" />
+        <translation>请选择源文件夹之外的目标位置。%1</translation>
     </message>
     <message>
         <location filename="../src/library/batchqueue.cpp" line="202" />
         <source>The drop contained no audio files.</source>
-        <translation type="unfinished" />
+        <translation>拖入的内容不包含音频文件。</translation>
     </message>
     <message>
         <location filename="../src/library/batchqueue.cpp" line="295" />
         <source>The queued file is missing or is a link. %1</source>
-        <translation type="unfinished" />
+        <translation>排队的文件不存在或是链接。%1</translation>
     </message>
     <message>
         <location filename="../src/library/batchqueue.cpp" line="336" />
         <source>Could not publish the staged output. %1</source>
-        <translation type="unfinished" />
+        <translation>无法发布暂存输出。%1</translation>
     </message>
     <message>
         <location filename="../src/library/batchqueue.cpp" line="356" />
         <source>Could not flush the staged output to storage. %1</source>
-        <translation type="unfinished" />
+        <translation>无法将暂存输出刷新到存储。%1</translation>
     </message>
     <message>
         <location filename="../src/library/batchqueue.cpp" line="372" />
         <source>Could not flush the destination folder before moving the original. %1</source>
-        <translation type="unfinished" />
+        <translation>移动原文件前无法刷新目标文件夹。%1</translation>
     </message>
     <message>
         <location filename="../src/library/batchqueue.cpp" line="407" />
         <source>Could not remove the staged batch output. %1</source>
-        <translation type="unfinished" />
+        <translation>无法移除暂存的批处理输出。%1</translation>
     </message>
     <message>
         <location filename="../src/library/batchqueue.cpp" line="411" />
         <source>Could not remove the batch queue entry. %1</source>
-        <translation type="unfinished" />
+        <translation>无法移除批处理队列条目。%1</translation>
     </message>
     <message>
         <location filename="../src/library/batchqueue.cpp" line="425" />
         <source>The file no longer matches the verified batch data. %1</source>
-        <translation type="unfinished" />
+        <translation>文件已不再与已验证的批处理数据匹配。%1</translation>
     </message>
     <message>
         <location filename="../src/library/batchqueue.cpp" line="434" />
         <source>The queued source has been moved or replaced. %1</source>
-        <translation type="unfinished" />
+        <translation>排队的源已被移动或替换。%1</translation>
     </message>
     <message>
         <location filename="../src/library/batchqueue.cpp" line="439" />
         <source>Choose another destination or name for this move. %1</source>
-        <translation type="unfinished" />
+        <translation>请为此移动选择其他目标或名称。%1</translation>
     </message>
     <message>
         <location filename="../src/library/batchqueue.cpp" line="444" />
         <source>Could not find an unused name for %1.</source>
-        <translation type="unfinished" />
+        <translation>无法为 %1 找到未使用的名称。</translation>
     </message>
     <message>
         <location filename="../src/library/batchqueue.cpp" line="483" />
         <source>The source changed during processing or the staged copy failed verification. %1</source>
-        <translation type="unfinished" />
+        <translation>处理期间源发生了变化，或暂存副本未通过校验。%1</translation>
     </message>
     <message>
         <location filename="../src/library/batchqueue.cpp" line="502" />
         <source>The batch checkpoint has invalid paths or verification data.</source>
-        <translation type="unfinished" />
+        <translation>批处理检查点的路径或校验数据无效。</translation>
     </message>
     <message>
         <location filename="../src/library/batchqueue.cpp" line="508" />
         <source>The batch checkpoint has an invalid staging path.</source>
-        <translation type="unfinished" />
+        <translation>批处理检查点的暂存路径无效。</translation>
     </message>
     <message>
         <location filename="../src/library/batchqueue.cpp" line="517" />
         <source>Could not find an unused name for this output.</source>
-        <translation type="unfinished" />
+        <translation>无法为此输出找到未使用的名称。</translation>
     </message>
     <message>
         <location filename="../src/library/batchqueue.cpp" line="545" />
         <source>The source changed before it could be moved to Trash. %1</source>
-        <translation type="unfinished" />
+        <translation>源在移入回收站前发生了变化。%1</translation>
     </message>
     <message>
         <location filename="../src/library/batchqueue.cpp" line="554" />
         <source>The moved copy is verified, but its user tags could not follow it. %1</source>
-        <translation type="unfinished" />
+        <translation>移动后的副本已通过校验，但用户标签未能随之迁移。%1</translation>
     </message>
     <message>
         <location filename="../src/library/batchqueue.cpp" line="560" />
         <source>The output was verified. The original could not be moved to Trash. %1</source>
-        <translation type="unfinished" />
+        <translation>输出已通过校验，但原文件无法移入回收站。%1</translation>
     </message>
     <message>
         <location filename="../src/library/batchqueue.cpp" line="581" />
         <source>The original batch destination is unavailable. Reconnect it and retry.</source>
-        <translation type="unfinished" />
+        <translation>原批处理目标不可用。请重新连接后重试。</translation>
     </message>
     <message>
         <location filename="../src/library/batchqueue.cpp" line="589" />
         <source>The batch checkpoint contains an invalid file index.</source>
-        <translation type="unfinished" />
+        <translation>批处理检查点包含无效的文件索引。</translation>
     </message>
     <message>
         <location filename="../src/library/batchqueue.cpp" line="595" />
         <source>Could not clear the interrupted staging file. %1</source>
-        <translation type="unfinished" />
+        <translation>无法清除中断的暂存文件。%1</translation>
     </message>
     <message>
         <location filename="../src/library/batchqueue.cpp" line="634" />
         <source>Choose a Batch Target and at least one file or folder.</source>
-        <translation type="unfinished" />
+        <translation>请选择批处理目标以及至少一个文件或文件夹。</translation>
     </message>
     <message>
         <location filename="../src/library/batchqueue.cpp" line="638" />
         <source>Could not create the batch queue folder.</source>
-        <translation type="unfinished" />
+        <translation>无法创建批处理队列文件夹。</translation>
     </message>
     <message>
         <location filename="../src/library/batchqueue.cpp" line="664" />
         <source>The batch queue is already in use.</source>
-        <translation type="unfinished" />
+        <translation>批处理队列已在使用中。</translation>
     </message>
     <message>
         <location filename="../src/library/batchqueue.cpp" line="701" />
         <source>%1 · %2/%3 files processed</source>
-        <translation type="unfinished" />
+        <translation>%1 · 已处理 %2/%3 个文件</translation>
     </message>
     <message>
         <location filename="../src/library/batchqueue.cpp" line="738" />
         <location filename="../src/library/batchqueue.cpp" line="755" />
         <source>This batch entry could not be identified.</source>
-        <translation type="unfinished" />
+        <translation>无法识别此批处理条目。</translation>
     </message>
     <message>
         <location filename="../src/library/batchqueue.cpp" line="748" />
         <location filename="../src/library/batchqueue.cpp" line="760" />
         <source>This batch entry is no longer queued.</source>
-        <translation type="unfinished" />
+        <translation>此批处理条目已不在队列中。</translation>
     </message>
     <message>
         <location filename="../src/library/batchqueue.cpp" line="767" />
         <source>Could not cancel the batch entry. %1</source>
-        <translation type="unfinished" />
+        <translation>无法取消批处理条目。%1</translation>
     </message>
     <message>
         <location filename="../src/library/batchqueue.cpp" line="779" />
         <source>Could not remove the completed batch entry. %1</source>
-        <translation type="unfinished" />
+        <translation>无法移除已完成的批处理条目。%1</translation>
     </message>
     <message>
         <location filename="../src/library/batchqueue.cpp" line="783" />
         <source>Could not remove the completed batch input list. %1</source>
-        <translation type="unfinished" />
+        <translation>无法移除已完成的批处理输入列表。%1</translation>
     </message>
     <message>
         <location filename="../src/storage/usertags.cpp" line="62" />
         <source>Could not read the user tag schema version.</source>
-        <translation type="unfinished" />
+        <translation>无法读取用户标签架构版本。</translation>
     </message>
     <message>
         <location filename="../src/storage/usertags.cpp" line="75" />
         <location filename="../src/storage/usertags.cpp" line="89" />
         <source>The user tag database was written by a newer version of Somium. Update Somium before editing tags.</source>
-        <translation type="unfinished" />
+        <translation>用户标签数据库由较新版本的 Somium 写入。请先更新 Somium 再编辑标签。</translation>
     </message>
     <message>
         <location filename="../src/storage/usertags.cpp" line="136" />
         <source>Each tag must fit on one line and use at most 100 characters without commas.</source>
-        <translation type="unfinished" />
+        <translation>每个标签须在一行内，最多 100 个字符且不含逗号。</translation>
     </message>
     <message>
         <location filename="../src/storage/usertags.cpp" line="146" />
         <source>A file can have up to 64 user tags.</source>
-        <translation type="unfinished" />
+        <translation>每个文件最多可有 64 个用户标签。</translation>
     </message>
     <message>
         <location filename="../src/storage/usertags.cpp" line="252" />
         <source>Could not create the profile directory for user tags.</source>
-        <translation type="unfinished" />
+        <translation>无法创建用户标签的配置目录。</translation>
     </message>
     <message>
         <location filename="../src/storage/usertags.cpp" line="274" />
         <source>Tags require absolute file paths.</source>
-        <translation type="unfinished" />
+        <translation>标签需要绝对文件路径。</translation>
     </message>
     <message>
         <location filename="../src/storage/usertags.cpp" line="290" />
         <source>Could not count user tags.</source>
-        <translation type="unfinished" />
+        <translation>无法统计用户标签。</translation>
     </message>
     <message>
         <location filename="../src/storage/usertags.cpp" line="292" />
         <source>A file can have up to 64 user tags. %1</source>
-        <translation type="unfinished" />
+        <translation>每个文件最多可有 64 个用户标签。%1</translation>
     </message>
     <message>
         <location filename="../src/storage/usertags.cpp" line="332" />
         <location filename="../src/storage/usertags.cpp" line="412" />
         <source>Could not move the user tags.</source>
-        <translation type="unfinished" />
+        <translation>无法移动用户标签。</translation>
     </message>
     <message>
         <location filename="../src/ui/batchdock.cpp" line="137" />
         <source>Add Batch Target</source>
-        <translation type="unfinished" />
+        <translation>添加批处理目标</translation>
     </message>
     <message>
         <location filename="../src/ui/batchdock.cpp" line="137" />
         <source>Edit Batch Target</source>
-        <translation type="unfinished" />
+        <translation>编辑批处理目标</translation>
     </message>
     <message>
         <location filename="../src/ui/batchdock.cpp" line="142" />
         <location filename="../src/ui/preferencesdialog.cpp" line="194" />
         <source>&amp;Name</source>
-        <translation type="unfinished" />
+        <translation>名称(&amp;N)</translation>
     </message>
     <message>
         <location filename="../src/ui/batchdock.cpp" line="144" />
@@ -1514,12 +1515,12 @@
     <message>
         <location filename="../src/ui/batchdock.cpp" line="148" />
         <source>&amp;Destination</source>
-        <translation type="unfinished" />
+        <translation>目标位置(&amp;D)</translation>
     </message>
     <message>
         <location filename="../src/ui/batchdock.cpp" line="150" />
         <source>Choose Batch Destination</source>
-        <translation type="unfinished" />
+        <translation>选择批处理目标位置</translation>
     </message>
     <message>
         <location filename="../src/ui/batchdock.cpp" line="158" />
@@ -1529,130 +1530,130 @@
     <message>
         <location filename="../src/ui/batchdock.cpp" line="159" />
         <source>Move original to Trash after verification</source>
-        <translation type="unfinished" />
+        <translation>校验后将原文件移入回收站</translation>
     </message>
     <message>
         <location filename="../src/ui/batchdock.cpp" line="161" />
         <source>&amp;Operation</source>
-        <translation type="unfinished" />
+        <translation>操作(&amp;O)</translation>
     </message>
     <message>
         <location filename="../src/ui/batchdock.cpp" line="163" />
         <source>Original file format</source>
-        <translation type="unfinished" />
+        <translation>保持原文件格式</translation>
     </message>
     <message>
         <location filename="../src/ui/batchdock.cpp" line="164" />
         <source>Convert to WAV</source>
-        <translation type="unfinished" />
+        <translation>转换为 WAV</translation>
     </message>
     <message>
         <location filename="../src/ui/batchdock.cpp" line="166" />
         <location filename="../src/ui/preferencesdialog.cpp" line="195" />
         <source>&amp;Format</source>
-        <translation type="unfinished" />
+        <translation>格式(&amp;F)</translation>
     </message>
     <message>
         <location filename="../src/ui/batchdock.cpp" line="167" />
         <source>WAV Preset…</source>
-        <translation type="unfinished" />
+        <translation>WAV 预设…</translation>
     </message>
     <message>
         <location filename="../src/ui/batchdock.cpp" line="178" />
         <source>Use {name}, {parent}, and {index}. The output’s extension is added automatically.</source>
-        <translation type="unfinished" />
+        <translation>可使用 {name}、{parent} 和 {index}。输出扩展名会自动添加。</translation>
     </message>
     <message>
         <location filename="../src/ui/batchdock.cpp" line="179" />
         <source>Naming &amp;template</source>
-        <translation type="unfinished" />
+        <translation>命名模板(&amp;T)</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="83" />
         <location filename="../src/ui/preferencesdialog.cpp" line="481" />
         <location filename="../src/ui/preferencesdialog.cpp" line="557" />
         <source>Automatic</source>
-        <translation type="unfinished" />
+        <translation>自动</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="84" />
         <source>GBK</source>
-        <translation type="unfinished" />
+        <translation>GBK</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="85" />
         <source>Shift-JIS</source>
-        <translation type="unfinished" />
+        <translation>Shift-JIS</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="86" />
         <source>Latin-1</source>
-        <translation type="unfinished" />
+        <translation>Latin-1</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="177" />
         <source>Metadata Export Preset</source>
-        <translation type="unfinished" />
+        <translation>元数据导出预设</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="187" />
         <source>Use visible columns</source>
-        <translation type="unfinished" />
+        <translation>使用可见列</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="188" />
         <source>Enter comma-separated metadata keys in output order, such as file_name, hz, description, full_path.</source>
-        <translation type="unfinished" />
+        <translation>按输出顺序输入以逗号分隔的元数据键，例如 file_name, hz, description, full_path。</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="190" />
         <source>{file_name} | {hz} Hz | {duration} s | {description} | {full_path}</source>
-        <translation type="unfinished" />
+        <translation>{file_name} | {hz} Hz | {duration} s | {description} | {full_path}</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="196" />
         <source>&amp;Field keys</source>
-        <translation type="unfinished" />
+        <translation>字段键(&amp;F)</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="197" />
         <source>&amp;Template</source>
-        <translation type="unfinished" />
+        <translation>模板(&amp;T)</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="213" />
         <source>Enter a preset name.</source>
-        <translation type="unfinished" />
+        <translation>请输入预设名称。</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="218" />
         <source>Choose a unique preset name.</source>
-        <translation type="unfinished" />
+        <translation>请选择唯一的预设名称。</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="240" />
         <source>Enter up to 64 field keys of at most 100 characters each.</source>
-        <translation type="unfinished" />
+        <translation>最多输入 64 个字段键，每个不超过 100 个字符。</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="254" />
         <source>Metadata Export Presets</source>
-        <translation type="unfinished" />
+        <translation>元数据导出预设</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="257" />
         <source>Saved metadata presets</source>
-        <translation type="unfinished" />
+        <translation>已保存的元数据预设</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="260" />
         <source>Add…</source>
-        <translation type="unfinished" />
+        <translation>添加…</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="261" />
         <source>Edit…</source>
-        <translation type="unfinished" />
+        <translation>编辑…</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="262" />
@@ -1663,17 +1664,17 @@
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="269" />
         <source>&amp;Quick copy</source>
-        <translation type="unfinished" />
+        <translation>快速复制(&amp;Q)</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="278" />
         <source>Visible Columns (%1)</source>
-        <translation type="unfinished" />
+        <translation>可见列 (%1)</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="280" />
         <source>%1 (%2)</source>
-        <translation type="unfinished" />
+        <translation>%1 (%2)</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="346" />
@@ -1684,12 +1685,12 @@
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="362" />
         <source>System UI font</source>
-        <translation type="unfinished" />
+        <translation>系统界面字体</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="363" />
         <source>Automatic tabular font</source>
-        <translation type="unfinished" />
+        <translation>自动等宽字体</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="365" />
@@ -1700,52 +1701,52 @@
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="366" />
         <source>Thin</source>
-        <translation type="unfinished" />
+        <translation>极细</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="367" />
         <source>Extra Light</source>
-        <translation type="unfinished" />
+        <translation>超细</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="368" />
         <source>Light</source>
-        <translation type="unfinished" />
+        <translation>细体</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="369" />
         <source>Normal</source>
-        <translation type="unfinished" />
+        <translation>常规</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="370" />
         <source>Medium</source>
-        <translation type="unfinished" />
+        <translation>中等</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="371" />
         <source>Demi Bold</source>
-        <translation type="unfinished" />
+        <translation>半粗</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="372" />
         <source>Bold</source>
-        <translation type="unfinished" />
+        <translation>粗体</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="373" />
         <source>Extra Bold</source>
-        <translation type="unfinished" />
+        <translation>特粗</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="374" />
         <source>Black</source>
-        <translation type="unfinished" />
+        <translation>黑体</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="381" />
         <source> pt</source>
-        <translation type="unfinished" />
+        <translation> pt</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="386" />
@@ -1807,7 +1808,7 @@
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="412" />
         <source>Fallback font to add</source>
-        <translation type="unfinished" />
+        <translation>要添加的后备字体</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="413" />
@@ -1867,27 +1868,27 @@
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="461" />
         <source>Use global setting</source>
-        <translation type="unfinished" />
+        <translation>使用全局设置</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="469" />
         <source>Global fallback</source>
-        <translation type="unfinished" />
+        <translation>全局后备</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="470" />
         <source>Current folder</source>
-        <translation type="unfinished" />
+        <translation>当前文件夹</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="471" />
         <source>Folder fallback</source>
-        <translation type="unfinished" />
+        <translation>文件夹后备</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="472" />
         <source>Metadata Export Presets…</source>
-        <translation type="unfinished" />
+        <translation>元数据导出预设…</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="475" />
@@ -1897,57 +1898,57 @@
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="483" />
         <source>WASAPI shared</source>
-        <translation type="unfinished" />
+        <translation>WASAPI 共享</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="484" />
         <source>WASAPI exclusive</source>
-        <translation type="unfinished" />
+        <translation>WASAPI 独占</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="493" />
         <source>ALSA (direct)</source>
-        <translation type="unfinished" />
+        <translation>ALSA（直接）</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="500" />
         <source>Audio backend</source>
-        <translation type="unfinished" />
+        <translation>音频后端</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="509" />
         <source>Output device</source>
-        <translation type="unfinished" />
+        <translation>输出设备</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="527" />
         <source>%1 (unavailable)</source>
-        <translation type="unfinished" />
+        <translation>%1（不可用）</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="551" />
         <source>Choose SoundFont…</source>
-        <translation type="unfinished" />
+        <translation>选择 SoundFont…</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="552" />
         <source>Use Default</source>
-        <translation type="unfinished" />
+        <translation>使用默认</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="562" />
         <source>Choose MIDI SoundFont</source>
-        <translation type="unfinished" />
+        <translation>选择 MIDI SoundFont</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="563" />
         <source>SoundFont files (*.sf2)</source>
-        <translation type="unfinished" />
+        <translation>SoundFont 文件 (*.sf2)</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="573" />
         <source>MIDI SoundFont</source>
-        <translation type="unfinished" />
+        <translation>MIDI SoundFont</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="575" />
@@ -1957,52 +1958,52 @@
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="580" />
         <source>Search commands or shortcuts</source>
-        <translation type="unfinished" />
+        <translation>搜索命令或快捷键</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="582" />
         <source>Search shortcuts</source>
-        <translation type="unfinished" />
+        <translation>搜索快捷键</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="594" />
         <source>Keyboard shortcuts</source>
-        <translation type="unfinished" />
+        <translation>键盘快捷键</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="595" />
         <source>Command</source>
-        <translation type="unfinished" />
+        <translation>命令</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="595" />
         <source>Shortcut</source>
-        <translation type="unfinished" />
+        <translation>快捷键</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="595" />
         <source>Default</source>
-        <translation type="unfinished" />
+        <translation>默认</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="598" />
         <source>The keys used while a command is not customized.</source>
-        <translation type="unfinished" />
+        <translation>命令未自定义时使用的按键。</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="616" />
         <source>Unassigned</source>
-        <translation type="unfinished" />
+        <translation>未分配</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="635" />
         <source>Press the keys to use. Clear the field to leave %1 unassigned.</source>
-        <translation type="unfinished" />
+        <translation>按下要使用的按键。清空该字段可让 %1 保持未分配。</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="645" />
         <source>Restore Default</source>
-        <translation type="unfinished" />
+        <translation>恢复默认</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="657" />
@@ -2012,7 +2013,7 @@
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="660" />
         <source>Configure Somium --toggle in your desktop keyboard settings.</source>
-        <translation type="unfinished" />
+        <translation>请在桌面键盘设置中配置 Somium --toggle。</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="665" />
@@ -2033,7 +2034,7 @@
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="676" />
         <source>Hide the platform title bar and draw the frame edge and resize handles instead.</source>
-        <translation type="unfinished" />
+        <translation>隐藏系统标题栏，改由应用绘制边框和缩放手柄。</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="677" />
@@ -2043,7 +2044,7 @@
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="678" />
         <source>Closing the window hides it; Quit Completely ends the process.</source>
-        <translation type="unfinished" />
+        <translation>关闭窗口只会隐藏窗口；“彻底退出”才会结束进程。</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="679" />
@@ -2088,7 +2089,7 @@
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="701" />
         <source>Browsing and playback</source>
-        <translation type="unfinished" />
+        <translation>浏览与播放</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="704" />
@@ -2108,27 +2109,27 @@
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="707" />
         <source>Detail reads tags as rows appear, Cache reuses the folder snapshot, Bullet defers metadata.</source>
-        <translation type="unfinished" />
+        <translation>详细模式在行出现时读取标签，缓存模式复用文件夹快照，速览模式延后读取元数据。</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="709" />
         <source>Throttle background scans</source>
-        <translation type="unfinished" />
+        <translation>限制后台扫描速度</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="710" />
         <source>Double-click auditions</source>
-        <translation type="unfinished" />
+        <translation>双击试听</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="711" />
         <source>When off, a double-click only selects; playback starts from the transport or the keyboard.</source>
-        <translation type="unfinished" />
+        <translation>关闭时，双击仅选择文件；播放需通过传输控件或键盘启动。</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="712" />
         <source>Keep position when switching files</source>
-        <translation type="unfinished" />
+        <translation>切换文件时保持位置</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="714" />
@@ -2168,7 +2169,7 @@
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="726" />
         <source>Include column headers when exporting metadata</source>
-        <translation type="unfinished" />
+        <translation>导出元数据时包含列标题</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="736" />
@@ -2193,37 +2194,37 @@
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="749" />
         <source>Aliases map saved folders when a profile opens on another operating system.</source>
-        <translation type="unfinished" />
+        <translation>当配置在其他操作系统上打开时，别名用于映射已保存的文件夹。</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="753" />
         <source>Path aliases</source>
-        <translation type="unfinished" />
+        <translation>路径别名</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="754" />
         <source>Alias</source>
-        <translation type="unfinished" />
+        <translation>别名</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="754" />
         <source>Windows root</source>
-        <translation type="unfinished" />
+        <translation>Windows 根路径</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="754" />
         <source>Ubuntu root</source>
-        <translation type="unfinished" />
+        <translation>Ubuntu 根路径</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="769" />
         <source>Add Alias</source>
-        <translation type="unfinished" />
+        <translation>添加别名</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="770" />
         <source>Remove Alias</source>
-        <translation type="unfinished" />
+        <translation>移除别名</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="792" />
@@ -2233,23 +2234,23 @@
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="809" />
         <source>Review</source>
-        <translation type="unfinished" />
+        <translation>检查</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="810" />
         <source>Show the conflicting fields on the Shortcuts page.</source>
-        <translation type="unfinished" />
+        <translation>在快捷键页面显示冲突的字段。</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="817" />
         <location filename="../src/ui/preferencesdialog.cpp" line="1073" />
         <source>Restore All Defaults</source>
-        <translation type="unfinished" />
+        <translation>恢复所有默认值</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="818" />
         <source>Reset the typography, encoding, playback, workspace and shortcut settings. The theme, path aliases, export presets, indexed folders and favorites are kept.</source>
-        <translation type="unfinished" />
+        <translation>重置字体、编码、播放、工作区和快捷键设置。主题、路径别名、导出预设、索引文件夹和收藏会保留。</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="824" />
@@ -2259,37 +2260,37 @@
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="881" />
         <source>Row %1 needs a unique name and unique absolute roots, such as D:/Sounds and /media/Sounds.</source>
-        <translation type="unfinished" />
+        <translation>第 %1 行需要唯一名称和唯一的绝对根路径，例如 D:/Sounds 和 /media/Sounds。</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="941" />
         <source>For global recall, use Ctrl, Alt, or the system key with a letter, number, Space, or F1–F11.</source>
-        <translation type="unfinished" />
+        <translation>全局唤起请使用 Ctrl、Alt 或系统键配合字母、数字、空格或 F1–F11。</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="956" />
         <source>Shortcuts (%1)</source>
-        <translation type="unfinished" />
+        <translation>快捷键 (%1)</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="964" />
         <source>This command shares its key; change it or clear the field.</source>
-        <translation type="unfinished" />
+        <translation>此命令的按键与其他命令冲突；请更改或清空该字段。</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="1061" />
         <source>These settings could not be saved.</source>
-        <translation type="unfinished" />
+        <translation>这些设置无法保存。</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="1065" />
         <source>Applied.</source>
-        <translation type="unfinished" />
+        <translation>已应用。</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="1074" />
         <source>Reset the typography, encoding, playback, workspace and shortcut settings? Path aliases, export presets, indexed folders, favorites and the theme are kept.</source>
-        <translation type="unfinished" />
+        <translation>要重置字体、编码、播放、工作区和快捷键设置吗？路径别名、导出预设、索引文件夹、收藏和主题会保留。</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="1076" />
@@ -2299,63 +2300,63 @@
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="1168" />
         <source>WAV Export Preset</source>
-        <translation type="unfinished" />
+        <translation>WAV 导出预设</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="1171" />
         <source>16-bit PCM</source>
-        <translation type="unfinished" />
+        <translation>16 位 PCM</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="1172" />
         <source>24-bit PCM</source>
-        <translation type="unfinished" />
+        <translation>24 位 PCM</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="1173" />
         <source>32-bit float</source>
-        <translation type="unfinished" />
+        <translation>32 位浮点</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="1175" />
         <source>&amp;Encoding</source>
-        <translation type="unfinished" />
+        <translation>编码(&amp;E)</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="1178" />
         <location filename="../src/ui/preferencesdialog.cpp" line="1187" />
         <source>Same as source</source>
-        <translation type="unfinished" />
+        <translation>与源相同</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="1184" />
         <source>Sample &amp;rate</source>
-        <translation type="unfinished" />
+        <translation>采样率(&amp;R)</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="1191" />
         <source>&amp;Channels</source>
-        <translation type="unfinished" />
+        <translation>声道(&amp;C)</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="1192" />
         <source>Retain supported &amp;tags and cues</source>
-        <translation type="unfinished" />
+        <translation>保留受支持的标签和提示点(&amp;T)</translation>
     </message>
     <message>
         <location filename="../src/ui/shortcutconflicts.cpp" line="47" />
         <source>%1 uses a key reserved for navigation or selection.</source>
-        <translation type="unfinished" />
+        <translation>%1 使用了为导航或选择保留的按键。</translation>
     </message>
     <message>
         <location filename="../src/ui/shortcutconflicts.cpp" line="58" />
         <source>%1 is assigned to both %2 and %3.</source>
-        <translation type="unfinished" />
+        <translation>%1 同时分配给了 %2 和 %3。</translation>
     </message>
     <message>
         <location filename="../src/ui/shortcutconflicts.cpp" line="68" />
         <source>%1 is assigned to both global recall and %2.</source>
-        <translation type="unfinished" />
+        <translation>%1 同时分配给了全局唤起和 %2。</translation>
     </message>
     <message>
         <location filename="../src/ui/theme.cpp" line="276" />
@@ -2370,42 +2371,42 @@
     <message>
         <location filename="../src/ui/theme.cpp" line="285" />
         <source>Could not open the theme pack, or it exceeds 16 KiB.</source>
-        <translation type="unfinished" />
+        <translation>无法打开主题包，或主题包超过 16 KiB。</translation>
     </message>
     <message>
         <location filename="../src/ui/theme.cpp" line="354" />
         <source>Theme primary text must reach 4.5:1 on every surface.</source>
-        <translation type="unfinished" />
+        <translation>主题主文本在每个表面上的对比度须达到 4.5:1。</translation>
     </message>
     <message>
         <location filename="../src/ui/theme.cpp" line="356" />
         <source>Theme secondary text must reach 4.5:1 on every surface.</source>
-        <translation type="unfinished" />
+        <translation>主题次要文本在每个表面上的对比度须达到 4.5:1。</translation>
     </message>
     <message>
         <location filename="../src/ui/theme.cpp" line="358" />
         <source>Theme muted text must reach 4.5:1 on every surface.</source>
-        <translation type="unfinished" />
+        <translation>主题弱化文本在每个表面上的对比度须达到 4.5:1。</translation>
     </message>
     <message>
         <location filename="../src/ui/theme.cpp" line="360" />
         <source>Theme selected text must reach 4.5:1 on the selected background.</source>
-        <translation type="unfinished" />
+        <translation>主题选中文本在选中背景上的对比度须达到 4.5:1。</translation>
     </message>
     <message>
         <location filename="../src/ui/theme.cpp" line="363" />
         <source>Theme control outlines must reach 3:1 on every surface they frame.</source>
-        <translation type="unfinished" />
+        <translation>主题控件轮廓在其所框定的每个表面上的对比度须达到 3:1。</translation>
     </message>
     <message>
         <location filename="../src/ui/theme.cpp" line="374" />
         <source>A theme needs version 1 and a name of up to 80 characters.</source>
-        <translation type="unfinished" />
+        <translation>主题需要版本 1 和不超过 80 个字符的名称。</translation>
     </message>
     <message>
         <location filename="../src/ui/theme.cpp" line="384" />
         <source>Theme color %1 must use #RRGGBB.</source>
-        <translation type="unfinished" />
+        <translation>主题颜色 %1 必须使用 #RRGGBB 格式。</translation>
     </message>
     <message>
         <location filename="../src/ui/theme.cpp" line="477" />
@@ -2415,27 +2416,27 @@
     <message>
         <location filename="../src/ui/theme.cpp" line="499" />
         <source>Unknown theme identifier.</source>
-        <translation type="unfinished" />
+        <translation>未知的主题标识符。</translation>
     </message>
     <message>
         <location filename="../src/ui/theme.cpp" line="513" />
         <source>Could not create the theme directory.</source>
-        <translation type="unfinished" />
+        <translation>无法创建主题目录。</translation>
     </message>
     <message>
         <location filename="../src/ui/theme.cpp" line="518" />
         <source>Could not save the imported theme. %1</source>
-        <translation type="unfinished" />
+        <translation>无法保存导入的主题。%1</translation>
     </message>
     <message>
         <location filename="../src/audio/midisynth.cpp" line="145" />
         <source>This file is not a supported Standard MIDI File.</source>
-        <translation type="unfinished" />
+        <translation>此文件不是受支持的标准 MIDI 文件。</translation>
     </message>
     <message>
         <location filename="../src/audio/midisynth.cpp" line="150" />
         <source>Could not load the SoundFont %1. Choose a readable .sf2 on the Playback tab in Preferences.</source>
-        <translation type="unfinished" />
+        <translation>无法加载 SoundFont %1。请在首选项“播放”选项卡中选择可读取的 .sf2 文件。</translation>
     </message>
 </context>
 <context>
@@ -2623,7 +2624,7 @@
     <message>
         <location filename="../src/ui/activitystatus.cpp" line="25" />
         <source>Task progress</source>
-        <translation type="unfinished" />
+        <translation>任务进度</translation>
     </message>
 </context>
 <context>
@@ -2632,37 +2633,37 @@
         <location filename="../src/ui/batchdock.cpp" line="37" />
         <location filename="../src/ui/batchdock.cpp" line="283" />
         <source>Remove Batch Target</source>
-        <translation type="unfinished" />
+        <translation>移除批处理目标</translation>
     </message>
     <message>
         <location filename="../src/ui/batchdock.cpp" line="205" />
         <source>Batch Targets</source>
-        <translation type="unfinished" />
+        <translation>批处理目标</translation>
     </message>
     <message>
         <location filename="../src/ui/batchdock.cpp" line="216" />
         <source>Drop Targets</source>
-        <translation type="unfinished" />
+        <translation>拖放目标</translation>
     </message>
     <message>
         <location filename="../src/ui/batchdock.cpp" line="221" />
         <source>Batch drop targets</source>
-        <translation type="unfinished" />
+        <translation>批处理拖放目标</translation>
     </message>
     <message>
         <location filename="../src/ui/batchdock.cpp" line="228" />
         <source>No drop targets yet. Use Add… to choose a destination for exported clips.</source>
-        <translation type="unfinished" />
+        <translation>尚无拖放目标。使用“添加…”为导出的片段选择目标位置。</translation>
     </message>
     <message>
         <location filename="../src/ui/batchdock.cpp" line="232" />
         <source>Add…</source>
-        <translation type="unfinished" />
+        <translation>添加…</translation>
     </message>
     <message>
         <location filename="../src/ui/batchdock.cpp" line="233" />
         <source>Edit…</source>
-        <translation type="unfinished" />
+        <translation>编辑…</translation>
     </message>
     <message>
         <location filename="../src/ui/batchdock.cpp" line="234" />
@@ -2674,27 +2675,27 @@
     <message>
         <location filename="../src/ui/batchdock.cpp" line="238" />
         <source>&amp;Queue</source>
-        <translation type="unfinished" />
+        <translation>队列(&amp;Q)</translation>
     </message>
     <message>
         <location filename="../src/ui/batchdock.cpp" line="241" />
         <source>Batch queue</source>
-        <translation type="unfinished" />
+        <translation>批处理队列</translation>
     </message>
     <message>
         <location filename="../src/ui/batchdock.cpp" line="248" />
         <source>Nothing queued yet. Drop files on a target to start a batch.</source>
-        <translation type="unfinished" />
+        <translation>队列为空。将文件拖到目标上即可开始批处理。</translation>
     </message>
     <message>
         <location filename="../src/ui/batchdock.cpp" line="254" />
         <source>Batch progress</source>
-        <translation type="unfinished" />
+        <translation>批处理进度</translation>
     </message>
     <message>
         <location filename="../src/ui/batchdock.cpp" line="259" />
         <source>Run / Retry</source>
-        <translation type="unfinished" />
+        <translation>运行 / 重试</translation>
     </message>
     <message>
         <location filename="../src/ui/batchdock.cpp" line="260" />
@@ -2704,39 +2705,39 @@
     <message>
         <location filename="../src/ui/batchdock.cpp" line="262" />
         <source>Remove the selected job, or cancel it while the queue runs</source>
-        <translation type="unfinished" />
+        <translation>移除所选任务，或在队列运行时取消它</translation>
     </message>
     <message>
         <location filename="../src/ui/batchdock.cpp" line="263" />
         <source>Clear Done</source>
-        <translation type="unfinished" />
+        <translation>清除已完成</translation>
     </message>
     <message>
         <location filename="../src/ui/batchdock.cpp" line="284" />
         <source>Remove the “%1” target? Its settings will be discarded. You can undo this with Edit → Undo.</source>
-        <translation type="unfinished" />
+        <translation>要移除“%1”目标吗？其设置将被丢弃。可通过 编辑 → 撤销 恢复。</translation>
     </message>
     <message>
         <location filename="../src/ui/batchdock.cpp" line="303" />
         <source>Pausing batch work…</source>
-        <translation type="unfinished" />
+        <translation>正在暂停批处理…</translation>
     </message>
     <message>
         <location filename="../src/ui/batchdock.cpp" line="365" />
         <source>Move to Batch Target</source>
-        <translation type="unfinished" />
+        <translation>移动到批处理目标</translation>
     </message>
     <message>
         <location filename="../src/ui/batchdock.cpp" line="366" />
         <source>Send to %1 and move verified originals to the system Trash?</source>
-        <translation type="unfinished" />
+        <translation>要发送到 %1 并将校验通过的原文件移入系统回收站吗？</translation>
     </message>
     <message>
         <location filename="../src/ui/batchdock.cpp" line="406" />
         <location filename="../src/ui/batchdock.cpp" line="419" />
         <location filename="../src/ui/batchdock.cpp" line="431" />
         <source>Could not save Batch Targets.</source>
-        <translation type="unfinished" />
+        <translation>无法保存批处理目标。</translation>
     </message>
     <message>
         <location filename="../src/ui/batchdock.cpp" line="466" />
@@ -2746,47 +2747,47 @@
     <message>
         <location filename="../src/ui/batchdock.cpp" line="488" />
         <source>Canceling %1…</source>
-        <translation type="unfinished" />
+        <translation>正在取消 %1…</translation>
     </message>
     <message>
         <location filename="../src/ui/batchdock.cpp" line="493" />
         <source>Remove Batch Job</source>
-        <translation type="unfinished" />
+        <translation>移除批处理任务</translation>
     </message>
     <message>
         <location filename="../src/ui/batchdock.cpp" line="494" />
         <source>Remove “%1” from the queue? Its saved progress will be discarded.</source>
-        <translation type="unfinished" />
+        <translation>要从队列中移除“%1”吗？其已保存的进度将被丢弃。</translation>
     </message>
     <message>
         <location filename="../src/ui/batchdock.cpp" line="517" />
         <source>Processing queued files…</source>
-        <translation type="unfinished" />
+        <translation>正在处理排队的文件…</translation>
     </message>
     <message>
         <location filename="../src/ui/batchdock.cpp" line="533" />
         <source>Waiting</source>
-        <translation type="unfinished" />
+        <translation>等待中</translation>
     </message>
     <message>
         <location filename="../src/ui/batchdock.cpp" line="534" />
         <source>Done</source>
-        <translation type="unfinished" />
+        <translation>已完成</translation>
     </message>
     <message>
         <location filename="../src/ui/batchdock.cpp" line="535" />
         <source>Interrupted</source>
-        <translation type="unfinished" />
+        <translation>已中断</translation>
     </message>
     <message>
         <location filename="../src/ui/batchdock.cpp" line="536" />
         <source>Failed</source>
-        <translation type="unfinished" />
+        <translation>失败</translation>
     </message>
     <message>
         <location filename="../src/ui/batchdock.cpp" line="540" />
         <source>%1 · %2 · %3/%4</source>
-        <translation type="unfinished" />
+        <translation>%1 · %2 · %3/%4</translation>
     </message>
 </context>
 <context>
@@ -2795,17 +2796,17 @@
         <location filename="../src/ui/mainwindow.cpp" line="726" />
         <location filename="../src/ui/mainwindow.cpp" line="732" />
         <source>Folder path</source>
-        <translation type="unfinished" />
+        <translation>文件夹路径</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="931" />
         <source>Edit Path</source>
-        <translation type="unfinished" />
+        <translation>编辑路径</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="932" />
         <source>Copy Path</source>
-        <translation type="unfinished" />
+        <translation>复制路径</translation>
     </message>
 </context>
 <context>
@@ -2813,7 +2814,7 @@
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="504" />
         <source>Drag to resize the visualization · double-click to reset</source>
-        <translation type="unfinished" />
+        <translation>拖动可调整可视化区域大小 · 双击重置</translation>
     </message>
 </context>
 <context>
@@ -2821,12 +2822,12 @@
     <message>
         <location filename="../src/ui/channelmeter.cpp" line="40" />
         <source>Channel levels</source>
-        <translation type="unfinished" />
+        <translation>声道电平</translation>
     </message>
     <message>
         <location filename="../src/ui/channelmeter.cpp" line="41" />
         <source>Peak channel meter · Click to reset peak hold and clip indicator</source>
-        <translation type="unfinished" />
+        <translation>峰值声道表 · 点击可重置峰值保持和削波指示</translation>
     </message>
 </context>
 <context>
@@ -2834,42 +2835,42 @@
     <message>
         <location filename="../src/ui/columnmanagerdialog.cpp" line="19" />
         <source>Columns</source>
-        <translation type="unfinished" />
+        <translation>列</translation>
     </message>
     <message>
         <location filename="../src/ui/columnmanagerdialog.cpp" line="24" />
         <source>Search columns or groups</source>
-        <translation type="unfinished" />
+        <translation>搜索列或分组</translation>
     </message>
     <message>
         <location filename="../src/ui/columnmanagerdialog.cpp" line="26" />
         <source>Search columns</source>
-        <translation type="unfinished" />
+        <translation>搜索列</translation>
     </message>
     <message>
         <location filename="../src/ui/columnmanagerdialog.cpp" line="31" />
         <source>Column</source>
-        <translation type="unfinished" />
+        <translation>列</translation>
     </message>
     <message>
         <location filename="../src/ui/columnmanagerdialog.cpp" line="31" />
         <source>Group</source>
-        <translation type="unfinished" />
+        <translation>分组</translation>
     </message>
     <message>
         <location filename="../src/ui/columnmanagerdialog.cpp" line="35" />
         <source>File table columns</source>
-        <translation type="unfinished" />
+        <translation>文件表格列</translation>
     </message>
     <message>
         <location filename="../src/ui/columnmanagerdialog.cpp" line="52" />
         <source>Show All</source>
-        <translation type="unfinished" />
+        <translation>全部显示</translation>
     </message>
     <message>
         <location filename="../src/ui/columnmanagerdialog.cpp" line="53" />
         <source>Hide All</source>
-        <translation type="unfinished" />
+        <translation>全部隐藏</translation>
     </message>
     <message>
         <location filename="../src/ui/columnmanagerdialog.cpp" line="60" />
@@ -2879,7 +2880,7 @@
     <message>
         <location filename="../src/ui/columnmanagerdialog.cpp" line="94" />
         <source>%1 of %2 columns visible</source>
-        <translation type="unfinished" />
+        <translation>可见 %1/%2 列</translation>
     </message>
 </context>
 <context>
@@ -2960,7 +2961,7 @@
         <location filename="../src/ui/diagnosticsdialog.cpp" line="133" />
         <location filename="../src/ui/diagnosticsdialog.cpp" line="140" />
         <source>Could not write %1.</source>
-        <translation type="unfinished" />
+        <translation>无法写入 %1。</translation>
     </message>
 </context>
 <context>
@@ -2973,12 +2974,12 @@
     <message>
         <location filename="../src/ui/docktitlebar.cpp" line="73" />
         <source>Dock into the main window</source>
-        <translation type="unfinished" />
+        <translation>停靠到主窗口</translation>
     </message>
     <message>
         <location filename="../src/ui/docktitlebar.cpp" line="73" />
         <source>Float in a separate window</source>
-        <translation type="unfinished" />
+        <translation>浮动为独立窗口</translation>
     </message>
 </context>
 <context>
@@ -2986,116 +2987,116 @@
     <message>
         <location filename="../src/ui/contenteditdialog.cpp" line="53" />
         <source>Edit Embedded Metadata</source>
-        <translation type="unfinished" />
+        <translation>编辑内嵌元数据</translation>
     </message>
     <message numerus="yes">
         <location filename="../src/ui/contenteditdialog.cpp" line="61" />
         <source>Editing %n file(s).</source>
-        <translation type="unfinished">
-            <numerusform />
+        <translation>
+            <numerusform>正在编辑 %n 个文件。</numerusform>
         </translation>
     </message>
     <message>
         <location filename="../src/ui/contenteditdialog.cpp" line="63" />
         <source>Each format is edited on its own tab.</source>
-        <translation type="unfinished" />
+        <translation>每种格式在各自的选项卡中编辑。</translation>
     </message>
     <message numerus="yes">
         <location filename="../src/ui/contenteditdialog.cpp" line="65" />
         <source>%n selected file(s) cannot store embedded tags and will be skipped.</source>
-        <translation type="unfinished">
-            <numerusform />
+        <translation>
+            <numerusform>%n 个所选文件无法存储内嵌标签，将被跳过。</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <location filename="../src/ui/contenteditdialog.cpp" line="77" />
         <source>%1 · %n file(s)</source>
-        <translation type="unfinished">
-            <numerusform />
+        <translation>
+            <numerusform>%1 · %n 个文件</numerusform>
         </translation>
     </message>
     <message>
         <location filename="../src/ui/contenteditdialog.cpp" line="84" />
         <source>Keep an original backup beside each file</source>
-        <translation type="unfinished" />
+        <translation>在每个文件旁保留原始备份</translation>
     </message>
     <message>
         <location filename="../src/ui/contenteditdialog.cpp" line="111" />
         <source>Clear the selected field</source>
-        <translation type="unfinished" />
+        <translation>清空所选字段</translation>
     </message>
     <message>
         <location filename="../src/ui/contenteditdialog.cpp" line="112" />
         <source>Field</source>
-        <translation type="unfinished" />
+        <translation>字段</translation>
     </message>
     <message>
         <location filename="../src/ui/contenteditdialog.cpp" line="113" />
         <source>Value</source>
-        <translation type="unfinished" />
+        <translation>值</translation>
     </message>
     <message numerus="yes">
         <location filename="../src/ui/contenteditdialog.cpp" line="219" />
         <source>The field will be cleared in %n selected file(s).</source>
-        <translation type="unfinished">
-            <numerusform />
+        <translation>
+            <numerusform>将在 %n 个所选文件中清空该字段。</numerusform>
         </translation>
     </message>
     <message>
         <location filename="../src/ui/contenteditdialog.cpp" line="229" />
         <source>Reading current values…</source>
-        <translation type="unfinished" />
+        <translation>正在读取当前值…</translation>
     </message>
     <message>
         <location filename="../src/ui/contenteditdialog.cpp" line="238" />
         <source>Current values are not shown for this many files</source>
-        <translation type="unfinished" />
+        <translation>文件数量过多，不显示当前值</translation>
     </message>
     <message>
         <location filename="../src/ui/contenteditdialog.cpp" line="239" />
         <source>Enter a value to replace whatever each file carries.</source>
-        <translation type="unfinished" />
+        <translation>输入值以替换各文件现有的内容。</translation>
     </message>
     <message numerus="yes">
         <location filename="../src/ui/contenteditdialog.cpp" line="244" />
         <source> Based on the first %n file(s).</source>
-        <translation type="unfinished">
-            <numerusform />
+        <translation>
+            <numerusform> 基于前 %n 个文件。</numerusform>
         </translation>
     </message>
     <message>
         <location filename="../src/ui/contenteditdialog.cpp" line="247" />
         <source>Values differ — enter a value to replace them all</source>
-        <translation type="unfinished" />
+        <translation>值不一致 — 输入值以全部替换</translation>
     </message>
     <message numerus="yes">
         <location filename="../src/ui/contenteditdialog.cpp" line="248" />
         <source>The field holds %n different value(s) across %1 file(s).</source>
-        <translation type="unfinished">
-            <numerusform />
+        <translation>
+            <numerusform>该字段在 %1 个文件中有 %n 个不同的值。</numerusform>
         </translation>
     </message>
     <message>
         <location filename="../src/ui/contenteditdialog.cpp" line="252" />
         <source>The field is empty in every selected file</source>
-        <translation type="unfinished" />
+        <translation>该字段在所有所选文件中均为空</translation>
     </message>
     <message numerus="yes">
         <location filename="../src/ui/contenteditdialog.cpp" line="253" />
         <source>Empty in all %n file(s).</source>
-        <translation type="unfinished">
-            <numerusform />
+        <translation>
+            <numerusform>在所有 %n 个文件中均为空。</numerusform>
         </translation>
     </message>
     <message>
         <location filename="../src/ui/contenteditdialog.cpp" line="256" />
         <source>The same value in every selected file.</source>
-        <translation type="unfinished" />
+        <translation>所有所选文件中的值相同。</translation>
     </message>
     <message>
         <location filename="../src/ui/contenteditdialog.cpp" line="303" />
         <source>Change a value or tick “Clear the selected field” to save.</source>
-        <translation type="unfinished" />
+        <translation>更改值或勾选“清空所选字段”以保存。</translation>
     </message>
 </context>
 <context>
@@ -3103,12 +3104,12 @@
     <message>
         <location filename="../src/ui/errorbanner.cpp" line="31" />
         <source>Dismiss Error</source>
-        <translation type="unfinished" />
+        <translation>关闭错误</translation>
     </message>
     <message>
         <location filename="../src/ui/errorbanner.cpp" line="32" />
         <source>Dismiss</source>
-        <translation type="unfinished" />
+        <translation>关闭</translation>
     </message>
 </context>
 <context>
@@ -3117,17 +3118,18 @@
         <location filename="../src/ui/filemodel.cpp" line="159" />
         <source>Offline
 %1</source>
-        <translation type="unfinished" />
+        <translation>离线
+%1</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="291" />
         <source>File name</source>
-        <translation type="unfinished" />
+        <translation>文件名</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="293" />
         <source>Parent</source>
-        <translation type="unfinished" />
+        <translation>父文件夹</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="295" />
@@ -3137,37 +3139,37 @@
     <message>
         <location filename="../src/ui/filemodel.cpp" line="297" />
         <source>Modified</source>
-        <translation type="unfinished" />
+        <translation>修改时间</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="299" />
         <source>Extension</source>
-        <translation type="unfinished" />
+        <translation>扩展名</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="301" />
         <source>Full Path</source>
-        <translation type="unfinished" />
+        <translation>完整路径</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="303" />
         <source>Duration (s)</source>
-        <translation type="unfinished" />
+        <translation>时长（秒）</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="305" />
         <source>Sample Rate (Hz)</source>
-        <translation type="unfinished" />
+        <translation>采样率 (Hz)</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="307" />
         <source>Channels</source>
-        <translation type="unfinished" />
+        <translation>声道</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="309" />
         <source>Description</source>
-        <translation type="unfinished" />
+        <translation>描述</translation>
     </message>
 </context>
 <context>
@@ -3175,27 +3177,27 @@
     <message>
         <location filename="../src/ui/gainbar.cpp" line="113" />
         <source>Playback gain</source>
-        <translation type="unfinished" />
+        <translation>播放增益</translation>
     </message>
     <message>
         <location filename="../src/ui/gainbar.cpp" line="114" />
         <source>Gain from −60 to +12 dB. 0 dB is unity.</source>
-        <translation type="unfinished" />
+        <translation>增益范围 −60 至 +12 dB。0 dB 为原始电平。</translation>
     </message>
     <message>
         <location filename="../src/ui/gainbar.cpp" line="115" />
         <source>Playback gain · Click or drag to set · Middle-click resets to 0 dB · Right-click to type a value</source>
-        <translation type="unfinished" />
+        <translation>播放增益 · 单击或拖动设置 · 中键重置为 0 dB · 右键输入数值</translation>
     </message>
     <message>
         <location filename="../src/ui/gainbar.cpp" line="212" />
         <source>Playback Gain</source>
-        <translation type="unfinished" />
+        <translation>播放增益</translation>
     </message>
     <message>
         <location filename="../src/ui/gainbar.cpp" line="212" />
         <source>Gain (dB):</source>
-        <translation type="unfinished" />
+        <translation>增益 (dB)：</translation>
     </message>
 </context>
 <context>
@@ -3213,418 +3215,418 @@
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="187" />
         <source>Keys</source>
-        <translation type="unfinished" />
+        <translation>按键</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="188" />
         <source>Browsing</source>
-        <translation type="unfinished" />
+        <translation>浏览</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="189" />
         <source>Marks</source>
-        <translation type="unfinished" />
+        <translation>标记</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="190" />
         <source>Search</source>
-        <translation type="unfinished" />
+        <translation>搜索</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="224" />
         <source>Every command that answers to a key, with the chords it uses now. A command left without a key, and the keys themselves, are changed in Preferences → Shortcuts; this page follows those choices. The mouse and table gestures are on the Waveform and Browsing tabs.</source>
-        <translation type="unfinished" />
+        <translation>列出所有可通过按键触发的命令及其当前组合键。未分配按键的命令和按键本身可在 首选项 → 快捷键 中更改；本页会跟随这些设置。鼠标和表格手势见“波形”和“浏览”选项卡。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="231" />
         <source>Commands</source>
-        <translation type="unfinished" />
+        <translation>命令</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="258" />
         <source>Moving through the file</source>
-        <translation type="unfinished" />
+        <translation>在文件中移动</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="259" />
         <source>Wheel</source>
-        <translation type="unfinished" />
+        <translation>滚轮</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="259" />
         <source>Zoom the time axis around the pointer.</source>
-        <translation type="unfinished" />
+        <translation>以指针为中心缩放时间轴。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="260" />
         <source>Shift+scroll</source>
-        <translation type="unfinished" />
+        <translation>Shift+滚轮</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="260" />
         <source>Pan the view. A trackpad's horizontal axis pans without Shift.</source>
-        <translation type="unfinished" />
+        <translation>平移视图。触控板的水平轴无需 Shift 即可平移。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="261" />
         <source>Middle-drag</source>
-        <translation type="unfinished" />
+        <translation>中键拖动</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="261" />
         <source>Zoom the amplitude axis: drag up to magnify, down to flatten.</source>
-        <translation type="unfinished" />
+        <translation>缩放幅度轴：向上拖动放大，向下拖动压平。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="262" />
         <source>Ctrl+0</source>
-        <translation type="unfinished" />
+        <translation>Ctrl+0</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="262" />
         <source>Reset the zoom to the whole file.</source>
-        <translation type="unfinished" />
+        <translation>将缩放重置为整个文件。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="263" />
         <source>Overview rail</source>
-        <translation type="unfinished" />
+        <translation>概览轨</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="263" />
         <source>While zoomed in, drag the window on the rail along the bottom edge to move through the file.</source>
-        <translation type="unfinished" />
+        <translation>放大后，沿底边拖动概览轨上的窗口可在文件中移动。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="265" />
         <source>Alt+Left / Alt+Right</source>
-        <translation type="unfinished" />
+        <translation>Alt+左 / Alt+右</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="265" />
         <source>Jump to the previous or next embedded cue or marker.</source>
-        <translation type="unfinished" />
+        <translation>跳转到上一个或下一个内嵌提示点或标记。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="266" />
         <source>Selecting a range</source>
-        <translation type="unfinished" />
+        <translation>选择范围</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="267" />
         <source>Shift+drag</source>
-        <translation type="unfinished" />
+        <translation>Shift+拖动</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="267" />
         <source>Mark a range across the lanes. A plain drag seeks instead.</source>
-        <translation type="unfinished" />
+        <translation>在声道间标记范围。直接拖动则为定位。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="268" />
         <source>Drag an edge</source>
-        <translation type="unfinished" />
+        <translation>拖动边缘</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="268" />
         <source>Trim the marked range. Its bounds, length and frame count follow in the chip at the bottom-left.</source>
-        <translation type="unfinished" />
+        <translation>修剪已标记的范围。其边界、长度和帧数显示在左下角的标签中。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="270" />
         <location filename="../src/ui/helpdialog.cpp" line="312" />
         <source>Shift+right-click</source>
-        <translation type="unfinished" />
+        <translation>Shift+右键单击</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="270" />
         <source>Clear the range.</source>
-        <translation type="unfinished" />
+        <translation>清除范围。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="271" />
         <source>Shift+Space</source>
-        <translation type="unfinished" />
+        <translation>Shift+空格</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="271" />
         <source>Audition the range once, without looping.</source>
-        <translation type="unfinished" />
+        <translation>试听范围一次，不循环。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="272" />
         <source>Selection menu</source>
-        <translation type="unfinished" />
+        <translation>选区菜单</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="272" />
         <source>Restore Previous Selection brings the range back after a clear.</source>
-        <translation type="unfinished" />
+        <translation>“恢复上一个选区”可在清除后恢复范围。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="273" />
         <source>Temporary slices</source>
-        <translation type="unfinished" />
+        <translation>临时切片</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="274" />
         <source>Alt+click</source>
-        <translation type="unfinished" />
+        <translation>Alt+单击</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="274" />
         <source>Add a cut point at the pointer.</source>
-        <translation type="unfinished" />
+        <translation>在指针处添加剪切点。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="275" />
         <source>Drag a cut line</source>
-        <translation type="unfinished" />
+        <translation>拖动剪切线</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="275" />
         <source>Move it.</source>
-        <translation type="unfinished" />
+        <translation>移动它。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="276" />
         <source>Right-click the line, or Delete</source>
-        <translation type="unfinished" />
+        <translation>右键单击该线，或按 Delete</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="276" />
         <source>Remove that cut and leave the rest in place.</source>
-        <translation type="unfinished" />
+        <translation>移除该剪切，保留其余部分。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="277" />
         <source>Ctrl+Z</source>
-        <translation type="unfinished" />
+        <translation>Ctrl+Z</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="277" />
         <source>Undo any slice edit.</source>
-        <translation type="unfinished" />
+        <translation>撤销任意切片编辑。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="278" />
         <source>Loop region</source>
-        <translation type="unfinished" />
+        <translation>循环区域</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="279" />
         <source>A and B</source>
-        <translation type="unfinished" />
+        <translation>A 和 B</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="279" />
         <source>Set the loop start and end at the playhead. Each chip can then be dragged on its own.</source>
-        <translation type="unfinished" />
+        <translation>在播放头处设置循环起点和终点。之后可分别拖动各自的标签。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="281" />
         <source>Drag the A or B chip</source>
-        <translation type="unfinished" />
+        <translation>拖动 A 或 B 标签</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="281" />
         <source>Move that boundary without moving the other point.</source>
-        <translation type="unfinished" />
+        <translation>移动该边界而不影响另一个点。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="282" />
         <source>Selection → Clear Loop Region</source>
-        <translation type="unfinished" />
+        <translation>选区 → 清除循环区域</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="282" />
         <source>Remove both points.</source>
-        <translation type="unfinished" />
+        <translation>移除两个点。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="283" />
         <source>Extracting audio</source>
-        <translation type="unfinished" />
+        <translation>提取音频</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="284" />
         <source>Drag the handle at the selection's lower-right corner</source>
-        <translation type="unfinished" />
+        <translation>拖动选区右下角的手柄</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="285" />
         <source>Render the range to WAV and drop it on another application.</source>
-        <translation type="unfinished" />
+        <translation>将范围渲染为 WAV 并拖放到其他应用。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="286" />
         <source>Ctrl+Shift+E</source>
-        <translation type="unfinished" />
+        <translation>Ctrl+Shift+E</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="286" />
         <source>Quick Crop to a new file; Quick Crop to Folder… chooses where it lands.</source>
-        <translation type="unfinished" />
+        <translation>“快速裁剪”生成新文件；“快速裁剪到文件夹…”可选择保存位置。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="287" />
         <source>Selection → Export All Slices</source>
-        <translation type="unfinished" />
+        <translation>选区 → 导出所有切片</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="287" />
         <source>Write one WAV per slice next to the source file.</source>
-        <translation type="unfinished" />
+        <translation>在源文件旁为每个切片写入一个 WAV。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="306" />
         <source>The file table</source>
-        <translation type="unfinished" />
+        <translation>文件表格</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="307" />
         <source>Click a row</source>
-        <translation type="unfinished" />
+        <translation>单击某行</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="307" />
         <source>Audition it.</source>
-        <translation type="unfinished" />
+        <translation>试听该文件。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="308" />
         <source>Ctrl+click</source>
-        <translation type="unfinished" />
+        <translation>Ctrl+单击</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="308" />
         <source>Change the selection without auditioning.</source>
-        <translation type="unfinished" />
+        <translation>更改选择而不试听。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="309" />
         <source>Double-click</source>
-        <translation type="unfinished" />
+        <translation>双击</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="309" />
         <source>Restart or start playback. Playback → Double-click to Audition swaps the two mouse behaviours.</source>
-        <translation type="unfinished" />
+        <translation>重新开始或开始播放。播放 → 双击试听 可交换这两种鼠标行为。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="311" />
         <source>Right-click</source>
-        <translation type="unfinished" />
+        <translation>右键单击</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="311" />
         <source>Somium's actions for the row.</source>
-        <translation type="unfinished" />
+        <translation>Somium 针对该行的操作。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="312" />
         <source>The desktop file manager's own menu for the file, with Open With and the system operations.</source>
-        <translation type="unfinished" />
+        <translation>桌面文件管理器为该文件提供的菜单，包含“打开方式”和系统操作。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="314" />
         <source>F2 / Delete</source>
-        <translation type="unfinished" />
+        <translation>F2 / Delete</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="314" />
         <source>Rename the file, or move it to the system Trash.</source>
-        <translation type="unfinished" />
+        <translation>重命名文件，或将其移入系统回收站。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="315" />
         <source>Ctrl+C / Ctrl+V</source>
-        <translation type="unfinished" />
+        <translation>Ctrl+C / Ctrl+V</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="315" />
         <source>Copy and paste files; a paste runs through Batch Targets.</source>
-        <translation type="unfinished" />
+        <translation>复制和粘贴文件；粘贴会经由批处理目标执行。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="316" />
         <source>Drag rows</source>
-        <translation type="unfinished" />
+        <translation>拖动行</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="316" />
         <source>Drop them on a Batch Target to copy or convert them.</source>
-        <translation type="unfinished" />
+        <translation>将其拖到批处理目标上以复制或转换。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="317" />
         <source>Down in the filter field</source>
-        <translation type="unfinished" />
+        <translation>在筛选字段中按向下键</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="317" />
         <source>Audition the first match. Arrows walk the matches and Tab returns to the field.</source>
-        <translation type="unfinished" />
+        <translation>试听第一个匹配项。方向键遍历匹配项，Tab 返回字段。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="319" />
         <source>Reading the folder</source>
-        <translation type="unfinished" />
+        <translation>读取文件夹</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="320" />
         <source>Include subfolders</source>
-        <translation type="unfinished" />
+        <translation>包含子文件夹</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="320" />
         <source>Flattens the tree into one list.</source>
-        <translation type="unfinished" />
+        <translation>将目录树展平为单一列表。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="321" />
         <source>F5 / Shift+F5 / Ctrl+F5</source>
-        <translation type="unfinished" />
+        <translation>F5 / Shift+F5 / Ctrl+F5</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="321" />
         <source>Refresh the folder, re-read the selected tags, or rescan folder and metadata together.</source>
-        <translation type="unfinished" />
+        <translation>刷新文件夹、重新读取所选标签，或同时重新扫描文件夹和元数据。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="323" />
         <source>Status bar scan mode</source>
-        <translation type="unfinished" />
+        <translation>状态栏扫描模式</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="323" />
         <source>Chooses what a folder read parses; the three modes are described below.</source>
-        <translation type="unfinished" />
+        <translation>选择读取文件夹时解析的内容；三种模式见下文。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="325" />
         <source>Folder scan modes</source>
-        <translation type="unfinished" />
+        <translation>文件夹扫描模式</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="325" />
         <source>The status-bar button names the current mode; its menu also pauses or throttles background scans.</source>
-        <translation type="unfinished" />
+        <translation>状态栏按钮显示当前模式；其菜单还可暂停或限制后台扫描。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="330" />
         <source>Columns</source>
-        <translation type="unfinished" />
+        <translation>列</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="331" />
         <source>Right-click a column header</source>
-        <translation type="unfinished" />
+        <translation>右键单击列标题</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="331" />
         <source>Show or hide columns by group, apply a preset, or open Manage Columns… to search every field.</source>
-        <translation type="unfinished" />
+        <translation>按分组显示或隐藏列、应用预设，或打开“管理列…”搜索所有字段。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="333" />
@@ -3634,242 +3636,242 @@
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="333" />
         <source>Returns the six-column folder layout.</source>
-        <translation type="unfinished" />
+        <translation>恢复六列的文件夹布局。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="362" />
         <source>The shape is the channel count</source>
-        <translation type="unfinished" />
+        <translation>形状表示声道数</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="363" />
         <source>Every file name is preceded by a mark. Its silhouette says how many channels the file carries, so a stem bundle reads differently from a stereo file at a glance.</source>
-        <translation type="unfinished" />
+        <translation>每个文件名前都有一个标记。其轮廓表示文件的声道数，因此分轨合集与立体声文件一眼即可区分。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="374" />
         <source>The pattern is the media family</source>
-        <translation type="unfinished" />
+        <translation>图案表示媒体类别</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="375" />
         <source>The fill pattern separates the families that a reader who cannot separate the hues would otherwise have to guess from colour alone.</source>
-        <translation type="unfinished" />
+        <translation>填充图案用于区分不同类别，让无法分辨色调的读者不必仅凭颜色猜测。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="386" />
         <source>The colour repeats the family</source>
-        <translation type="unfinished" />
+        <translation>颜色重复表示类别</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="387" />
         <source>The hue is the same for every file of a family, but it never carries a fact on its own: the pattern already states it, and a dimmed or offline row drops the colour entirely.</source>
-        <translation type="unfinished" />
+        <translation>同一类别的所有文件色调相同，但颜色从不单独承载信息：图案已经说明了类别，压暗或离线的行会完全去掉颜色。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="396" />
         <source>Fields</source>
-        <translation type="unfinished" />
+        <translation>字段</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="397" />
         <source>Filter searches the folder on screen; Global (Ctrl+K) searches every indexed folder. Both read the same query. Type a field name, or press Ctrl+Space inside the field for the whole list.</source>
-        <translation type="unfinished" />
+        <translation>“筛选”搜索当前文件夹；“全局”(Ctrl+K) 搜索所有索引文件夹。两者读取同一查询。输入字段名，或在字段内按 Ctrl+空格查看完整列表。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="412" />
         <source>A term, a phrase, an exclusion</source>
-        <translation type="unfinished" />
+        <translation>词、短语、排除</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="425" />
         <source>Patterns</source>
-        <translation type="unfinished" />
+        <translation>模式</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="426" />
         <source>A wildcard or a regular expression replaces the plain substring test, so one term can describe a whole family of names. Both ignore case and match anywhere in the value; the table above has the shapes, and these are the rules behind them.</source>
-        <translation type="unfinished" />
+        <translation>通配符或正则表达式会替代普通子串匹配，因此一个词可以描述一整类名称。两者均不区分大小写，并匹配值中的任意位置；上表列出了形式，以下为其规则。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="429" />
         <source>/^laser/</source>
-        <translation type="unfinished" />
+        <translation>/^laser/</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="429" />
         <source>Add ^ and $ to pin the match to the start or the end of the value.</source>
-        <translation type="unfinished" />
+        <translation>添加 ^ 和 $ 可将匹配固定到值的开头或结尾。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="430" />
         <source>\/</source>
-        <translation type="unfinished" />
+        <translation>\/</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="430" />
         <source>A slash inside a pattern is written \/, and the closing slash needs a space, a bracket or the end of the query after it.</source>
-        <translation type="unfinished" />
+        <translation>模式内的斜杠写作 \/，结尾斜杠之后需为空格、括号或查询结尾。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="432" />
         <source>length</source>
-        <translation type="unfinished" />
+        <translation>长度</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="432" />
         <source>Keep patterns to 256 characters or fewer; the matcher also caps its own backtracking so one pattern cannot stall a scan.</source>
-        <translation type="unfinished" />
+        <translation>模式请保持在 256 个字符以内；匹配器也会限制自身的回溯，避免单个模式拖慢扫描。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="434" />
         <source>Near misses</source>
-        <translation type="unfinished" />
+        <translation>近似匹配</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="435" />
         <source>A fuzzy term finds what a typo or a different spelling would otherwise hide.</source>
-        <translation type="unfinished" />
+        <translation>模糊词可以找到因拼写错误或不同写法而原本被隐藏的内容。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="436" />
         <source>distance</source>
-        <translation type="unfinished" />
+        <translation>距离</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="436" />
         <source>One edit: a missing, an extra or a substituted letter, measured on whole words rather than on the raw string.</source>
-        <translation type="unfinished" />
+        <translation>一次编辑：缺失、多余或替换一个字母，按完整单词而非原始字符串计算。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="438" />
         <source>count</source>
-        <translation type="unfinished" />
+        <translation>数量</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="438" />
         <source>3 to 64 characters; shorter terms are rejected so a stray tilde cannot match half the folder.</source>
-        <translation type="unfinished" />
+        <translation>3 至 64 个字符；更短的词会被拒绝，以免一个误输的波浪号匹配半个文件夹。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="440" />
         <source>Numbers, comparisons and ranges</source>
-        <translation type="unfinished" />
+        <translation>数字、比较与范围</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="441" />
         <source>Six fields compare numbers instead of text: hz, bits, ch, dur, size and bpm.</source>
-        <translation type="unfinished" />
+        <translation>六个字段按数字而非文本比较：hz、bits、ch、dur、size 和 bpm。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="442" />
         <source>ch:2</source>
-        <translation type="unfinished" />
+        <translation>ch:2</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="442" />
         <source>A plain number means exactly that value; hz:48000 is the same as hz:&gt;=48000 hz:&lt;=48000.</source>
-        <translation type="unfinished" />
+        <translation>纯数字表示精确值；hz:48000 等同于 hz:&gt;=48000 hz:&lt;=48000。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="443" />
         <source>dur:1s..5s</source>
-        <translation type="unfinished" />
+        <translation>dur:1s..5s</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="443" />
         <source>Two values around .. are an inclusive range; either side may carry its own unit, so dur:1s..5000ms works.</source>
-        <translation type="unfinished" />
+        <translation>.. 两侧的值构成闭区间；两端可各自带单位，因此 dur:1s..5000ms 有效。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="445" />
         <source>hz · bits · ch · bpm</source>
-        <translation type="unfinished" />
+        <translation>hz · bits · ch · bpm</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="445" />
         <source>hz takes khz. bits, ch and bpm take a plain number.</source>
-        <translation type="unfinished" />
+        <translation>hz 可使用 khz。bits、ch 和 bpm 使用纯数字。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="446" />
         <source>dur</source>
-        <translation type="unfinished" />
+        <translation>dur</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="446" />
         <source>Seconds by default, so dur:5 is five seconds; add ms or min for the other units.</source>
-        <translation type="unfinished" />
+        <translation>默认单位为秒，因此 dur:5 表示 5 秒；可使用 ms 或 min 指定其他单位。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="447" />
         <source>size</source>
-        <translation type="unfinished" />
+        <translation>size</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="447" />
         <source>Bytes by default; kb/mb/gb count 1000s, kib/mib/gib count 1024s, and a bare b is the same as nothing.</source>
-        <translation type="unfinished" />
+        <translation>默认单位为字节；kb/mb/gb 按 1000 进制，kib/mib/gib 按 1024 进制，单独写 b 与不写相同。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="452" />
         <source>Where the words come from</source>
-        <translation type="unfinished" />
+        <translation>词语的来源</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="453" />
         <source>Bare words are matched against the file name and its tags, never against the folders that hold the file. Reach for parent: or path: when the folder is what you mean.</source>
-        <translation type="unfinished" />
+        <translation>裸词仅与文件名及其标签匹配，绝不匹配文件所在文件夹。若想匹配文件夹，请使用 parent: 或 path:。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="455" />
         <source>tag:</source>
-        <translation type="unfinished" />
+        <translation>tag:</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="455" />
         <source>Reads user tags and inferred keywords, so tag:bright finds a bright, metallic hit whose name never says so.</source>
-        <translation type="unfinished" />
+        <translation>读取用户标签和推断的关键词，因此 tag:bright 能找到名称中从未说明的明亮金属敲击声。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="457" />
         <source>has:</source>
-        <translation type="unfinished" />
+        <translation>has:</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="457" />
         <source>Tests that a field exists at all: has:key, has:desc, has:artist, has:orig, has:tag.</source>
-        <translation type="unfinished" />
+        <translation>检测字段是否存在：has:key、has:desc、has:artist、has:orig、has:tag。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="458" />
         <source>Find Similar Sounds</source>
-        <translation type="unfinished" />
+        <translation>查找相似声音</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="459" />
         <source>Similarity search compares acoustic features, so it needs two things: an indexed folder and Analyze Acoustics switched on in the Index Folders menu.</source>
-        <translation type="unfinished" />
+        <translation>相似度搜索会比较声学特征，因此需要两项条件：文件夹已加入索引，且在“索引文件夹”菜单中开启“分析声学特征”。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="461" />
         <source>Ctrl+Shift+S</source>
-        <translation type="unfinished" />
+        <translation>Ctrl+Shift+S</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="461" />
         <source>On a selected file. When the index or acoustics are missing, Somium offers to add the folder and analyze it in one step.</source>
-        <translation type="unfinished" />
+        <translation>作用于所选文件。若索引或声学特征缺失，Somium 会提示一步添加文件夹并进行分析。</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="463" />
         <source>Clear Similarity</source>
-        <translation type="unfinished" />
+        <translation>清除相似度</translation>
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="463" />
         <source>The chip beside Facets drops the similarity filter and returns to the ordinary results.</source>
-        <translation type="unfinished" />
+        <translation>“分面”旁的标签可移除相似度筛选并返回普通结果。</translation>
     </message>
 </context>
 <context>
@@ -3877,31 +3879,31 @@
     <message numerus="yes">
         <location filename="../src/ui/mainwindow.cpp" line="1284" />
         <source>Refreshed metadata for %n file(s).</source>
-        <translation type="unfinished">
-            <numerusform />
+        <translation>
+            <numerusform>已刷新 %n 个文件的元数据。</numerusform>
         </translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1300" />
         <source>Search index unavailable. %1</source>
-        <translation type="unfinished" />
+        <translation>搜索索引不可用。%1</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1311" />
         <source>Could not save the indexed volume identities.</source>
-        <translation type="unfinished" />
+        <translation>无法保存已索引卷的标识。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1315" />
         <source>Search index updated · %1 files</source>
-        <translation type="unfinished" />
+        <translation>搜索索引已更新 · %1 个文件</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1339" />
         <location filename="../src/ui/mainwindow.cpp" line="2023" />
         <location filename="../src/ui/mainwindow.cpp" line="6645" />
         <source>Move to Trash</source>
-        <translation type="unfinished" />
+        <translation>移入回收站</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1340" />
@@ -3911,40 +3913,40 @@
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1390" />
         <source>Could not export metadata. %1</source>
-        <translation type="unfinished" />
+        <translation>无法导出元数据。%1</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1396" />
         <source>Copied %1 files × %2 fields as %3.</source>
-        <translation type="unfinished" />
+        <translation>已复制 %1 个文件 × %2 个字段为 %3。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1396" />
         <source>Exported %1 files × %2 fields as %3.</source>
-        <translation type="unfinished" />
+        <translation>已导出 %1 个文件 × %2 个字段为 %3。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1417" />
         <source>Could not export audio. %1</source>
-        <translation type="unfinished" />
+        <translation>无法导出音频。%1</translation>
     </message>
     <message numerus="yes">
         <location filename="../src/ui/mainwindow.cpp" line="1418" />
         <source>Exported %n clip(s) before an error. %1</source>
-        <translation type="unfinished">
-            <numerusform />
+        <translation>
+            <numerusform>出错前已导出 %n 个片段。%1</numerusform>
         </translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1433" />
         <source>Exported %1</source>
-        <translation type="unfinished" />
+        <translation>已导出 %1</translation>
     </message>
     <message numerus="yes">
         <location filename="../src/ui/mainwindow.cpp" line="1436" />
         <source>Exported %n clip(s) to %1</source>
-        <translation type="unfinished">
-            <numerusform />
+        <translation>
+            <numerusform>已将 %n 个片段导出到 %1</numerusform>
         </translation>
     </message>
     <message>
@@ -3956,43 +3958,44 @@
         <location filename="../src/ui/mainwindow.cpp" line="1526" />
         <location filename="../src/ui/mainwindow.cpp" line="6066" />
         <source>Filter files  (e.g. desc:metal hz:&gt;=96000 -snow)</source>
-        <translation type="unfinished" />
+        <translation>筛选文件  (例如 desc:metal hz:&gt;=96000 -snow)</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1527" />
         <source>Name, ext, parent, path, desc, artist, orig, tag, has, lossless, hz, bits, ch, dur, size, bpm, key.
 Type a field name or press Ctrl+Space for the list; F1 opens the full reference.</source>
-        <translation type="unfinished" />
+        <translation>name、ext、parent、path、desc、artist、orig、tag、has、lossless、hz、bits、ch、dur、size、bpm、key。
+输入字段名或按 Ctrl+空格查看列表；F1 打开完整参考。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1543" />
         <source>Fields</source>
-        <translation type="unfinished" />
+        <translation>字段</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1548" />
         <source>Every field the filter understands; the reference opens at the end of the menu</source>
-        <translation type="unfinished" />
+        <translation>筛选器支持的所有字段；参考文档在菜单末尾打开</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1558" />
         <source>Text fields</source>
-        <translation type="unfinished" />
+        <translation>文本字段</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1559" />
         <source>Presence tests</source>
-        <translation type="unfinished" />
+        <translation>存在性检测</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1560" />
         <source>Number fields</source>
-        <translation type="unfinished" />
+        <translation>数字字段</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1567" />
         <source>Open the reference…</source>
-        <translation type="unfinished" />
+        <translation>打开参考…</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1571" />
@@ -4003,7 +4006,7 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1572" />
         <source>Dim nonmatching rows instead of hiding them</source>
-        <translation type="unfinished" />
+        <translation>压暗不匹配的行而不是隐藏</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1576" />
@@ -4013,12 +4016,12 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1577" />
         <source>Search across all indexed library folders</source>
-        <translation type="unfinished" />
+        <translation>搜索所有已索引的库文件夹</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1581" />
         <source>Clear Similarity</source>
-        <translation type="unfinished" />
+        <translation>清除相似度</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1588" />
@@ -4028,7 +4031,7 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1589" />
         <source>Index folders — add or remove them from the folder tree</source>
-        <translation type="unfinished" />
+        <translation>索引文件夹 — 在文件夹树中添加或移除</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1593" />
@@ -4039,22 +4042,22 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1594" />
         <source>Prev</source>
-        <translation type="unfinished" />
+        <translation>上一页</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1595" />
         <source>Next</source>
-        <translation type="unfinished" />
+        <translation>下一页</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1683" />
         <source>Favorites</source>
-        <translation type="unfinished" />
+        <translation>收藏</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1687" />
         <source>Saved</source>
-        <translation type="unfinished" />
+        <translation>已保存</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1688" />
@@ -4084,12 +4087,12 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1753" />
         <source>Remove from Favorites</source>
-        <translation type="unfinished" />
+        <translation>从收藏中移除</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1753" />
         <source>Add to Favorites</source>
-        <translation type="unfinished" />
+        <translation>添加到收藏</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1774" />
@@ -4110,30 +4113,30 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1777" />
         <source>Include subfolders</source>
-        <translation type="unfinished" />
+        <translation>包含子文件夹</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1787" />
         <location filename="../src/ui/mainwindow.cpp" line="2248" />
         <source>Folders Sidebar</source>
-        <translation type="unfinished" />
+        <translation>文件夹侧边栏</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1791" />
         <location filename="../src/ui/mainwindow.cpp" line="4694" />
         <source>Hide the folder sidebar  (Ctrl+B)</source>
-        <translation type="unfinished" />
+        <translation>隐藏文件夹侧边栏  (Ctrl+B)</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1792" />
         <location filename="../src/ui/mainwindow.cpp" line="4695" />
         <source>Show the folder sidebar  (Ctrl+B)</source>
-        <translation type="unfinished" />
+        <translation>显示文件夹侧边栏  (Ctrl+B)</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1805" />
         <source>Back  (Alt+Shift+Left)</source>
-        <translation type="unfinished" />
+        <translation>后退  (Alt+Shift+左)</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1806" />
@@ -4144,7 +4147,7 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1808" />
         <source>Forward  (Alt+Shift+Right)</source>
-        <translation type="unfinished" />
+        <translation>前进  (Alt+Shift+右)</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1809" />
@@ -4155,7 +4158,7 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1811" />
         <source>Up one level  (Alt+Shift+Up)</source>
-        <translation type="unfinished" />
+        <translation>向上一级  (Alt+Shift+上)</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1812" />
@@ -4166,7 +4169,7 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1814" />
         <source>Recently opened folders</source>
-        <translation type="unfinished" />
+        <translation>最近打开的文件夹</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1815" />
@@ -4177,7 +4180,7 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1821" />
         <source>Folder path</source>
-        <translation type="unfinished" />
+        <translation>文件夹路径</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1853" />
@@ -4192,7 +4195,7 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1873" />
         <source>Browse for a folder of audio files</source>
-        <translation type="unfinished" />
+        <translation>浏览音频文件夹</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1874" />
@@ -4208,12 +4211,12 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1876" />
         <source>Index a folder so Global search can find it</source>
-        <translation type="unfinished" />
+        <translation>将文件夹加入索引以便全局搜索找到</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1877" />
         <source>Include Subfolders</source>
-        <translation type="unfinished" />
+        <translation>包含子文件夹</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1878" />
@@ -4223,7 +4226,7 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1879" />
         <source>Back to Folder View</source>
-        <translation type="unfinished" />
+        <translation>返回文件夹视图</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1880" />
@@ -4241,13 +4244,13 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
         <location filename="../src/ui/mainwindow.cpp" line="1987" />
         <location filename="../src/ui/mainwindow.cpp" line="6395" />
         <source>Copy This Cell Value</source>
-        <translation type="unfinished" />
+        <translation>复制此单元格的值</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1996" />
         <location filename="../src/ui/mainwindow.cpp" line="6431" />
         <source>Batch Copy Metadata</source>
-        <translation type="unfinished" />
+        <translation>批量复制元数据</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2019" />
@@ -4271,7 +4274,7 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
         <location filename="../src/ui/mainwindow.cpp" line="2022" />
         <location filename="../src/ui/mainwindow.cpp" line="6553" />
         <source>Rename File</source>
-        <translation type="unfinished" />
+        <translation>重命名文件</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2024" />
@@ -4282,24 +4285,24 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2028" />
         <source>Edit User Tags</source>
-        <translation type="unfinished" />
+        <translation>编辑用户标签</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2035" />
         <source>Edit Embedded Metadata</source>
-        <translation type="unfinished" />
+        <translation>编辑内嵌元数据</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2047" />
         <location filename="../src/ui/mainwindow.cpp" line="6444" />
         <location filename="../src/ui/mainwindow.cpp" line="6695" />
         <source>Find Similar Sounds</source>
-        <translation type="unfinished" />
+        <translation>查找相似声音</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2052" />
         <source>Searches the index for sounds whose acoustic features are close to the selected file</source>
-        <translation type="unfinished" />
+        <translation>在索引中搜索声学特征与所选文件接近的声音</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2151" />
@@ -4310,17 +4313,17 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2154" />
         <source>Paste Files into This Folder</source>
-        <translation type="unfinished" />
+        <translation>将文件粘贴到此文件夹</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2162" />
         <source>Refresh Selected Metadata</source>
-        <translation type="unfinished" />
+        <translation>刷新所选元数据</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2164" />
         <source>Rescan Folder and Metadata</source>
-        <translation type="unfinished" />
+        <translation>重新扫描文件夹和元数据</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2171" />
@@ -4330,7 +4333,7 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2176" />
         <source>Retry Metadata Recovery</source>
-        <translation type="unfinished" />
+        <translation>重试元数据恢复</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2182" />
@@ -4358,12 +4361,12 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2198" />
         <source>Undo %1</source>
-        <translation type="unfinished" />
+        <translation>撤销 %1</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2199" />
         <source>Redo %1</source>
-        <translation type="unfinished" />
+        <translation>重做 %1</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2206" />
@@ -4373,7 +4376,7 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2220" />
         <source>Edit Folder Path</source>
-        <translation type="unfinished" />
+        <translation>编辑文件夹路径</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2227" />
@@ -4383,17 +4386,17 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2229" />
         <source>Borderless Window</source>
-        <translation type="unfinished" />
+        <translation>无边框窗口</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2237" />
         <source>Could not save the window appearance.</source>
-        <translation type="unfinished" />
+        <translation>无法保存窗口外观。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2239" />
         <source>Separate Waveform Channels</source>
-        <translation type="unfinished" />
+        <translation>分离波形声道</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2258" />
@@ -4408,7 +4411,7 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2269" />
         <source>Toggle Dim Nonmatches</source>
-        <translation type="unfinished" />
+        <translation>切换压暗不匹配项</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2281" />
@@ -4418,12 +4421,12 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2290" />
         <source>Previous Marker</source>
-        <translation type="unfinished" />
+        <translation>上一个标记</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2292" />
         <source>Next Marker</source>
-        <translation type="unfinished" />
+        <translation>下一个标记</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2294" />
@@ -4433,7 +4436,7 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2297" />
         <source>Keep running in tray</source>
-        <translation type="unfinished" />
+        <translation>在托盘中保持运行</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2305" />
@@ -4452,13 +4455,13 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2307" />
         <source>Escape hides window</source>
-        <translation type="unfinished" />
+        <translation>Escape 隐藏窗口</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2321" />
         <location filename="../src/ui/mainwindow.cpp" line="2322" />
         <source>Folder Scan Mode</source>
-        <translation type="unfinished" />
+        <translation>文件夹扫描模式</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2326" />
@@ -4478,13 +4481,13 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2361" />
         <source>Pause Background Scans</source>
-        <translation type="unfinished" />
+        <translation>暂停后台扫描</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2372" />
         <location filename="../src/ui/mainwindow.cpp" line="6232" />
         <source>Updating search index · analyzing audio…</source>
-        <translation type="unfinished" />
+        <translation>正在更新搜索索引 · 正在分析音频…</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2372" />
@@ -4495,7 +4498,7 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2375" />
         <source>Throttle Background Scans</source>
-        <translation type="unfinished" />
+        <translation>限制后台扫描速度</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2386" />
@@ -4505,7 +4508,7 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2388" />
         <source>What the modes mean…</source>
-        <translation type="unfinished" />
+        <translation>各模式的含义…</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2395" />
@@ -4515,12 +4518,12 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2404" />
         <source>Start with system in tray</source>
-        <translation type="unfinished" />
+        <translation>随系统启动并最小化到托盘</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2414" />
         <source>Could not update startup settings.</source>
-        <translation type="unfinished" />
+        <translation>无法更新启动设置。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2420" />
@@ -4545,17 +4548,17 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2438" />
         <source>Double-click to Audition</source>
-        <translation type="unfinished" />
+        <translation>双击试听</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2446" />
         <source>Keep Position when Switching Files</source>
-        <translation type="unfinished" />
+        <translation>切换文件时保持位置</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2454" />
         <source>After Track Ends</source>
-        <translation type="unfinished" />
+        <translation>音轨结束后</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2468" />
@@ -4593,45 +4596,45 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2478" />
         <source>Restore Previous Selection</source>
-        <translation type="unfinished" />
+        <translation>恢复上一个选区</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2480" />
         <source>Clear Selection</source>
-        <translation type="unfinished" />
+        <translation>清除选区</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2482" />
         <source>Remove Slice at Playhead</source>
-        <translation type="unfinished" />
+        <translation>移除播放头处的切片</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2484" />
         <location filename="../src/ui/mainwindow.cpp" line="2490" />
         <source>Clear Temporary Slices</source>
-        <translation type="unfinished" />
+        <translation>清除临时切片</translation>
     </message>
     <message numerus="yes">
         <location filename="../src/ui/mainwindow.cpp" line="2491" />
         <source>Clear all %n temporary slice(s)? You can undo this with Edit → Undo.</source>
-        <translation type="unfinished">
-            <numerusform />
+        <translation>
+            <numerusform>要清除全部 %n 个临时切片吗？可通过 编辑 → 撤销 恢复。</numerusform>
         </translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2492" />
         <source>Clear Slices</source>
-        <translation type="unfinished" />
+        <translation>清除切片</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2498" />
         <source>Instant Mapping…</source>
-        <translation type="unfinished" />
+        <translation>即时映射…</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2500" />
         <source>Play Selection Once</source>
-        <translation type="unfinished" />
+        <translation>播放选区一次</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2503" />
@@ -4657,17 +4660,17 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2523" />
         <source>Quick Crop</source>
-        <translation type="unfinished" />
+        <translation>快速裁剪</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2525" />
         <source>Quick Crop to Folder…</source>
-        <translation type="unfinished" />
+        <translation>快速裁剪到文件夹…</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2527" />
         <source>Export All Slices</source>
-        <translation type="unfinished" />
+        <translation>导出所有切片</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2529" />
@@ -4697,12 +4700,12 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2553" />
         <source>Every mouse and key gesture the canvas accepts, including the ones with no button on screen</source>
-        <translation type="unfinished" />
+        <translation>画布支持的所有鼠标和按键手势，包括屏幕上没有按钮的操作</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2556" />
         <source>WAV Export Preset…</source>
-        <translation type="unfinished" />
+        <translation>WAV 导出预设…</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2565" />
@@ -4758,7 +4761,7 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2624" />
         <source>Copy Full Path</source>
-        <translation type="unfinished" />
+        <translation>复制完整路径</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2636" />
@@ -4771,7 +4774,7 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
         <location filename="../src/ui/mainwindow.cpp" line="3222" />
         <location filename="../src/ui/mainwindow.cpp" line="3768" />
         <source>—</source>
-        <translation type="unfinished" />
+        <translation>—</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2648" />
@@ -4796,12 +4799,12 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2700" />
         <source>Slice Edit</source>
-        <translation type="unfinished" />
+        <translation>切片编辑</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2815" />
         <source>Previous track in the current list</source>
-        <translation type="unfinished" />
+        <translation>当前列表中的上一个音轨</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2816" />
@@ -4818,7 +4821,7 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2823" />
         <source>Next track in the current list</source>
-        <translation type="unfinished" />
+        <translation>当前列表中的下一个音轨</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2824" />
@@ -4833,12 +4836,12 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2833" />
         <source>A</source>
-        <translation type="unfinished" />
+        <translation>A</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2834" />
         <source>Set loop start (A) · Drag the A chip in the waveform to move it</source>
-        <translation type="unfinished" />
+        <translation>设置循环起点 (A) · 拖动波形中的 A 标签可移动</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2835" />
@@ -4848,12 +4851,12 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2838" />
         <source>B</source>
-        <translation type="unfinished" />
+        <translation>B</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2839" />
         <source>Set loop end (B) · Drag the B chip in the waveform to move it</source>
-        <translation type="unfinished" />
+        <translation>设置循环终点 (B) · 拖动波形中的 B 标签可移动</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2840" />
@@ -4863,24 +4866,24 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2844" />
         <source>Clear loop region</source>
-        <translation type="unfinished" />
+        <translation>清除循环区域</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2848" />
         <source>CLIP</source>
-        <translation type="unfinished" />
+        <translation>削波</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2856" />
         <location filename="../src/ui/mainwindow.cpp" line="4311" />
         <source>Clip meter</source>
-        <translation type="unfinished" />
+        <translation>削波表</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2857" />
         <location filename="../src/ui/mainwindow.cpp" line="4310" />
         <source>No clipping since the last reset · Click to reset peak hold</source>
-        <translation type="unfinished" />
+        <translation>自上次重置以来无削波 · 点击可重置峰值保持</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2889" />
@@ -4899,13 +4902,13 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
         <location filename="../src/ui/mainwindow.cpp" line="3685" />
         <location filename="../src/ui/mainwindow.cpp" line="3710" />
         <source>Loop region %1 – %2</source>
-        <translation type="unfinished" />
+        <translation>循环区域 %1 – %2</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2930" />
         <location filename="../src/ui/mainwindow.cpp" line="3689" />
         <source>Loop start set to %1</source>
-        <translation type="unfinished" />
+        <translation>循环起点已设为 %1</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2958" />
@@ -4918,12 +4921,12 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2986" />
         <source>%1 Hz · %2 ch</source>
-        <translation type="unfinished" />
+        <translation>%1 Hz · %2 声道</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2988" />
         <source> · %1 bit</source>
-        <translation type="unfinished" />
+        <translation> · %1 位</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3066" />
@@ -4933,62 +4936,62 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3073" />
         <source>Stereo</source>
-        <translation type="unfinished" />
+        <translation>立体声</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3074" />
         <source>Mono Sum</source>
-        <translation type="unfinished" />
+        <translation>单声道合并</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3075" />
         <source>L–R Difference</source>
-        <translation type="unfinished" />
+        <translation>左−右差值</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3076" />
         <source>Mid Left, Side Right</source>
-        <translation type="unfinished" />
+        <translation>中置在左、侧置在右</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3086" />
         <source>Invert Left Polarity</source>
-        <translation type="unfinished" />
+        <translation>反转左声道极性</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3087" />
         <source>Invert Right Polarity</source>
-        <translation type="unfinished" />
+        <translation>反转右声道极性</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3088" />
         <source>Headphone Crossfeed</source>
-        <translation type="unfinished" />
+        <translation>耳机交叉馈送</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3090" />
         <source>Direct Multichannel</source>
-        <translation type="unfinished" />
+        <translation>直接多声道</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3093" />
         <source>Solo Source Channel</source>
-        <translation type="unfinished" />
+        <translation>独听源声道</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3096" />
         <source>Dim Level</source>
-        <translation type="unfinished" />
+        <translation>压暗电平</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3108" />
         <source>−12 dB</source>
-        <translation type="unfinished" />
+        <translation>−12 dB</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3109" />
         <source>−20 dB</source>
-        <translation type="unfinished" />
+        <translation>−20 dB</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3141" />
@@ -5003,12 +5006,12 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3145" />
         <source>Audio Output Details…</source>
-        <translation type="unfinished" />
+        <translation>音频输出详情…</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3147" />
         <source>Audio Output</source>
-        <translation type="unfinished" />
+        <translation>音频输出</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3177" />
@@ -5018,42 +5021,42 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3179" />
         <source>Relative Loudness (0 LU at −23 LUFS)</source>
-        <translation type="unfinished" />
+        <translation>相对响度（−23 LUFS 处为 0 LU）</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3193" />
         <source>Momentary</source>
-        <translation type="unfinished" />
+        <translation>瞬时</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3193" />
         <source>Short-term</source>
-        <translation type="unfinished" />
+        <translation>短期</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3193" />
         <source>Integrated</source>
-        <translation type="unfinished" />
+        <translation>综合</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3193" />
         <source>Range</source>
-        <translation type="unfinished" />
+        <translation>范围</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3193" />
         <source>True Peak</source>
-        <translation type="unfinished" />
+        <translation>真峰值</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3194" />
         <source>Phase Correlation</source>
-        <translation type="unfinished" />
+        <translation>相位相关性</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3211" />
         <source>−1 opposite polarity · 0 uncorrelated · +1 in phase</source>
-        <translation type="unfinished" />
+        <translation>−1 反相 · 0 不相关 · +1 同相</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3213" />
@@ -5069,33 +5072,33 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3224" />
         <source>−∞</source>
-        <translation type="unfinished" />
+        <translation>−∞</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3229" />
         <location filename="../src/ui/mainwindow.cpp" line="3230" />
         <source>%1 LU</source>
-        <translation type="unfinished" />
+        <translation>%1 LU</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3229" />
         <source>%1 LUFS</source>
-        <translation type="unfinished" />
+        <translation>%1 LUFS</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3230" />
         <source>≈%1 LU</source>
-        <translation type="unfinished" />
+        <translation>≈%1 LU</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3233" />
         <source>%1 dBTP</source>
-        <translation type="unfinished" />
+        <translation>%1 dBTP</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3239" />
         <source>Loudness range is provisional during the first 60 seconds.</source>
-        <translation type="unfinished" />
+        <translation>响度范围在前 60 秒内为临时值。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3294" />
@@ -5105,7 +5108,7 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3320" />
         <source>Scroll or middle-drag to adjust.</source>
-        <translation type="unfinished" />
+        <translation>滚动或中键拖动以调整。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3328" />
@@ -5115,7 +5118,7 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3328" />
         <source> st</source>
-        <translation type="unfinished" />
+        <translation> st</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3329" />
@@ -5125,7 +5128,7 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3329" />
         <source> ct</source>
-        <translation type="unfinished" />
+        <translation> ct</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3330" />
@@ -5135,7 +5138,7 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3330" />
         <source>%</source>
-        <translation type="unfinished" />
+        <translation>%</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3332" />
@@ -5145,12 +5148,12 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3333" />
         <source>Lock Across Files</source>
-        <translation type="unfinished" />
+        <translation>跨文件锁定</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3334" />
         <source>Apply to Exports</source>
-        <translation type="unfinished" />
+        <translation>应用于导出</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3381" />
@@ -5161,12 +5164,12 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3407" />
         <source>Choose Recording Folder…</source>
-        <translation type="unfinished" />
+        <translation>选择录制文件夹…</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3408" />
         <source>Choose Recording Folder</source>
-        <translation type="unfinished" />
+        <translation>选择录制文件夹</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3412" />
@@ -5176,12 +5179,12 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3416" />
         <source>WAV (32-bit Float)</source>
-        <translation type="unfinished" />
+        <translation>WAV（32 位浮点）</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3417" />
         <source>FLAC (24-bit)</source>
-        <translation type="unfinished" />
+        <translation>FLAC（24 位）</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3425" />
@@ -5201,17 +5204,17 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3444" />
         <source>%1 - Recording %2</source>
-        <translation type="unfinished" />
+        <translation>%1 - 录制 %2</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3450" />
         <source>Finalizing recording…</source>
-        <translation type="unfinished" />
+        <translation>正在完成录制…</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3462" />
         <source>Recording %1 · %2</source>
-        <translation type="unfinished" />
+        <translation>正在录制 %1 · %2</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3472" />
@@ -5221,22 +5224,22 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3476" />
         <source>%1 Saved to %2</source>
-        <translation type="unfinished" />
+        <translation>%1 已保存到 %2</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3480" />
         <source>Saved recording to %1</source>
-        <translation type="unfinished" />
+        <translation>录制已保存到 %1</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3701" />
         <source>Set A before B to define a loop.</source>
-        <translation type="unfinished" />
+        <translation>请先设置 A 再设置 B 以定义循环。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3705" />
         <source>B has to lie after A; move the playhead or re-take A.</source>
-        <translation type="unfinished" />
+        <translation>B 必须位于 A 之后；请移动播放头或重新设置 A。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3742" />
@@ -5247,17 +5250,17 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
         <location filename="../src/ui/mainwindow.cpp" line="3867" />
         <location filename="../src/ui/mainwindow.cpp" line="3966" />
         <source>Slice %1</source>
-        <translation type="unfinished" />
+        <translation>切片 %1</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3870" />
         <source>There are no files or slices to map.</source>
-        <translation type="unfinished" />
+        <translation>没有可映射的文件或切片。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3876" />
         <source>Instant Mapping</source>
-        <translation type="unfinished" />
+        <translation>即时映射</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3884" />
@@ -5267,7 +5270,7 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3885" />
         <source>Temporary Slices</source>
-        <translation type="unfinished" />
+        <translation>临时切片</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3886" />
@@ -5277,12 +5280,12 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3891" />
         <source>MIDI Input</source>
-        <translation type="unfinished" />
+        <translation>MIDI 输入</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3892" />
         <source>First MIDI Note</source>
-        <translation type="unfinished" />
+        <translation>首个 MIDI 音符</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3899" />
@@ -5292,22 +5295,22 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3899" />
         <source>MIDI Note</source>
-        <translation type="unfinished" />
+        <translation>MIDI 音符</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3899" />
         <source>Sound</source>
-        <translation type="unfinished" />
+        <translation>声音</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3908" />
         <source>Refresh MIDI Inputs</source>
-        <translation type="unfinished" />
+        <translation>刷新 MIDI 输入</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="3936" />
         <source>Keyboard Only</source>
-        <translation type="unfinished" />
+        <translation>仅键盘</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="4049" />
@@ -5322,37 +5325,37 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="4068" />
         <source>This is the last track in the list.</source>
-        <translation type="unfinished" />
+        <translation>已经是列表中的最后一个音轨。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="4069" />
         <source>This is the first track in the list.</source>
-        <translation type="unfinished" />
+        <translation>已经是列表中的第一个音轨。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="4148" />
         <source>Could not prepare the clip. %1</source>
-        <translation type="unfinished" />
+        <translation>无法准备片段。%1</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="4154" />
         <source>Choose Clip Output Folder</source>
-        <translation type="unfinished" />
+        <translation>选择片段输出文件夹</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="4162" />
         <source>%1 - Slice %2</source>
-        <translation type="unfinished" />
+        <translation>%1 - 切片 %2</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="4164" />
         <source>%1 - Crop</source>
-        <translation type="unfinished" />
+        <translation>%1 - 裁剪</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="4169" />
         <source>Preparing clip… Keep holding the mouse button.</source>
-        <translation type="unfinished" />
+        <translation>正在准备片段… 请继续按住鼠标按钮。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="4169" />
@@ -5368,7 +5371,7 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="4184" />
         <source>No Track</source>
-        <translation type="unfinished" />
+        <translation>无音轨</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="4193" />
@@ -5379,12 +5382,12 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="4200" />
         <source>Saving…</source>
-        <translation type="unfinished" />
+        <translation>正在保存…</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="4201" />
         <source>Stop Rec</source>
-        <translation type="unfinished" />
+        <translation>停止录制</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="4201" />
@@ -5395,33 +5398,35 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
         <location filename="../src/ui/mainwindow.cpp" line="4235" />
         <source>No audio loaded
 Choose a file to see its waveform.</source>
-        <translation type="unfinished" />
+        <translation>未加载音频
+选择文件以查看波形。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="4236" />
         <source>No audio loaded
 Choose a file to see its spectrum.</source>
-        <translation type="unfinished" />
+        <translation>未加载音频
+选择文件以查看频谱。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="4309" />
         <source>Clipping alert (&gt; 0 dBFS) · Click to reset peak hold</source>
-        <translation type="unfinished" />
+        <translation>削波警报 (&gt; 0 dBFS) · 点击可重置峰值保持</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="4311" />
         <source>Clipping detected</source>
-        <translation type="unfinished" />
+        <translation>检测到削波</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="4331" />
         <source>Remove filter: %1</source>
-        <translation type="unfinished" />
+        <translation>移除筛选条件：%1</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="4341" />
         <source>Clear all</source>
-        <translation type="unfinished" />
+        <translation>全部清除</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="4543" />
@@ -5432,28 +5437,28 @@ Choose a file to see its spectrum.</source>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="4547" />
         <source>+%1 dB</source>
-        <translation type="unfinished" />
+        <translation>+%1 dB</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="4549" />
         <location filename="../src/ui/mainwindow.cpp" line="4558" />
         <source>−%1 dB</source>
-        <translation type="unfinished" />
+        <translation>−%1 dB</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="4551" />
         <source>0 dB</source>
-        <translation type="unfinished" />
+        <translation>0 dB</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="4714" />
         <source>Move Window</source>
-        <translation type="unfinished" />
+        <translation>移动窗口</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="4715" />
         <source>Drag to move window</source>
-        <translation type="unfinished" />
+        <translation>拖动以移动窗口</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="4730" />
@@ -5495,7 +5500,7 @@ Choose a file to see its spectrum.</source>
         <location filename="../src/ui/mainwindow.cpp" line="4801" />
         <location filename="../src/ui/mainwindow.cpp" line="4807" />
         <source>Import Theme Pack</source>
-        <translation type="unfinished" />
+        <translation>导入主题包</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="4801" />
@@ -5505,12 +5510,12 @@ Choose a file to see its spectrum.</source>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="4838" />
         <source>Global Recall Shortcut</source>
-        <translation type="unfinished" />
+        <translation>全局唤起快捷键</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="4839" />
         <source>The desktop could not register this shortcut. Choose a different key combination.</source>
-        <translation type="unfinished" />
+        <translation>桌面无法注册此快捷键。请选择其他组合键。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="4880" />
@@ -5525,48 +5530,48 @@ Choose a file to see its spectrum.</source>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="5036" />
         <source>User tags could not follow the moved profile. %1</source>
-        <translation type="unfinished" />
+        <translation>用户标签未能跟随移动后的配置。%1</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="5046" />
         <source>Could not register the global recall shortcut.</source>
-        <translation type="unfinished" />
+        <translation>无法注册全局唤起快捷键。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="5067" />
         <source>Global recall is unavailable. Bind Somium --toggle in the desktop keyboard settings.</source>
-        <translation type="unfinished" />
+        <translation>全局唤起不可用。请在桌面键盘设置中绑定 Somium --toggle。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="5148" />
         <source>Somium is still running</source>
-        <translation type="unfinished" />
+        <translation>Somium 仍在运行</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="5149" />
         <source>Closing the window keeps Somium in the tray. Click the tray icon to reopen it, or use Quit Completely to exit.</source>
-        <translation type="unfinished" />
+        <translation>关闭窗口后 Somium 仍驻留托盘。单击托盘图标可重新打开，或使用“彻底退出”结束程序。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="5153" />
         <source>Somium is still running in the tray.</source>
-        <translation type="unfinished" />
+        <translation>Somium 仍在托盘中运行。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="5366" />
         <source>No other folders yet</source>
-        <translation type="unfinished" />
+        <translation>暂无其他文件夹</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="5368" />
         <source>Clear Recent Folders</source>
-        <translation type="unfinished" />
+        <translation>清除最近文件夹</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="5524" />
         <location filename="../src/ui/mainwindow.cpp" line="7241" />
         <source>Background scans paused</source>
-        <translation type="unfinished" />
+        <translation>后台扫描已暂停</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="5525" />
@@ -5587,12 +5592,12 @@ Choose a file to see its spectrum.</source>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="5627" />
         <source>Remove Current Folder from Favorites</source>
-        <translation type="unfinished" />
+        <translation>从收藏中移除当前文件夹</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="5627" />
         <source>Add Current Folder to Favorites</source>
-        <translation type="unfinished" />
+        <translation>将当前文件夹添加到收藏</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="5661" />
@@ -5602,7 +5607,7 @@ Choose a file to see its spectrum.</source>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="5729" />
         <source>File table</source>
-        <translation type="unfinished" />
+        <translation>文件表格</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="5731" />
@@ -5612,7 +5617,7 @@ Choose a file to see its spectrum.</source>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="5757" />
         <source> or </source>
-        <translation type="unfinished" />
+        <translation> 或 </translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="5845" />
@@ -5658,7 +5663,8 @@ Choose a file to see its spectrum.</source>
         <location filename="../src/ui/mainwindow.cpp" line="5899" />
         <source>Folder scan mode · %1
 %2</source>
-        <translation type="unfinished" />
+        <translation>文件夹扫描模式 · %1
+%2</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="5921" />
@@ -5685,12 +5691,12 @@ Choose a file to see its spectrum.</source>
         <location filename="../src/ui/mainwindow.cpp" line="5946" />
         <location filename="../src/ui/mainwindow.cpp" line="5950" />
         <source>Replace Saved Search</source>
-        <translation type="unfinished" />
+        <translation>替换已保存的搜索</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="5947" />
         <source>A saved search named “%1” already exists. Replace it? You can undo this with Edit → Undo.</source>
-        <translation type="unfinished" />
+        <translation>已存在名为“%1”的已保存搜索。要替换吗？可通过 编辑 → 撤销 恢复。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="5957" />
@@ -5702,12 +5708,12 @@ Choose a file to see its spectrum.</source>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="5971" />
         <source>Remove the saved search “%1”? You can undo this with Edit → Undo.</source>
-        <translation type="unfinished" />
+        <translation>要移除已保存的搜索“%1”吗？可通过 编辑 → 撤销 恢复。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="5976" />
         <source>Remove “%1”</source>
-        <translation type="unfinished" />
+        <translation>移除“%1”</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="5985" />
@@ -5717,7 +5723,7 @@ Choose a file to see its spectrum.</source>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6065" />
         <source>Search indexed folders  (e.g. desc:metal hz:&gt;=96000)</source>
-        <translation type="unfinished" />
+        <translation>搜索索引文件夹  (例如 desc:metal hz:&gt;=96000)</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6131" />
@@ -5727,12 +5733,12 @@ Choose a file to see its spectrum.</source>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6143" />
         <source>Indexing %1</source>
-        <translation type="unfinished" />
+        <translation>正在索引 %1</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6144" />
         <source>Removed %1 from the index</source>
-        <translation type="unfinished" />
+        <translation>已将 %1 从索引中移除</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6158" />
@@ -5742,45 +5748,45 @@ Choose a file to see its spectrum.</source>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6163" />
         <source>Added %1 to Favorites</source>
-        <translation type="unfinished" />
+        <translation>已将 %1 添加到收藏</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6164" />
         <source>Removed %1 from Favorites</source>
-        <translation type="unfinished" />
+        <translation>已将 %1 从收藏中移除</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6175" />
         <location filename="../src/ui/mainwindow.cpp" line="7157" />
         <source>No indexed folders yet</source>
-        <translation type="unfinished" />
+        <translation>尚无索引文件夹</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6177" />
         <source>Indexed folders are what Global search reads.</source>
-        <translation type="unfinished" />
+        <translation>全局搜索读取的是索引文件夹。</translation>
     </message>
     <message numerus="yes">
         <location filename="../src/ui/mainwindow.cpp" line="6180" />
         <source>%n index folder(s)</source>
-        <translation type="unfinished">
-            <numerusform />
+        <translation>
+            <numerusform>%n 个索引文件夹</numerusform>
         </translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6191" />
         <source>Add or remove index folders from the folder tree</source>
-        <translation type="unfinished" />
+        <translation>在文件夹树中添加或移除索引文件夹</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6196" />
         <source>Analyze Acoustics for Similarity Search</source>
-        <translation type="unfinished" />
+        <translation>为相似度搜索分析声学特征</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6199" />
         <source>Stores acoustic features during indexing, which adds bright, dark and percussive tags and enables Find Similar Sounds.</source>
-        <translation type="unfinished" />
+        <translation>在索引时存储声学特征，可添加明亮、暗沉和打击类标签，并启用“查找相似声音”。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6210" />
@@ -5790,17 +5796,17 @@ Choose a file to see its spectrum.</source>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6211" />
         <source>What Similarity Search Needs…</source>
-        <translation type="unfinished" />
+        <translation>相似度搜索需要什么…</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6352" />
         <source>%1–%2 of %3</source>
-        <translation type="unfinished" />
+        <translation>%1–%2 / %3</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6355" />
         <source>Page %1 of %2</source>
-        <translation type="unfinished" />
+        <translation>第 %1 页，共 %2 页</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6396" />
@@ -5810,17 +5816,17 @@ Choose a file to see its spectrum.</source>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6413" />
         <source>%1 · Visible Columns</source>
-        <translation type="unfinished" />
+        <translation>%1 · 可见列</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6416" />
         <source>%1 · Technical Fields</source>
-        <translation type="unfinished" />
+        <translation>%1 · 技术字段</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6423" />
         <source>Preset · %1</source>
-        <translation type="unfinished" />
+        <translation>预设 · %1</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6432" />
@@ -5835,7 +5841,7 @@ Choose a file to see its spectrum.</source>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6446" />
         <source>Searches the index for sounds whose acoustic features are close to this file</source>
-        <translation type="unfinished" />
+        <translation>在索引中搜索声学特征与此文件接近的声音</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6447" />
@@ -5845,12 +5851,12 @@ Choose a file to see its spectrum.</source>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6459" />
         <source>Some selected files are offline; only files that are present can be edited.</source>
-        <translation type="unfinished" />
+        <translation>部分所选文件已离线；只能编辑存在的文件。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6461" />
         <source>Each writable format is edited on its own tab; other files are skipped.</source>
-        <translation type="unfinished" />
+        <translation>每种可写格式在各自的选项卡中编辑；其他文件将被跳过。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6463" />
@@ -5860,22 +5866,22 @@ Choose a file to see its spectrum.</source>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6464" />
         <source>Verify Embedded Metadata…</source>
-        <translation type="unfinished" />
+        <translation>校验内嵌元数据…</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6465" />
         <source>Verifying embedded metadata…</source>
-        <translation type="unfinished" />
+        <translation>正在校验内嵌元数据…</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6470" />
         <source>Verification requires files whose format can store embedded tags.</source>
-        <translation type="unfinished" />
+        <translation>校验需要格式能够存储内嵌标签的文件。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6471" />
         <source>Include Column Headers</source>
-        <translation type="unfinished" />
+        <translation>包含列标题</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6484" />
@@ -5890,7 +5896,7 @@ Choose a file to see its spectrum.</source>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6490" />
         <source>Shift+right-click a row does the same thing without opening this menu.</source>
-        <translation type="unfinished" />
+        <translation>按住 Shift 右键单击某行可在不打开此菜单的情况下执行相同操作。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6499" />
@@ -5914,59 +5920,59 @@ Choose a file to see its spectrum.</source>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6513" />
         <source>Open a destination folder before pasting files.</source>
-        <translation type="unfinished" />
+        <translation>请先打开目标文件夹再粘贴文件。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6519" />
         <source>The clipboard does not contain local files.</source>
-        <translation type="unfinished" />
+        <translation>剪贴板中没有本地文件。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6523" />
         <source>Paste Cut Files</source>
-        <translation type="unfinished" />
+        <translation>粘贴剪切的文件</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6523" />
         <source>Paste Copied Files</source>
-        <translation type="unfinished" />
+        <translation>粘贴复制的文件</translation>
     </message>
     <message numerus="yes">
         <location filename="../src/ui/mainwindow.cpp" line="6532" />
         <source>Pasting %n file(s)…</source>
-        <translation type="unfinished">
-            <numerusform />
+        <translation>
+            <numerusform>正在粘贴 %n 个文件…</numerusform>
         </translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6549" />
         <source>Wait for the metadata update before renaming this file.</source>
-        <translation type="unfinished" />
+        <translation>请等待元数据更新完成后再重命名此文件。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6554" />
         <source>New file name</source>
-        <translation type="unfinished" />
+        <translation>新文件名</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6572" />
         <source>Enter a valid file name without a directory.</source>
-        <translation type="unfinished" />
+        <translation>请输入不含目录的有效文件名。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6586" />
         <source>Could not rename the file. %1</source>
-        <translation type="unfinished" />
+        <translation>无法重命名文件。%1</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6615" />
         <source>The file was renamed. User tags could not be moved. %1</source>
-        <translation type="unfinished" />
+        <translation>文件已重命名，但用户标签未能移动。%1</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6642" />
         <source>Wait for the metadata update before moving files to Trash.</source>
-        <translation type="unfinished" />
+        <translation>请等待元数据更新完成后再将文件移入回收站。</translation>
     </message>
     <message numerus="yes">
         <location filename="../src/ui/mainwindow.cpp" line="6645" />
@@ -5979,38 +5985,40 @@ Choose a file to see its spectrum.</source>
         <location filename="../src/ui/mainwindow.cpp" line="6663" />
         <source>%1
 %2</source>
-        <translation type="unfinished" />
+        <translation>%1
+%2</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6670" />
         <source>User tags for the trashed files could not be removed.
 %1</source>
-        <translation type="unfinished" />
+        <translation>无法移除已回收文件的用户标签。
+%1</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6696" />
         <source>Similarity search compares acoustic features, so it needs this folder in the search index with acoustic analysis switched on.</source>
-        <translation type="unfinished" />
+        <translation>相似度搜索会比较声学特征，因此需要将此文件夹加入搜索索引并开启声学分析。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6700" />
         <source>add %1 to the index</source>
-        <translation type="unfinished" />
+        <translation>将 %1 加入索引</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6702" />
         <source>analyze acoustics while indexing</source>
-        <translation type="unfinished" />
+        <translation>在索引时分析声学特征</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6703" />
         <source>Somium will %1. The first pass can take a while for a large folder, and the results come from the indexed folders only.</source>
-        <translation type="unfinished" />
+        <translation>Somium 将%1。大型文件夹的首次处理可能耗时较长，且结果仅来自索引文件夹。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6704" />
         <source> and </source>
-        <translation type="unfinished" />
+        <translation> 并 </translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6705" />
@@ -6020,12 +6028,12 @@ Choose a file to see its spectrum.</source>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6715" />
         <source>Could not save the similarity search settings.</source>
-        <translation type="unfinished" />
+        <translation>无法保存相似度搜索设置。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6731" />
         <source>Similar to %1</source>
-        <translation type="unfinished" />
+        <translation>与 %1 相似</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6749" />
@@ -6035,7 +6043,7 @@ Choose a file to see its spectrum.</source>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6751" />
         <source>Number</source>
-        <translation type="unfinished" />
+        <translation>编号</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6752" />
@@ -6070,12 +6078,12 @@ Choose a file to see its spectrum.</source>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6761" />
         <source>Audio Attributes</source>
-        <translation type="unfinished" />
+        <translation>音频属性</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6764" />
         <source>Music Attributes</source>
-        <translation type="unfinished" />
+        <translation>音乐属性</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6766" />
@@ -6085,7 +6093,7 @@ Choose a file to see its spectrum.</source>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6767" />
         <source>BWF/iXML/CART</source>
-        <translation type="unfinished" />
+        <translation>BWF/iXML/CART</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6777" />
@@ -6095,17 +6103,17 @@ Choose a file to see its spectrum.</source>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6778" />
         <source>Origin</source>
-        <translation type="unfinished" />
+        <translation>来源</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6780" />
         <source>Statistics</source>
-        <translation type="unfinished" />
+        <translation>统计</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6786" />
         <source>Expert</source>
-        <translation type="unfinished" />
+        <translation>专家</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6799" />
@@ -6115,7 +6123,7 @@ Choose a file to see its spectrum.</source>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6800" />
         <source>Search every column and choose which ones the table shows.</source>
-        <translation type="unfinished" />
+        <translation>搜索所有列并选择表格显示哪些列。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6817" />
@@ -6135,7 +6143,7 @@ Choose a file to see its spectrum.</source>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6843" />
         <source>Sound Effects View</source>
-        <translation type="unfinished" />
+        <translation>音效视图</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6845" />
@@ -6145,49 +6153,49 @@ Choose a file to see its spectrum.</source>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6890" />
         <source>Metadata export is in progress.</source>
-        <translation type="unfinished" />
+        <translation>元数据导出正在进行。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6906" />
         <source>Export Metadata</source>
-        <translation type="unfinished" />
+        <translation>导出元数据</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6925" />
         <source>Preparing metadata for %1 files…</source>
-        <translation type="unfinished" />
+        <translation>正在为 %1 个文件准备元数据…</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6926" />
         <source>Exporting metadata for %1 files…</source>
-        <translation type="unfinished" />
+        <translation>正在导出 %1 个文件的元数据…</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6936" />
         <source>A metadata update is in progress.</source>
-        <translation type="unfinished" />
+        <translation>元数据更新正在进行。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6967" />
         <source>The selected files do not support embedded metadata editing.</source>
-        <translation type="unfinished" />
+        <translation>所选文件不支持内嵌元数据编辑。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="6995" />
         <source>Writing embedded metadata…</source>
-        <translation type="unfinished" />
+        <translation>正在写入内嵌元数据…</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="7006" />
         <source>A user tag update is in progress.</source>
-        <translation type="unfinished" />
+        <translation>用户标签更新正在进行。</translation>
     </message>
     <message numerus="yes">
         <location filename="../src/ui/mainwindow.cpp" line="7012" />
         <location filename="../src/ui/mainwindow.cpp" line="7013" />
         <source>Updating user tags for %n file(s)…</source>
-        <translation type="unfinished">
-            <numerusform />
+        <translation>
+            <numerusform>正在更新 %n 个文件的用户标签…</numerusform>
         </translation>
     </message>
     <message>
@@ -6198,7 +6206,7 @@ Choose a file to see its spectrum.</source>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="7028" />
         <source>Could not update user tags. %1</source>
-        <translation type="unfinished" />
+        <translation>无法更新用户标签。%1</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="7043" />
@@ -6208,7 +6216,7 @@ Choose a file to see its spectrum.</source>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="7057" />
         <source>A metadata operation is in progress.</source>
-        <translation type="unfinished" />
+        <translation>元数据操作正在进行。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="7060" />
@@ -6218,49 +6226,49 @@ Choose a file to see its spectrum.</source>
     <message numerus="yes">
         <location filename="../src/ui/mainwindow.cpp" line="7115" />
         <source>Verified %n metadata header(s).</source>
-        <translation type="unfinished">
-            <numerusform />
+        <translation>
+            <numerusform>已校验 %n 个元数据头。</numerusform>
         </translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="7116" />
         <source>Updated %1 files. %2 already matched.</source>
-        <translation type="unfinished" />
+        <translation>已更新 %1 个文件，%2 个原本已匹配。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="7118" />
         <source>Metadata recovery needs attention</source>
-        <translation type="unfinished" />
+        <translation>元数据恢复需要处理</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="7119" />
         <source>Metadata verification found problems</source>
-        <translation type="unfinished" />
+        <translation>元数据校验发现问题</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="7119" />
         <source>Metadata write finished with errors</source>
-        <translation type="unfinished" />
+        <translation>元数据写入完成但有错误</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="7122" />
         <source>Embedded Metadata</source>
-        <translation type="unfinished" />
+        <translation>内嵌元数据</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="7129" />
         <source>Metadata operation canceled. %1</source>
-        <translation type="unfinished" />
+        <translation>元数据操作已取消。%1</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="7158" />
         <source>Global search reads the folders you add to the index. Add one here, or go back to browsing this folder.</source>
-        <translation type="unfinished" />
+        <translation>全局搜索会读取添加到索引的文件夹。请在此添加一个，或返回浏览当前文件夹。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="7169" />
         <source>The index is unavailable</source>
-        <translation type="unfinished" />
+        <translation>索引不可用</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="7173" />
@@ -6270,27 +6278,27 @@ Choose a file to see its spectrum.</source>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="7174" />
         <source>The first pass through a large folder can take a while. Matches appear as they are indexed.</source>
-        <translation type="unfinished" />
+        <translation>首次处理大型文件夹可能耗时较长。匹配项会在索引时陆续出现。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="7179" />
         <source>No matches in the index</source>
-        <translation type="unfinished" />
+        <translation>索引中无匹配项</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="7180" />
         <source>No indexed file matches the current search.</source>
-        <translation type="unfinished" />
+        <translation>没有已索引文件匹配当前搜索。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="7184" />
         <source>The index has no audio files yet</source>
-        <translation type="unfinished" />
+        <translation>索引中尚无音频文件</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="7185" />
         <source>The indexed folders contain no audio files Somium can read. Add another folder or refresh the index.</source>
-        <translation type="unfinished" />
+        <translation>索引文件夹中没有 Somium 可读取的音频文件。请添加其他文件夹或刷新索引。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="7196" />
@@ -6300,7 +6308,7 @@ Choose a file to see its spectrum.</source>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="7197" />
         <source>None of the %1 files in this folder match the current filter.</source>
-        <translation type="unfinished" />
+        <translation>此文件夹中的 %1 个文件均不匹配当前筛选条件。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="7203" />
@@ -6310,22 +6318,22 @@ Choose a file to see its spectrum.</source>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="7204" />
         <source>The path may have been moved, renamed, or unmounted.</source>
-        <translation type="unfinished" />
+        <translation>该路径可能已被移动、重命名或卸载。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="7209" />
         <source>No folder cache for this path</source>
-        <translation type="unfinished" />
+        <translation>此路径没有文件夹缓存</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="7210" />
         <source>Cache browsing has no snapshot yet. Refresh reads the folder from disk.</source>
-        <translation type="unfinished" />
+        <translation>缓存浏览尚无快照。刷新将从磁盘读取文件夹。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="7216" />
         <source>Audio files appear as the folder is read.</source>
-        <translation type="unfinished" />
+        <translation>音频文件会在读取文件夹时陆续出现。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="7226" />
@@ -6335,47 +6343,47 @@ Choose a file to see its spectrum.</source>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="7228" />
         <source>This folder and its subfolders contain no audio files Somium can read.</source>
-        <translation type="unfinished" />
+        <translation>此文件夹及其子文件夹中没有 Somium 可读取的音频文件。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="7229" />
         <source>This folder contains no audio files. Turn on Subfolders to include nested folders.</source>
-        <translation type="unfinished" />
+        <translation>此文件夹中没有音频文件。开启“子文件夹”以包含嵌套文件夹。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="7248" />
         <source>Add a folder to search the library.</source>
-        <translation type="unfinished" />
+        <translation>添加文件夹以搜索库。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="7250" />
         <source>Index unavailable. %1</source>
-        <translation type="unfinished" />
+        <translation>索引不可用。%1</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="7254" />
         <source>%1 results · %2 indexed files</source>
-        <translation type="unfinished" />
+        <translation>%1 个结果 · %2 个已索引文件</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="7256" />
         <source> · Similar to %1</source>
-        <translation type="unfinished" />
+        <translation> · 与 %1 相似</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="7258" />
         <source> · Updating index</source>
-        <translation type="unfinished" />
+        <translation> · 正在更新索引</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="7260" />
         <source> · %1 offline folders</source>
-        <translation type="unfinished" />
+        <translation> · %1 个离线文件夹</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="7262" />
         <source> · Some paths use periodic refresh</source>
-        <translation type="unfinished" />
+        <translation> · 部分路径使用定期刷新</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="7266" />
@@ -6385,17 +6393,17 @@ Choose a file to see its spectrum.</source>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="7268" />
         <source>No folder cache. Use Refresh to read the folder.</source>
-        <translation type="unfinished" />
+        <translation>无文件夹缓存。使用“刷新”读取文件夹。</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="7270" />
         <source>%1 of %2 files</source>
-        <translation type="unfinished" />
+        <translation>%1 / %2 个文件</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="7272" />
         <source> · Reading tags</source>
-        <translation type="unfinished" />
+        <translation> · 正在读取标签</translation>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="7291" />
@@ -6423,94 +6431,95 @@ Choose a file to see its spectrum.</source>
     <message>
         <location filename="../src/ui/metadatadock.cpp" line="156" />
         <source>Field</source>
-        <translation type="unfinished" />
+        <translation>字段</translation>
     </message>
     <message>
         <location filename="../src/ui/metadatadock.cpp" line="156" />
         <source>Value</source>
-        <translation type="unfinished" />
+        <translation>值</translation>
     </message>
     <message>
         <location filename="../src/ui/metadatadock.cpp" line="176" />
         <source>No file selected</source>
-        <translation type="unfinished" />
+        <translation>未选择文件</translation>
     </message>
     <message>
         <location filename="../src/ui/metadatadock.cpp" line="179" />
         <source>Select a row to inspect its stream details, tags and markers.</source>
-        <translation type="unfinished" />
+        <translation>选择一行以查看其流详情、标签和标记。</translation>
     </message>
     <message>
         <location filename="../src/ui/metadatadock.cpp" line="198" />
         <source>Copy Fields</source>
-        <translation type="unfinished" />
+        <translation>复制字段</translation>
     </message>
     <message>
         <location filename="../src/ui/metadatadock.cpp" line="203" />
         <source>Copy Values</source>
-        <translation type="unfinished" />
+        <translation>复制值</translation>
     </message>
     <message>
         <location filename="../src/ui/metadatadock.cpp" line="206" />
         <source>Search for This Value</source>
-        <translation type="unfinished" />
+        <translation>搜索此值</translation>
     </message>
     <message>
         <location filename="../src/ui/metadatadock.cpp" line="286" />
         <source>Copied %1</source>
-        <translation type="unfinished" />
+        <translation>已复制 %1</translation>
     </message>
     <message>
         <location filename="../src/ui/metadatadock.cpp" line="304" />
         <source>Copy value</source>
-        <translation type="unfinished" />
+        <translation>复制值</translation>
     </message>
     <message>
         <location filename="../src/ui/metadatadock.cpp" line="306" />
         <source>Append filter to search</source>
-        <translation type="unfinished" />
+        <translation>将筛选条件追加到搜索</translation>
     </message>
     <message>
         <location filename="../src/ui/metadatadock.cpp" line="394" />
         <source>Status</source>
-        <translation type="unfinished" />
+        <translation>状态</translation>
     </message>
     <message>
         <location filename="../src/ui/metadatadock.cpp" line="394" />
         <source>Offline</source>
-        <translation type="unfinished" />
+        <translation>离线</translation>
     </message>
     <message>
         <location filename="../src/ui/metadatadock.cpp" line="408" />
         <source>Inferred Keywords</source>
-        <translation type="unfinished" />
+        <translation>推断的关键词</translation>
     </message>
     <message>
         <location filename="../src/ui/metadatadock.cpp" line="412" />
         <source>User Tags</source>
-        <translation type="unfinished" />
+        <translation>用户标签</translation>
     </message>
     <message>
         <location filename="../src/ui/metadatadock.cpp" line="423" />
         <source>Unavailable</source>
-        <translation type="unfinished" />
+        <translation>不可用</translation>
     </message>
     <message>
         <location filename="../src/ui/metadatadock.cpp" line="427" />
         <source>Some tag bytes could not be decoded.
 %1</source>
-        <translation type="unfinished" />
+        <translation>部分标签字节无法解码。
+%1</translation>
     </message>
     <message>
         <location filename="../src/ui/metadatadock.cpp" line="431" />
         <source>Alt+click or use the row icon to append this filter to the search.</source>
-        <translation type="unfinished" />
+        <translation>Alt+单击或使用行图标将此筛选条件追加到搜索。</translation>
     </message>
     <message numerus="yes">
         <location filename="../src/ui/metadatadock.cpp" line="462" />
         <source>Copied %n metadata field(s).</source>
-        <translation type="unfinished">
-            <numerusform />
+        <translation>
+            <numerusform>已复制 %n 个元数据字段。</numerusform>
         </translation>
     </message>
 </context>
@@ -6519,34 +6528,34 @@ Choose a file to see its spectrum.</source>
     <message>
         <location filename="../src/platform/midiinput.cpp" line="72" />
         <source>ALSA MIDI input is unavailable. %1</source>
-        <translation type="unfinished" />
+        <translation>ALSA MIDI 输入不可用。%1</translation>
     </message>
     <message>
         <location filename="../src/platform/midiinput.cpp" line="93" />
         <source>%1 · %2 (%3:%4)</source>
-        <translation type="unfinished" />
+        <translation>%1 · %2 (%3:%4)</translation>
     </message>
     <message>
         <location filename="../src/platform/midiinput.cpp" line="98" />
         <location filename="../src/platform/midiinput.cpp" line="136" />
         <source>MIDI input is unavailable on this platform.</source>
-        <translation type="unfinished" />
+        <translation>此平台不支持 MIDI 输入。</translation>
     </message>
     <message>
         <location filename="../src/platform/midiinput.cpp" line="115" />
         <location filename="../src/platform/midiinput.cpp" line="131" />
         <source>Could not open MIDI input. %1</source>
-        <translation type="unfinished" />
+        <translation>无法打开 MIDI 输入。%1</translation>
     </message>
     <message>
         <location filename="../src/platform/midiinput.cpp" line="165" />
         <source>The MIDI input disconnected. %1</source>
-        <translation type="unfinished" />
+        <translation>MIDI 输入已断开。%1</translation>
     </message>
     <message>
         <location filename="../src/platform/midiinput.cpp" line="172" />
         <source>The selected MIDI input disconnected.</source>
-        <translation type="unfinished" />
+        <translation>所选 MIDI 输入已断开。</translation>
     </message>
 </context>
 <context>
@@ -6554,37 +6563,37 @@ Choose a file to see its spectrum.</source>
     <message>
         <location filename="../src/audio/recording.cpp" line="91" />
         <source>The recording drive could not keep up. The audio captured before the interruption was saved.</source>
-        <translation type="unfinished" />
+        <translation>录制磁盘速度不足。中断前采集的音频已保存。</translation>
     </message>
     <message>
         <location filename="../src/audio/recording.cpp" line="115" />
         <source>The recording folder is unavailable.</source>
-        <translation type="unfinished" />
+        <translation>录制文件夹不可用。</translation>
     </message>
     <message>
         <location filename="../src/audio/recording.cpp" line="119" />
         <source>The playback format cannot be recorded.</source>
-        <translation type="unfinished" />
+        <translation>此播放格式无法录制。</translation>
     </message>
     <message>
         <location filename="../src/audio/recording.cpp" line="131" />
         <source>Could not load the recording encoder.</source>
-        <translation type="unfinished" />
+        <translation>无法加载录制编码器。</translation>
     </message>
     <message>
         <location filename="../src/audio/recording.cpp" line="164" />
         <source>No playback audio was captured.</source>
-        <translation type="unfinished" />
+        <translation>未采集到播放音频。</translation>
     </message>
     <message>
         <location filename="../src/audio/recording.cpp" line="176" />
         <source>Could not prepare the recording for verification.</source>
-        <translation type="unfinished" />
+        <translation>无法准备录制文件以供校验。</translation>
     </message>
     <message>
         <location filename="../src/audio/recording.cpp" line="181" />
         <source>The recording failed verification.</source>
-        <translation type="unfinished" />
+        <translation>录制文件未通过校验。</translation>
     </message>
 </context>
 <context>
@@ -6592,7 +6601,7 @@ Choose a file to see its spectrum.</source>
     <message>
         <location filename="../src/audio/playback.cpp" line="120" />
         <source>This slice is outside the current audio file.</source>
-        <translation type="unfinished" />
+        <translation>此切片超出当前音频文件范围。</translation>
     </message>
     <message>
         <location filename="../src/audio/playback.cpp" line="300" />
@@ -6602,52 +6611,52 @@ Choose a file to see its spectrum.</source>
     <message>
         <location filename="../src/audio/playback.cpp" line="412" />
         <source>Could not load audio output. %1</source>
-        <translation type="unfinished" />
+        <translation>无法加载音频输出。%1</translation>
     </message>
     <message>
         <location filename="../src/audio/playback.cpp" line="454" />
         <source>%1 · %2 · %3 Hz · %4 ch</source>
-        <translation type="unfinished" />
+        <translation>%1 · %2 · %3 Hz · %4 声道</translation>
     </message>
     <message>
         <location filename="../src/audio/playback.cpp" line="457" />
         <source>Source audio is converted from %1 Hz to the output rate.</source>
-        <translation type="unfinished" />
+        <translation>源音频将从 %1 Hz 转换为输出采样率。</translation>
     </message>
     <message>
         <location filename="../src/audio/playback.cpp" line="459" />
         <source>Direct multichannel output needs a matching speaker layout.</source>
-        <translation type="unfinished" />
+        <translation>直接多声道输出需要匹配的扬声器布局。</translation>
     </message>
     <message>
         <location filename="../src/audio/playback.cpp" line="501" />
         <source>The output format changed. The audio captured before the change was saved.</source>
-        <translation type="unfinished" />
+        <translation>输出格式已更改。更改前采集的音频已保存。</translation>
     </message>
     <message>
         <location filename="../src/audio/playback.cpp" line="819" />
         <source>Could not read audio for pitch and speed processing.</source>
-        <translation type="unfinished" />
+        <translation>无法读取音频以进行音高和速度处理。</translation>
     </message>
     <message>
         <location filename="../src/audio/playback.cpp" line="843" />
         <source>Could not read audio samples.</source>
-        <translation type="unfinished" />
+        <translation>无法读取音频采样。</translation>
     </message>
     <message>
         <location filename="../src/audio/playback.cpp" line="864" />
         <source>The audio output disconnected. Press Play to reconnect.</source>
-        <translation type="unfinished" />
+        <translation>音频输出已断开。按“播放”重新连接。</translation>
     </message>
     <message>
         <location filename="../src/audio/playback.cpp" line="883" />
         <source>Could not send samples to the audio output.</source>
-        <translation type="unfinished" />
+        <translation>无法将采样发送到音频输出。</translation>
     </message>
     <message>
         <location filename="../src/audio/playback.cpp" line="930" />
         <source>This file contains no playable audio samples.</source>
-        <translation type="unfinished" />
+        <translation>此文件不包含可播放的音频采样。</translation>
     </message>
 </context>
 <context>
@@ -6655,27 +6664,27 @@ Choose a file to see its spectrum.</source>
     <message>
         <location filename="../src/library/batchqueue.cpp" line="76" />
         <source>This batch is too large for one queue entry. Split it into smaller drops.</source>
-        <translation type="unfinished" />
+        <translation>此批次对于单个队列条目过大。请拆分为更小的拖放批次。</translation>
     </message>
     <message>
         <location filename="../src/library/batchqueue.cpp" line="82" />
         <source>Could not save the batch queue. %1</source>
-        <translation type="unfinished" />
+        <translation>无法保存批处理队列。%1</translation>
     </message>
     <message>
         <location filename="../src/library/batchqueue.cpp" line="100" />
         <source>This batch has too many input paths. Split it into smaller drops.</source>
-        <translation type="unfinished" />
+        <translation>此批次的输入路径过多。请拆分为更小的拖放批次。</translation>
     </message>
     <message>
         <location filename="../src/library/batchqueue.cpp" line="105" />
         <source>Could not save the batch input list. %1</source>
-        <translation type="unfinished" />
+        <translation>无法保存批处理输入列表。%1</translation>
     </message>
     <message>
         <location filename="../src/library/batchqueue.cpp" line="119" />
         <source>The recorded input list for this batch is missing or invalid.</source>
-        <translation type="unfinished" />
+        <translation>此批次的已记录输入列表缺失或无效。</translation>
     </message>
 </context>
 <context>
@@ -6683,7 +6692,7 @@ Choose a file to see its spectrum.</source>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1087" />
         <source>Resize window</source>
-        <translation type="unfinished" />
+        <translation>调整窗口大小</translation>
     </message>
 </context>
 <context>
@@ -6691,7 +6700,7 @@ Choose a file to see its spectrum.</source>
     <message>
         <location filename="../src/platform/shortcutportal.cpp" line="159" />
         <source>Toggle the Somium window</source>
-        <translation type="unfinished" />
+        <translation>切换 Somium 窗口</translation>
     </message>
 </context>
 <context>
@@ -6700,12 +6709,12 @@ Choose a file to see its spectrum.</source>
         <location filename="../src/ui/spectrumview.cpp" line="50" />
         <location filename="../src/ui/spectrumview.cpp" line="70" />
         <source>Frequency spectrum</source>
-        <translation type="unfinished" />
+        <translation>频谱</translation>
     </message>
     <message>
         <location filename="../src/ui/spectrumview.cpp" line="70" />
         <source>Musical spectrum</source>
-        <translation type="unfinished" />
+        <translation>音乐频谱</translation>
     </message>
 </context>
 <context>
@@ -6713,7 +6722,7 @@ Choose a file to see its spectrum.</source>
     <message>
         <location filename="../src/metadata/writeback.cpp" line="216" />
         <source>Could not save the metadata recovery journal. %1</source>
-        <translation type="unfinished" />
+        <translation>无法保存元数据恢复日志。%1</translation>
     </message>
 </context>
 <context>
@@ -6721,7 +6730,7 @@ Choose a file to see its spectrum.</source>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="101" />
         <source>Typography preview</source>
-        <translation type="unfinished" />
+        <translation>字体预览</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="137" />
@@ -6731,17 +6740,17 @@ Choose a file to see its spectrum.</source>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="137" />
         <source>Duration</source>
-        <translation type="unfinished" />
+        <translation>时长</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="137" />
         <source>Rate</source>
-        <translation type="unfinished" />
+        <translation>速率</translation>
     </message>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="137" />
         <source>Description</source>
-        <translation type="unfinished" />
+        <translation>描述</translation>
     </message>
 </context>
 <context>
@@ -6749,51 +6758,51 @@ Choose a file to see its spectrum.</source>
     <message>
         <location filename="../src/ui/usertagsdialog.cpp" line="54" />
         <source>Edit User Tags</source>
-        <translation type="unfinished" />
+        <translation>编辑用户标签</translation>
     </message>
     <message>
         <location filename="../src/ui/usertagsdialog.cpp" line="83" />
         <source>This file has no user tags yet.</source>
-        <translation type="unfinished" />
+        <translation>此文件尚无用户标签。</translation>
     </message>
     <message>
         <location filename="../src/ui/usertagsdialog.cpp" line="84" />
         <source>Current tags: %1</source>
-        <translation type="unfinished" />
+        <translation>当前标签：%1</translation>
     </message>
     <message numerus="yes">
         <location filename="../src/ui/usertagsdialog.cpp" line="87" />
         <source>%n file(s) selected. They share no user tags yet.</source>
-        <translation type="unfinished">
-            <numerusform />
+        <translation>
+            <numerusform>已选择 %n 个文件。它们尚无共同的用户标签。</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <location filename="../src/ui/usertagsdialog.cpp" line="88" />
         <source>%n file(s) selected. The field starts with the tags they all share: %1</source>
-        <translation type="unfinished">
-            <numerusform />
+        <translation>
+            <numerusform>已选择 %n 个文件。该字段以它们的共同标签开头：%1</numerusform>
         </translation>
     </message>
     <message>
         <location filename="../src/ui/usertagsdialog.cpp" line="94" />
         <source>Separate tags with commas</source>
-        <translation type="unfinished" />
+        <translation>用逗号分隔标签</translation>
     </message>
     <message>
         <location filename="../src/ui/usertagsdialog.cpp" line="97" />
         <source>Tags</source>
-        <translation type="unfinished" />
+        <translation>标签</translation>
     </message>
     <message>
         <location filename="../src/ui/usertagsdialog.cpp" line="99" />
         <source>Remove these tags</source>
-        <translation type="unfinished" />
+        <translation>移除这些标签</translation>
     </message>
     <message>
         <location filename="../src/ui/usertagsdialog.cpp" line="151" />
         <source>Enter at least one tag.</source>
-        <translation type="unfinished" />
+        <translation>请至少输入一个标签。</translation>
     </message>
 </context>
 <context>
@@ -6806,52 +6815,52 @@ Choose a file to see its spectrum.</source>
     <message>
         <location filename="../src/ui/waveformview.cpp" line="868" />
         <source>Drag to scroll the view</source>
-        <translation type="unfinished" />
+        <translation>拖动以滚动视图</translation>
     </message>
     <message>
         <location filename="../src/ui/waveformview.cpp" line="873" />
         <source>Drag selection as a WAV clip</source>
-        <translation type="unfinished" />
+        <translation>将选区作为 WAV 片段拖动</translation>
     </message>
     <message>
         <location filename="../src/ui/waveformview.cpp" line="878" />
         <source>Drag to adjust this selection edge</source>
-        <translation type="unfinished" />
+        <translation>拖动以调整此选区边缘</translation>
     </message>
     <message>
         <location filename="../src/ui/waveformview.cpp" line="883" />
         <source>Drag to move this loop point</source>
-        <translation type="unfinished" />
+        <translation>拖动以移动此循环点</translation>
     </message>
     <message>
         <location filename="../src/ui/waveformview.cpp" line="889" />
         <source>Drag to move · Right-click to remove this slice</source>
-        <translation type="unfinished" />
+        <translation>拖动以移动 · 右键单击移除此切片</translation>
     </message>
     <message>
         <location filename="../src/ui/waveformview.cpp" line="896" />
         <source>Frame %1</source>
-        <translation type="unfinished" />
+        <translation>帧 %1</translation>
     </message>
     <message>
         <location filename="../src/ui/waveformview.cpp" line="912" />
         <source>Shift+drag selects · Shift+scroll pans</source>
-        <translation type="unfinished" />
+        <translation>Shift+拖动选择 · Shift+滚动平移</translation>
     </message>
     <message>
         <location filename="../src/ui/waveformview.cpp" line="914" />
         <source>Alt+click adds a cut point</source>
-        <translation type="unfinished" />
+        <translation>Alt+单击添加剪切点</translation>
     </message>
     <message>
         <location filename="../src/ui/waveformview.cpp" line="1298" />
         <source>−6 dB</source>
-        <translation type="unfinished" />
+        <translation>−6 dB</translation>
     </message>
     <message>
         <location filename="../src/ui/waveformview.cpp" line="1495" />
         <source>%1 smp</source>
-        <translation type="unfinished" />
+        <translation>%1 采样</translation>
     </message>
 </context>
 </TS>
