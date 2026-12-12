@@ -72,13 +72,28 @@ When packaging on Windows, keep `somium_audio.dll`, `somium_media.dll`, `somium_
 
 ## Automated Test Suite (CTest)
 
-Run `ctest --preset debug` or `ctest --preset release`. The suite runs headlessly (`QT_QPA_PLATFORM=offscreen`) and registers up to 25 tests:
+Run `ctest --preset debug` or `ctest --preset release`. The suite runs headlessly (`QT_QPA_PLATFORM=offscreen`) and registers up to 31 tests (28 on Windows):
 
 - **Lifecycle & UI**: `app.bootstrap`, `app.lifecycle`, `app.i18n`, `app.typography` (HarfBuzz `locl` fixture for `骨`/`直`/`关`/`刃`), `app.preferences`, `app.theme`, `app.controlstyle_pixels`, `app.searchfield_pixels.{1,2}`, `app.waveform_pixels.{1,1.25,1.5,1.75,2,2.5}`.
 - **Audio & Media**: `app.audio`, `app.media.ape_tracker` (checked-in APE + generated MOD/XM/IT/S3M), `app.audio.alsa` (Linux), `app.media` (requires `ffmpeg` on `PATH`).
 - **Search, Storage & Metadata**: `app.search`, `app.usertags`, `app.clipdrops`, `app.batch`, `app.metadata`, `app.metadata.compressed` (requires `ffmpeg` on `PATH`).
 
-CI (`.github/workflows/build.yml`) runs Release configure, build, and CTest on `ubuntu-24.04` and `windows-2022`.
+## Continuous Integration
+
+`.github/workflows/build.yml` builds, tests and packages both desktop targets on every push to `main`, every pull request and every version tag:
+
+| Job | Runner | Work |
+| --- | --- | --- |
+| Linux x86_64 (GCC) | `ubuntu-24.04` | Qt 6.8.3 via `install-qt-action`, distribution FFmpeg/FluidSynth/ALSA/PipeWire/JACK packages, Release build, full CTest run, staged install packed as `somium-<version>-linux-x86_64.tar.gz` |
+| Windows x64 (MSVC) | `windows-2022` | Qt 6.8.3 MSVC kit, vcpkg `ffmpeg[openmpt]` and `fluidsynth` from a persistent binary cache, Release build, CTest run, `windeployqt` package as `somium-<version>-windows-x64.zip` |
+| Publish GitHub release | `ubuntu-24.04` | on `v*` tags only: attaches both packages to the release of that name |
+
+Notes for maintainers:
+
+- The install tree is exported as the `Runtime` component, so packaging runs `cmake --install --component Runtime` and never picks up the FetchContent harfbuzz headers and static libraries.
+- Qt and the vcpkg archives are cached; the vcpkg cache is saved even when the Windows job fails, so a broken build does not force a 40-minute FFmpeg recompile.
+- Documentation-only pushes and changes under `translations/` are skipped.
+- The Windows GUI tests get one retry of their failures: `app.lifecycle` launches real processes and can lose that race on a shared runner.
 
 ## Opt-In Hardware, Stress & Benchmark Harnesses
 
