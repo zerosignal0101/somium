@@ -115,6 +115,18 @@
 namespace somium {
 namespace {
 
+// F5 is the refresh gesture this application promises; the platform may map
+// Refresh to more chords (KDE adds Ctrl+R), and those differ per desktop, so
+// every surface that needs the set derives it here instead of guessing.
+QList<QKeySequence> refreshDefaultKeys()
+{
+    auto keys = QKeySequence::keyBindings(QKeySequence::Refresh);
+    const QKeySequence f5(Qt::Key_F5);
+    if (!keys.contains(f5))
+        keys.prepend(f5);
+    return keys;
+}
+
 // One undo step built from two closures. The stack covers waveform slices and
 // the settings lists, so each entry can say what it will restore.
 class CallbackCommand final : public QUndoCommand
@@ -1913,11 +1925,7 @@ void MainWindow::buildUi()
         else
             refresh();
     });
-    auto refreshKeys = QKeySequence::keyBindings(QKeySequence::Refresh);
-    const QKeySequence refreshKey(Qt::Key_F5);
-    if (!refreshKeys.contains(refreshKey))
-        refreshKeys.prepend(refreshKey);
-    bindShortcut(QStringLiteral("refresh"), reload, refreshKeys);
+    bindShortcut(QStringLiteral("refresh"), reload, refreshDefaultKeys());
     auto *reloadTags = fileMenu->addAction(tr("Refresh Selected Metadata"), this, &MainWindow::refreshSelectedMetadata);
     bindShortcut(QStringLiteral("refresh_metadata"), reloadTags, {QKeySequence(Qt::SHIFT | Qt::Key_F5)});
     auto *rescan = fileMenu->addAction(tr("Rescan Folder and Metadata"), this, [this] {
@@ -3062,7 +3070,14 @@ void MainWindow::buildRecordingControls(QHBoxLayout *controls, QWidget *content)
     button->setProperty("accentRole", QStringLiteral("danger"));
     recordPlayback_ = new QAction(tr("Record Playback"), button);
     recordPlayback_->setToolTip(tr("Record Playback"));
-    bindShortcut(QStringLiteral("record_playback"), recordPlayback_, {QKeySequence(Qt::CTRL | Qt::Key_R)});
+    // Ctrl+R is the record gesture in audio tools, but some desktops also map
+    // Refresh to it. Claim it only when Refresh does not, so a fresh profile
+    // never opens with a conflict that the user did not create.
+    const QKeySequence recordKey(Qt::CTRL | Qt::Key_R);
+    const auto refreshKeys = shortcutKeys(ShortcutBinding{QStringLiteral("refresh"), QString{}, refreshDefaultKeys()},
+                                          preferences_.shortcuts);
+    bindShortcut(QStringLiteral("record_playback"), recordPlayback_,
+                 refreshKeys.contains(recordKey) ? QList<QKeySequence>{} : QList<QKeySequence>{recordKey});
     // The button only holds the action; adding it to the window is what gives
     // the chord a window-wide context to fire in.
     recordPlayback_->setShortcutContext(Qt::WindowShortcut);
