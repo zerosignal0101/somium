@@ -43,8 +43,12 @@ void ControlStyle::drawPrimitive(PrimitiveElement element, const QStyleOption *o
         return;
     }
 
-    const QRect slot(option->rect.center() - QPoint(indicatorSize / 2, indicatorSize / 2),
-                     QSize(indicatorSize, indicatorSize));
+    // QRect::center() rounds down, so a 14x14 option rect reports (6, 6) and
+    // centring by half the indicator put the slot at (-1, -1). The clip around
+    // the indicator then cut the leading edges away; alignedRect keeps the slot
+    // inside the rect.
+    const QRect slot = QStyle::alignedRect(option->direction, Qt::AlignCenter,
+                                           QSize(indicatorSize, indicatorSize), option->rect);
     const bool checked = option->state.testFlag(State_On);
     const bool mixed = option->state.testFlag(State_NoChange);
     const bool enabled = option->state.testFlag(State_Enabled);

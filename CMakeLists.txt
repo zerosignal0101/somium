@@ -339,6 +339,12 @@ if(BUILD_TESTING)
     set_target_properties(somium_theme_test PROPERTIES CXX_EXTENSIONS OFF)
     target_link_libraries(somium_theme_test PRIVATE Qt6::Gui)
 
+    add_executable(somium_controlstyle_test tests/controlstyle_pixels.cpp src/ui/controlstyle.cpp src/ui/theme.cpp)
+    target_include_directories(somium_controlstyle_test PRIVATE src)
+    target_compile_features(somium_controlstyle_test PRIVATE cxx_std_20)
+    set_target_properties(somium_controlstyle_test PROPERTIES CXX_EXTENSIONS OFF)
+    target_link_libraries(somium_controlstyle_test PRIVATE Qt6::Widgets)
+
     add_executable(somium_i18n_test tests/translations.cpp)
     set_target_properties(somium_i18n_test PROPERTIES CXX_EXTENSIONS OFF)
     target_link_libraries(somium_i18n_test PRIVATE Qt6::Core)
@@ -387,6 +393,7 @@ if(BUILD_TESTING)
     add_test(NAME app.typography COMMAND somium_typography_test "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/locale-font.b64")
     add_test(NAME app.preferences COMMAND somium_preferences_test)
     add_test(NAME app.theme COMMAND somium_theme_test)
+    add_test(NAME app.controlstyle_pixels COMMAND somium_controlstyle_test)
     add_test(NAME app.metadata COMMAND somium_metadata_test)
     add_test(NAME app.audio COMMAND somium_audio_test)
     add_test(NAME app.media.ape_tracker COMMAND somium_audio_test
@@ -395,7 +402,8 @@ if(BUILD_TESTING)
     add_test(NAME app.usertags COMMAND somium_usertags_test)
     add_test(NAME app.clipdrops COMMAND somium_clipdrops_test)
     add_test(NAME app.batch COMMAND somium_batch_test)
-    set_tests_properties(app.i18n app.bootstrap app.lifecycle app.typography app.preferences app.theme app.metadata app.audio
+    set_tests_properties(app.i18n app.bootstrap app.lifecycle app.typography app.preferences app.theme app.controlstyle_pixels
+        app.metadata app.audio
         app.media.ape_tracker app.search app.usertags app.clipdrops app.batch PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
         ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"

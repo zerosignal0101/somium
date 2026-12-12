@@ -72,9 +72,9 @@ When packaging on Windows, keep `somium_audio.dll`, `somium_media.dll`, `somium_
 
 ## Automated Test Suite (CTest)
 
-Run `ctest --preset debug` or `ctest --preset release`. The suite runs headlessly (`QT_QPA_PLATFORM=offscreen`) and registers up to 24 tests:
+Run `ctest --preset debug` or `ctest --preset release`. The suite runs headlessly (`QT_QPA_PLATFORM=offscreen`) and registers up to 25 tests:
 
-- **Lifecycle & UI**: `app.bootstrap`, `app.lifecycle`, `app.i18n`, `app.typography` (HarfBuzz `locl` fixture for `骨`/`直`/`关`/`刃`), `app.preferences`, `app.theme`, `app.searchfield_pixels.{1,2}`, `app.waveform_pixels.{1,1.25,1.5,1.75,2,2.5}`.
+- **Lifecycle & UI**: `app.bootstrap`, `app.lifecycle`, `app.i18n`, `app.typography` (HarfBuzz `locl` fixture for `骨`/`直`/`关`/`刃`), `app.preferences`, `app.theme`, `app.controlstyle_pixels`, `app.searchfield_pixels.{1,2}`, `app.waveform_pixels.{1,1.25,1.5,1.75,2,2.5}`.
 - **Audio & Media**: `app.audio`, `app.media.ape_tracker` (checked-in APE + generated MOD/XM/IT/S3M), `app.audio.alsa` (Linux), `app.media` (requires `ffmpeg` on `PATH`).
 - **Search, Storage & Metadata**: `app.search`, `app.usertags`, `app.clipdrops`, `app.batch`, `app.metadata`, `app.metadata.compressed` (requires `ffmpeg` on `PATH`).
 
