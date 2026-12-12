@@ -23,10 +23,9 @@ bool separator(QChar character)
     return character.isSpace() || character == u'_' || character == u'-' || character == u'.';
 }
 
-QString diagnostic(const char *text)
-{
-    return QCoreApplication::translate("Query", text);
-}
+struct QueryText {
+    Q_DECLARE_TR_FUNCTIONS(Query)
+};
 
 bool closeWord(QStringView left, QStringView right)
 {
@@ -284,7 +283,7 @@ std::optional<Query> Query::parse(QStringView input, QString &error)
     QList<int> active{0};
     query.groups_.append(Group{});
     const auto invalidGroup = [&error] {
-        error = diagnostic("Enter a search term on either side of | and close any open group.");
+        error = QueryText::tr("Enter a search term on either side of | and close any open group.");
         return std::optional<Query>{};
     };
     qsizetype offset = 0;
@@ -332,7 +331,7 @@ std::optional<Query> Query::parse(QStringView input, QString &error)
             const auto name = fold(input.sliced(offset, prefixEnd - offset));
             const auto field = fields.constFind(name);
             if (field == fields.cend()) {
-                error = diagnostic("Unknown search field %1.").arg(name);
+                error = QueryText::tr("Unknown search field %1.").arg(name);
                 return std::nullopt;
             }
             term.field = field.value();
@@ -364,7 +363,7 @@ std::optional<Query> Query::parse(QStringView input, QString &error)
             }
             if (offset == input.size() || (++offset < input.size() && !input[offset].isSpace()
                                           && input[offset] != u')' && input[offset] != u'|')) {
-                error = diagnostic("Close the quoted phrase and separate it from the next term.");
+                error = QueryText::tr("Close the quoted phrase and separate it from the next term.");
                 return std::nullopt;
             }
         } else if (!regex) {
@@ -373,13 +372,13 @@ std::optional<Query> Query::parse(QStringView input, QString &error)
                    && input[offset] != u'|' && input[offset] != u'(' && input[offset] != u')')
                 ++offset;
             if (offset < input.size() && input[offset] == u'"') {
-                error = diagnostic("Start a quoted phrase after a space or a field name.");
+                error = QueryText::tr("Start a quoted phrase after a space or a field name.");
                 return std::nullopt;
             }
             token = input.sliced(start, offset - start).toString();
         }
         if (token.isEmpty()) {
-            error = diagnostic("Enter a search value.");
+            error = QueryText::tr("Enter a search value.");
             return std::nullopt;
         }
         term.text = fold(token);
@@ -399,7 +398,7 @@ std::optional<Query> Query::parse(QStringView input, QString &error)
             const auto minimum = numericValue(range >= 0 ? value.first(range) : value, term.field);
             const auto maximum = range >= 0 ? numericValue(value.sliced(range + 2), term.field) : minimum;
             if (!minimum || !maximum || *maximum < *minimum) {
-                error = diagnostic("Invalid numeric search value %1.").arg(token);
+                error = QueryText::tr("Invalid numeric search value %1.").arg(token);
                 return std::nullopt;
             }
             term.minimum = *minimum;
@@ -407,17 +406,17 @@ std::optional<Query> Query::parse(QStringView input, QString &error)
         } else if (term.field == Field::Has) {
             if (term.text != u"desc" && term.text != u"description" && term.text != u"artist"
                 && term.text != u"orig" && term.text != u"tag" && term.text != u"key") {
-                error = diagnostic("Unknown metadata presence check %1.").arg(token);
+                error = QueryText::tr("Unknown metadata presence check %1.").arg(token);
                 return std::nullopt;
             }
         } else if (term.field == Field::Lossless) {
             if (term.text != u"yes" && term.text != u"no") {
-                error = diagnostic("Use lossless:yes or lossless:no.");
+                error = QueryText::tr("Use lossless:yes or lossless:no.");
                 return std::nullopt;
             }
         } else if (regex || (!term.quoted && (token.contains(u'*') || token.contains(u'?')))) {
             if (token.size() > 256) {
-                error = diagnostic("Keep patterns to 256 characters or fewer.");
+                error = QueryText::tr("Keep patterns to 256 characters or fewer.");
                 return std::nullopt;
             }
             const auto expression = regex ? token
@@ -426,19 +425,19 @@ std::optional<Query> Query::parse(QStringView input, QString &error)
             term.pattern.emplace(QStringLiteral("(*LIMIT_MATCH=30000)(*LIMIT_DEPTH=100)") + expression,
                 QRegularExpression::CaseInsensitiveOption | QRegularExpression::UseUnicodePropertiesOption);
             if (!term.pattern->isValid()) {
-                error = diagnostic("Invalid search pattern. %1").arg(term.pattern->errorString());
+                error = QueryText::tr("Invalid search pattern. %1").arg(term.pattern->errorString());
                 return std::nullopt;
             }
         } else if (!term.quoted && term.text.startsWith(u'~')) {
             term.text.remove(0, 1);
             term.fuzzy = true;
             if (term.text.size() < 3 || term.text.size() > 64) {
-                error = diagnostic("Enter a fuzzy search term with 3 to 64 characters.");
+                error = QueryText::tr("Enter a fuzzy search term with 3 to 64 characters.");
                 return std::nullopt;
             }
         }
         if (query.terms_.size() >= 128) {
-            error = diagnostic("Use at most 128 search terms.");
+            error = QueryText::tr("Use at most 128 search terms.");
             return std::nullopt;
         }
         group.alternatives.last().append(static_cast<int>(query.terms_.size()) + 1);

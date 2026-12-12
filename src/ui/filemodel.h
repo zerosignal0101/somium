@@ -3,6 +3,7 @@
 #include "search/query.h"
 
 #include <QAbstractTableModel>
+#include <QCoreApplication>
 
 namespace somium {
 
@@ -27,6 +28,10 @@ enum class ChannelTopology
 
 class FileModel final : public QAbstractTableModel
 {
+    // The column labels are marked with QT_TRANSLATE_NOOP in the FileModel
+    // context, so the model declares that context for its own tr() calls too.
+    Q_DECLARE_TR_FUNCTIONS(FileModel)
+
 public:
     enum Column {
         Name, Parent, Size, Modified, Extension, Path, Duration, SampleRate, Channels, Description,

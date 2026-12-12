@@ -1257,6 +1257,172 @@
         <source>R128 Album Gain</source>
         <translation>R128 专辑增益</translation>
     </message>
+    <message>
+        <location filename="../src/ui/filemodel.cpp" line="159" />
+        <source>Offline
+%1</source>
+        <translation>离线
+%1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/filemodel.cpp" line="291" />
+        <source>File name</source>
+        <translation>文件名</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/filemodel.cpp" line="293" />
+        <source>Parent</source>
+        <translation>父文件夹</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/filemodel.cpp" line="295" />
+        <source>Size</source>
+        <translation>大小</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/filemodel.cpp" line="297" />
+        <source>Modified</source>
+        <translation>修改时间</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/filemodel.cpp" line="299" />
+        <source>Extension</source>
+        <translation>扩展名</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/filemodel.cpp" line="301" />
+        <source>Full Path</source>
+        <translation>完整路径</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/filemodel.cpp" line="303" />
+        <source>Duration (s)</source>
+        <translation>时长（秒）</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/filemodel.cpp" line="305" />
+        <source>Sample Rate (Hz)</source>
+        <translation>采样率 (Hz)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/filemodel.cpp" line="307" />
+        <source>Channels</source>
+        <translation>声道</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/filemodel.cpp" line="309" />
+        <source>Description</source>
+        <translation>描述</translation>
+    </message>
+</context>
+<context>
+    <name>FormatMark</name>
+    <message>
+        <location filename="../src/ui/formatmark.cpp" line="120" />
+        <source>Mono</source>
+        <translation>单声道</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/formatmark.cpp" line="121" />
+        <source>Stereo</source>
+        <translation>立体声</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/formatmark.cpp" line="122" />
+        <source>Multichannel</source>
+        <translation>多声道</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/formatmark.cpp" line="123" />
+        <source>Stems</source>
+        <translation>分轨</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/formatmark.cpp" line="124" />
+        <location filename="../src/ui/formatmark.cpp" line="154" />
+        <source>Unknown</source>
+        <translation>未知</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/formatmark.cpp" line="133" />
+        <source>One small square: a single channel.</source>
+        <translation>一个小方块：单声道。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/formatmark.cpp" line="135" />
+        <source>One full square: a left and a right channel.</source>
+        <translation>一个整方块：左右两个声道。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/formatmark.cpp" line="137" />
+        <source>Four squares: more than two channels, kept in their source order.</source>
+        <translation>四个方块：两个以上声道，按源顺序排列。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/formatmark.cpp" line="139" />
+        <source>Four bars: a stem bundle, one lane per stem.</source>
+        <translation>四根竖条：分轨集合，每条分轨一行。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/formatmark.cpp" line="141" />
+        <source>One box without a pattern: the channel count has not been read yet.</source>
+        <translation>一个无图案的方框：尚未读取声道数。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/formatmark.cpp" line="149" />
+        <source>Lossless</source>
+        <translation>无损</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/formatmark.cpp" line="150" />
+        <source>Lossy</source>
+        <translation>有损</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/formatmark.cpp" line="151" />
+        <source>MIDI and modules</source>
+        <translation>MIDI 与模块</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/formatmark.cpp" line="152" />
+        <source>Video audio</source>
+        <translation>视频音频</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/formatmark.cpp" line="153" />
+        <source>Special</source>
+        <translation>特殊</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/formatmark.cpp" line="163" />
+        <source>Filled mark: WAV, BWF, FLAC, AIFF, ALAC, WavPack, APE and TTA.</source>
+        <translation>实心标记：WAV、BWF、FLAC、AIFF、ALAC、WavPack、APE 与 TTA。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/formatmark.cpp" line="165" />
+        <source>Hollow mark: MP3, Ogg, Opus, AAC, M4A and WMA.</source>
+        <translation>空心标记：MP3、Ogg、Opus、AAC、M4A 与 WMA。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/formatmark.cpp" line="167" />
+        <source>Slotted mark: MIDI files and tracker modules (MOD, XM, IT, S3M).</source>
+        <translation>开槽标记：MIDI 文件与音轨模块（MOD、XM、IT、S3M）。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/formatmark.cpp" line="169" />
+        <source>Notched mark: the audio track of an MP4, MKV or WebM file.</source>
+        <translation>缺口标记：MP4、MKV 或 WebM 文件中的音轨。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/formatmark.cpp" line="171" />
+        <source>Cored mark: REX loops and DSD files, which follow their own rules.</source>
+        <translation>芯孔标记：REX 循环与 DSD 文件，它们遵循各自的规则。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/formatmark.cpp" line="173" />
+        <source>No mark: the format has not been classified yet.</source>
+        <translation>无标记：尚未归类格式。</translation>
+    </message>
 </context>
 <context>
     <name>Help</name>
@@ -1264,6 +1430,74 @@
         <location filename="../src/ui/helpdialog.cpp" line="147" />
         <source>%1 %2 mark</source>
         <translation>%1 %2 标记</translation>
+    </message>
+</context>
+<context>
+    <name>MainWindow</name>
+    <message>
+        <location filename="../src/ui/mainwindow.cpp" line="398" />
+        <source>Lossless</source>
+        <translation>无损</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/mainwindow.cpp" line="399" />
+        <source>Lossy</source>
+        <translation>有损</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/mainwindow.cpp" line="400" />
+        <source>Mono</source>
+        <translation>单声道</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/mainwindow.cpp" line="401" />
+        <source>Stereo</source>
+        <translation>立体声</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/mainwindow.cpp" line="402" />
+        <source>Multichannel</source>
+        <translation>多声道</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/mainwindow.cpp" line="403" />
+        <source>Under 1 second</source>
+        <translation>不足 1 秒</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/mainwindow.cpp" line="404" />
+        <source>1–5 seconds</source>
+        <translation>1–5 秒</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/mainwindow.cpp" line="405" />
+        <source>Over 5–30 seconds</source>
+        <translation>超过 5 秒至 30 秒</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/mainwindow.cpp" line="406" />
+        <source>Over 30 seconds</source>
+        <translation>超过 30 秒</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/mainwindow.cpp" line="407" />
+        <source>44.1 kHz</source>
+        <translation>44.1 kHz</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/mainwindow.cpp" line="408" />
+        <source>48 kHz</source>
+        <translation>48 kHz</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/mainwindow.cpp" line="409" />
+        <source>96 kHz or higher</source>
+        <translation>96 kHz 及以上</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/mainwindow.cpp" line="410" />
+        <source>Has Description</source>
+        <translation>有描述</translation>
     </message>
 </context>
 <context>
@@ -2217,6 +2451,235 @@
         <location filename="../src/ui/preferencesdialog.cpp" line="1198" />
         <source>Retain supported &amp;tags and cues</source>
         <translation>保留受支持的标签和提示点(&amp;T)</translation>
+    </message>
+</context>
+<context>
+    <name>Query</name>
+    <message>
+        <location filename="../src/search/query.cpp" line="286" />
+        <source>Enter a search term on either side of | and close any open group.</source>
+        <translation>请在 | 两侧各输入一个搜索词，并闭合所有未闭合的分组。</translation>
+    </message>
+    <message>
+        <location filename="../src/search/query.cpp" line="334" />
+        <source>Unknown search field %1.</source>
+        <translation>未知的搜索字段 %1。</translation>
+    </message>
+    <message>
+        <location filename="../src/search/query.cpp" line="366" />
+        <source>Close the quoted phrase and separate it from the next term.</source>
+        <translation>请闭合引号中的短语，并与下一个词分开。</translation>
+    </message>
+    <message>
+        <location filename="../src/search/query.cpp" line="375" />
+        <source>Start a quoted phrase after a space or a field name.</source>
+        <translation>引号短语应出现在空格或字段名之后。</translation>
+    </message>
+    <message>
+        <location filename="../src/search/query.cpp" line="381" />
+        <source>Enter a search value.</source>
+        <translation>请输入搜索值。</translation>
+    </message>
+    <message>
+        <location filename="../src/search/query.cpp" line="401" />
+        <source>Invalid numeric search value %1.</source>
+        <translation>无效的数值搜索值 %1。</translation>
+    </message>
+    <message>
+        <location filename="../src/search/query.cpp" line="409" />
+        <source>Unknown metadata presence check %1.</source>
+        <translation>未知的元数据存在性检查 %1。</translation>
+    </message>
+    <message>
+        <location filename="../src/search/query.cpp" line="414" />
+        <source>Use lossless:yes or lossless:no.</source>
+        <translation>请使用 lossless:yes 或 lossless:no。</translation>
+    </message>
+    <message>
+        <location filename="../src/search/query.cpp" line="419" />
+        <source>Keep patterns to 256 characters or fewer.</source>
+        <translation>模式请保持在 256 个字符以内。</translation>
+    </message>
+    <message>
+        <location filename="../src/search/query.cpp" line="428" />
+        <source>Invalid search pattern. %1</source>
+        <translation>无效的搜索模式。%1</translation>
+    </message>
+    <message>
+        <location filename="../src/search/query.cpp" line="435" />
+        <source>Enter a fuzzy search term with 3 to 64 characters.</source>
+        <translation>请输入 3 至 64 个字符的模糊搜索词。</translation>
+    </message>
+    <message>
+        <location filename="../src/search/query.cpp" line="440" />
+        <source>Use at most 128 search terms.</source>
+        <translation>搜索词最多使用 128 个。</translation>
+    </message>
+</context>
+<context>
+    <name>ScanMode</name>
+    <message>
+        <location filename="../src/ui/scanmodehelp.cpp" line="17" />
+        <source>Detail</source>
+        <translation>详细</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/scanmodehelp.cpp" line="18" />
+        <source>Cache</source>
+        <translation>缓存</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/scanmodehelp.cpp" line="19" />
+        <source>Bullet</source>
+        <translation>速览</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/scanmodehelp.cpp" line="28" />
+        <source>Lists names and attributes first, then reads and caches tags in the background. The default, and the one that fills the metadata panel.</source>
+        <translation>先列出名称与属性，再在后台读取并缓存标签。默认模式，也是填充元数据面板的模式。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/scanmodehelp.cpp" line="31" />
+        <source>Opens the snapshot saved for this folder and recursion setting instead of reading the disk. Refresh reads the folder from disk and updates the snapshot.</source>
+        <translation>直接打开为该文件夹及递归设置保存的快照，而不是读取磁盘。刷新会从磁盘读取文件夹并更新快照。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/scanmodehelp.cpp" line="34" />
+        <source>Reads names and filesystem attributes only and leaves tag parsing to the metadata commands. Fastest for deep folders and network volumes.</source>
+        <translation>仅读取名称和文件系统属性，标签解析交给元数据命令。对深层文件夹和网络卷最快。</translation>
+    </message>
+</context>
+<context>
+    <name>SearchFields</name>
+    <message>
+        <location filename="../src/search/searchfields.cpp" line="22" />
+        <source>Any part of the file name, split at _ - . and case changes.</source>
+        <translation>文件名任意部分，按 _ - . 和大小写变化切分。</translation>
+    </message>
+    <message>
+        <location filename="../src/search/searchfields.cpp" line="24" />
+        <source>The extension without the dot.</source>
+        <translation>不含点号的扩展名。</translation>
+    </message>
+    <message>
+        <location filename="../src/search/searchfields.cpp" line="25" />
+        <source>The name of the containing folder.</source>
+        <translation>所在文件夹的名称。</translation>
+    </message>
+    <message>
+        <location filename="../src/search/searchfields.cpp" line="27" />
+        <source>Any part of the full path.</source>
+        <translation>完整路径的任意部分。</translation>
+    </message>
+    <message>
+        <location filename="../src/search/searchfields.cpp" line="28" />
+        <source>Description or comment text, quoted for phrases.</source>
+        <translation>描述或注释文字，短语需加引号。</translation>
+    </message>
+    <message>
+        <location filename="../src/search/searchfields.cpp" line="30" />
+        <source>The artist tag.</source>
+        <translation>艺术家标签。</translation>
+    </message>
+    <message>
+        <location filename="../src/search/searchfields.cpp" line="31" />
+        <source>The BWF originator tag.</source>
+        <translation>BWF 创建者标签。</translation>
+    </message>
+    <message>
+        <location filename="../src/search/searchfields.cpp" line="33" />
+        <source>User tags, descriptions and the keywords Somium infers from the name.</source>
+        <translation>用户标签、描述，以及 Somium 从文件名推断的关键词。</translation>
+    </message>
+    <message>
+        <location filename="../src/search/searchfields.cpp" line="35" />
+        <source>Present at all: desc, artist, orig, tag or key.</source>
+        <translation>字段是否存在：desc、artist、orig、tag 或 key。</translation>
+    </message>
+    <message>
+        <location filename="../src/search/searchfields.cpp" line="37" />
+        <source>yes or no.</source>
+        <translation>yes 或 no。</translation>
+    </message>
+    <message>
+        <location filename="../src/search/searchfields.cpp" line="38" />
+        <source>Sample rate; khz is accepted.</source>
+        <translation>采样率；可接受 khz。</translation>
+    </message>
+    <message>
+        <location filename="../src/search/searchfields.cpp" line="40" />
+        <source>Bit depth.</source>
+        <translation>位深。</translation>
+    </message>
+    <message>
+        <location filename="../src/search/searchfields.cpp" line="41" />
+        <source>Channel count.</source>
+        <translation>声道数。</translation>
+    </message>
+    <message>
+        <location filename="../src/search/searchfields.cpp" line="42" />
+        <source>Duration in s, ms or min; a..b for a range.</source>
+        <translation>时长，单位为 s、ms 或 min；用 a..b 表示范围。</translation>
+    </message>
+    <message>
+        <location filename="../src/search/searchfields.cpp" line="44" />
+        <source>File size in b, kb, mb, gb, or kib, mib, gib.</source>
+        <translation>文件大小，单位为 b、kb、mb、gb，或 kib、mib、gib。</translation>
+    </message>
+    <message>
+        <location filename="../src/search/searchfields.cpp" line="46" />
+        <source>Tagged tempo.</source>
+        <translation>标签中的速度。</translation>
+    </message>
+    <message>
+        <location filename="../src/search/searchfields.cpp" line="47" />
+        <source>Tagged musical key, quoted when it has a space.</source>
+        <translation>标签中的调性，含空格时加引号。</translation>
+    </message>
+    <message>
+        <location filename="../src/search/searchfields.cpp" line="57" />
+        <source>Matches the file name and its tags; each bare word stands on its own.</source>
+        <translation>匹配文件名及其标签；每个裸词独立生效。</translation>
+    </message>
+    <message>
+        <location filename="../src/search/searchfields.cpp" line="58" />
+        <source>A phrase that must appear together inside one field.</source>
+        <translation>必须同时出现在同一字段内的短语。</translation>
+    </message>
+    <message>
+        <location filename="../src/search/searchfields.cpp" line="59" />
+        <source>Excludes the term.</source>
+        <translation>排除该词。</translation>
+    </message>
+    <message>
+        <location filename="../src/search/searchfields.cpp" line="60" />
+        <source>Either side of the bar matches.</source>
+        <translation>竖线两侧任一匹配即可。</translation>
+    </message>
+    <message>
+        <location filename="../src/search/searchfields.cpp" line="61" />
+        <source>Groups the alternatives before the rest of the query applies.</source>
+        <translation>先把候选项分组，再应用其余查询条件。</translation>
+    </message>
+    <message>
+        <location filename="../src/search/searchfields.cpp" line="62" />
+        <source>Wildcards inside a term.</source>
+        <translation>词内通配符。</translation>
+    </message>
+    <message>
+        <location filename="../src/search/searchfields.cpp" line="63" />
+        <source>A bounded regular expression.</source>
+        <translation>有长度上限的正则表达式。</translation>
+    </message>
+    <message>
+        <location filename="../src/search/searchfields.cpp" line="64" />
+        <source>One edit away; matches rank lower.</source>
+        <translation>相差一次编辑；匹配结果排序靠后。</translation>
+    </message>
+    <message>
+        <location filename="../src/search/searchfields.cpp" line="65" />
+        <source>Comparisons and inclusive ranges on number fields.</source>
+        <translation>数值字段的比较与闭区间。</translation>
     </message>
 </context>
 <context>
@@ -3565,66 +4028,6 @@
         <location filename="../src/ui/errorbanner.cpp" line="38" />
         <source>Dismiss</source>
         <translation>关闭</translation>
-    </message>
-</context>
-<context>
-    <name>somium::FileModel</name>
-    <message>
-        <location filename="../src/ui/filemodel.cpp" line="159" />
-        <source>Offline
-%1</source>
-        <translation>离线
-%1</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/filemodel.cpp" line="291" />
-        <source>File name</source>
-        <translation>文件名</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/filemodel.cpp" line="293" />
-        <source>Parent</source>
-        <translation>父文件夹</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/filemodel.cpp" line="295" />
-        <source>Size</source>
-        <translation>大小</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/filemodel.cpp" line="297" />
-        <source>Modified</source>
-        <translation>修改时间</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/filemodel.cpp" line="299" />
-        <source>Extension</source>
-        <translation>扩展名</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/filemodel.cpp" line="301" />
-        <source>Full Path</source>
-        <translation>完整路径</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/filemodel.cpp" line="303" />
-        <source>Duration (s)</source>
-        <translation>时长（秒）</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/filemodel.cpp" line="305" />
-        <source>Sample Rate (Hz)</source>
-        <translation>采样率 (Hz)</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/filemodel.cpp" line="307" />
-        <source>Channels</source>
-        <translation>声道</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/filemodel.cpp" line="309" />
-        <source>Description</source>
-        <translation>描述</translation>
     </message>
 </context>
 <context>

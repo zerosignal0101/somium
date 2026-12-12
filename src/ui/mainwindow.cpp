@@ -392,13 +392,22 @@ void removeFolder(QStringList &folders, const QString &path)
     folders.removeIf([&clean](const QString &folder) { return QDir::cleanPath(folder) == clean; });
 }
 
+// The facet menu and the chip beside it look the labels up in the MainWindow
+// context at run time, so they are marked here where the table is defined.
 const auto facetDefinitions = std::to_array<std::pair<const char *, const char *>>({
-    {"Lossless", "lossless:yes"}, {"Lossy", "lossless:no"},
-    {"Mono", "ch:1"}, {"Stereo", "ch:2"}, {"Multichannel", "ch:>2"},
-    {"Under 1 second", "dur:<1s"}, {"1–5 seconds", "dur:1s..5s"},
-    {"Over 5–30 seconds", "(dur:>5s dur:<=30s)"}, {"Over 30 seconds", "dur:>30s"},
-    {"44.1 kHz", "hz:44100"}, {"48 kHz", "hz:48000"}, {"96 kHz or higher", "hz:>=96000"},
-    {"Has Description", "has:desc"},
+    {QT_TRANSLATE_NOOP("MainWindow", "Lossless"), "lossless:yes"},
+    {QT_TRANSLATE_NOOP("MainWindow", "Lossy"), "lossless:no"},
+    {QT_TRANSLATE_NOOP("MainWindow", "Mono"), "ch:1"},
+    {QT_TRANSLATE_NOOP("MainWindow", "Stereo"), "ch:2"},
+    {QT_TRANSLATE_NOOP("MainWindow", "Multichannel"), "ch:>2"},
+    {QT_TRANSLATE_NOOP("MainWindow", "Under 1 second"), "dur:<1s"},
+    {QT_TRANSLATE_NOOP("MainWindow", "1–5 seconds"), "dur:1s..5s"},
+    {QT_TRANSLATE_NOOP("MainWindow", "Over 5–30 seconds"), "(dur:>5s dur:<=30s)"},
+    {QT_TRANSLATE_NOOP("MainWindow", "Over 30 seconds"), "dur:>30s"},
+    {QT_TRANSLATE_NOOP("MainWindow", "44.1 kHz"), "hz:44100"},
+    {QT_TRANSLATE_NOOP("MainWindow", "48 kHz"), "hz:48000"},
+    {QT_TRANSLATE_NOOP("MainWindow", "96 kHz or higher"), "hz:>=96000"},
+    {QT_TRANSLATE_NOOP("MainWindow", "Has Description"), "has:desc"},
 });
 
 int facetCategory(QStringView clause)

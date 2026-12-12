@@ -31,10 +31,9 @@ MarkPattern patternFor(FormatCategory category)
     return MarkPattern::Solid;
 }
 
-QString translate(const char *text)
-{
-    return QCoreApplication::translate("FormatMark", text);
-}
+struct FormatMarkText {
+    Q_DECLARE_TR_FUNCTIONS(FormatMark)
+};
 
 } // namespace
 
@@ -118,11 +117,11 @@ void drawFormatMark(QPainter *painter, const QPoint &center, ChannelTopology top
 QString channelTopologyName(ChannelTopology topology)
 {
     switch (topology) {
-    case ChannelTopology::Mono: return translate("Mono");
-    case ChannelTopology::Stereo: return translate("Stereo");
-    case ChannelTopology::Multichannel: return translate("Multichannel");
-    case ChannelTopology::Stems: return translate("Stems");
-    case ChannelTopology::Unknown: return translate("Unknown");
+    case ChannelTopology::Mono: return FormatMarkText::tr("Mono");
+    case ChannelTopology::Stereo: return FormatMarkText::tr("Stereo");
+    case ChannelTopology::Multichannel: return FormatMarkText::tr("Multichannel");
+    case ChannelTopology::Stems: return FormatMarkText::tr("Stems");
+    case ChannelTopology::Unknown: return FormatMarkText::tr("Unknown");
     }
     return {};
 }
@@ -131,15 +130,15 @@ QString channelTopologySummary(ChannelTopology topology)
 {
     switch (topology) {
     case ChannelTopology::Mono:
-        return translate("One small square: a single channel.");
+        return FormatMarkText::tr("One small square: a single channel.");
     case ChannelTopology::Stereo:
-        return translate("One full square: a left and a right channel.");
+        return FormatMarkText::tr("One full square: a left and a right channel.");
     case ChannelTopology::Multichannel:
-        return translate("Four squares: more than two channels, kept in their source order.");
+        return FormatMarkText::tr("Four squares: more than two channels, kept in their source order.");
     case ChannelTopology::Stems:
-        return translate("Four bars: a stem bundle, one lane per stem.");
+        return FormatMarkText::tr("Four bars: a stem bundle, one lane per stem.");
     case ChannelTopology::Unknown:
-        return translate("One box without a pattern: the channel count has not been read yet.");
+        return FormatMarkText::tr("One box without a pattern: the channel count has not been read yet.");
     }
     return {};
 }
@@ -147,12 +146,12 @@ QString channelTopologySummary(ChannelTopology topology)
 QString formatCategoryName(FormatCategory category)
 {
     switch (category) {
-    case FormatCategory::Lossless: return translate("Lossless");
-    case FormatCategory::Lossy: return translate("Lossy");
-    case FormatCategory::Midi: return translate("MIDI and modules");
-    case FormatCategory::Video: return translate("Video audio");
-    case FormatCategory::Special: return translate("Special");
-    case FormatCategory::Unknown: return translate("Unknown");
+    case FormatCategory::Lossless: return FormatMarkText::tr("Lossless");
+    case FormatCategory::Lossy: return FormatMarkText::tr("Lossy");
+    case FormatCategory::Midi: return FormatMarkText::tr("MIDI and modules");
+    case FormatCategory::Video: return FormatMarkText::tr("Video audio");
+    case FormatCategory::Special: return FormatMarkText::tr("Special");
+    case FormatCategory::Unknown: return FormatMarkText::tr("Unknown");
     }
     return {};
 }
@@ -161,17 +160,17 @@ QString formatCategorySummary(FormatCategory category)
 {
     switch (category) {
     case FormatCategory::Lossless:
-        return translate("Filled mark: WAV, BWF, FLAC, AIFF, ALAC, WavPack, APE and TTA.");
+        return FormatMarkText::tr("Filled mark: WAV, BWF, FLAC, AIFF, ALAC, WavPack, APE and TTA.");
     case FormatCategory::Lossy:
-        return translate("Hollow mark: MP3, Ogg, Opus, AAC, M4A and WMA.");
+        return FormatMarkText::tr("Hollow mark: MP3, Ogg, Opus, AAC, M4A and WMA.");
     case FormatCategory::Midi:
-        return translate("Slotted mark: MIDI files and tracker modules (MOD, XM, IT, S3M).");
+        return FormatMarkText::tr("Slotted mark: MIDI files and tracker modules (MOD, XM, IT, S3M).");
     case FormatCategory::Video:
-        return translate("Notched mark: the audio track of an MP4, MKV or WebM file.");
+        return FormatMarkText::tr("Notched mark: the audio track of an MP4, MKV or WebM file.");
     case FormatCategory::Special:
-        return translate("Cored mark: REX loops and DSD files, which follow their own rules.");
+        return FormatMarkText::tr("Cored mark: REX loops and DSD files, which follow their own rules.");
     case FormatCategory::Unknown:
-        return translate("No mark: the format has not been classified yet.");
+        return FormatMarkText::tr("No mark: the format has not been classified yet.");
     }
     return {};
 }
