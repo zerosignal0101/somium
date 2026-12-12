@@ -81,7 +81,9 @@ bool prepare(QSqlQuery &query, QString &error, const QString &statement)
 // the schema lets a mismatch fail with a readable message instead of a query
 // error halfway through a scan.
 constexpr int librarySchemaVersion = 1;
-constexpr int folderCacheSchemaVersion = 1;
+// 2: cached rows stopped mining the containing folders for inferred keywords,
+// so rows written by 1 answer searches that this build must not answer.
+constexpr int folderCacheSchemaVersion = 2;
 
 bool readUserVersion(QSqlDatabase &database, int &version, QString &error)
 {
@@ -231,10 +233,17 @@ SearchMetadata unpack(const QSqlQuery &row)
     return metadata;
 }
 
+// The revision makes a cached row answer only the code that wrote it. Move it
+// whenever a cached field changes what a row means, because the key is the only
+// thing the folder cache and the index compare before reusing metadata.
+// 7: inferred keywords stopped mining the containing folders.
+constexpr int metadataCacheRevision = 7;
+
 QString metadataCacheKey(const QString &path, TagEncoding encoding, const QString &language, bool acoustics,
                          const QStringList &tags)
 {
-    auto key = QStringLiteral("6:%1:%2:%3").arg(int(encoding)).arg(language).arg(acoustics);
+    auto key = QStringLiteral("%1:%2:%3:%4").arg(metadataCacheRevision)
+                   .arg(int(encoding)).arg(language).arg(acoustics);
     if (isMidiPath(path)) {
         key += QStringLiteral(":midi%1").arg(midiRenderFormatRevision);
         if (acoustics)
@@ -278,6 +287,14 @@ bool initializeFolderCache(QSqlDatabase &database, QString &error)
             " ordinal INTEGER, size INTEGER, modified INTEGER, tags TEXT, rate INTEGER, bits INTEGER,"
             " channels INTEGER, duration INTEGER, encoding TEXT, PRIMARY KEY(folder, recursive, path)) WITHOUT ROWID")))
         return false;
+    if (version < folderCacheSchemaVersion) {
+        // The stored rows predate a change in what a cached field means. The
+        // listing is only an optimisation, so drop it and let the next scan
+        // refill it instead of reusing answers this build no longer gives.
+        if (!execute(sql, error, QStringLiteral("DELETE FROM folder_files"))
+            || !execute(sql, error, QStringLiteral("DELETE FROM folders")))
+            return false;
+    }
     return version == folderCacheSchemaVersion || stampUserVersion(database, folderCacheSchemaVersion, error);
 }
 
@@ -461,7 +478,15 @@ void loadFolderListing(QPromise<DirectoryListing> &promise, const QString &datab
         QSqlQuery rows(connection.database);
         rows.setForwardOnly(true);
         QString error;
-        if (prepare(rows, error, QString::fromLatin1(folderColumns) + QStringLiteral(
+        int version = 0;
+        const bool readable = readUserVersion(connection.database, version, error);
+        if (!readable)
+            qWarning().noquote() << error;
+        // Rows from another schema were written to mean something this build no
+        // longer agrees with, so they are not read at all; the folder scan then
+        // refills the cache under the current schema.
+        if (readable && version == folderCacheSchemaVersion
+            && prepare(rows, error, QString::fromLatin1(folderColumns) + QStringLiteral(
                 "FROM folders LEFT JOIN folder_files USING(folder, recursive)"
                 " WHERE folders.folder=? AND folders.recursive=? ORDER BY ordinal"))) {
             rows.addBindValue(folder);
