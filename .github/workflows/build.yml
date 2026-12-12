@@ -1,38 +1,218 @@
-name: Desktop Build
+# Builds Somium on every supported desktop platform, runs the CTest suite and
+# packages the binaries. Tags (v*) additionally publish a GitHub release with
+# the packages attached.
+#
+# The structure follows the Jamulus autobuild workflow: doc-only pushes are
+# ignored, dependency downloads are cached, and the release is created from the
+# artifacts of the very build that produced them.
+
+name: Build & Test
 
 on:
   push:
+    branches: [main]
+    tags: ['v*']
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - 'assets/*.svg'
+      - 'translations/**'
+      - '.github/dependabot.yml'
   pull_request:
+    branches: [main]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - 'assets/*.svg'
+      - 'translations/**'
+      - '.github/dependabot.yml'
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  QT_VERSION: '6.8.3'
+  # Tag name when building a release, empty otherwise (the package steps fall
+  # back to project(Somium VERSION ...) from CMakeLists.txt).
+  SOMIUM_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+
 jobs:
-  ubuntu:
+  linux:
+    name: Linux x86_64 (GCC)
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v6
-      - uses: jurplel/install-qt-action@v4
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ninja-build pkg-config ffmpeg \
+            libavformat-dev libavcodec-dev libavutil-dev libswresample-dev \
+            libfluidsynth-dev libasound2-dev libpipewire-0.3-dev libjack-jackd2-dev \
+            libxcb1-dev x11proto-dev libxkbcommon-dev libxkbcommon-x11-0 libgl1-mesa-dev \
+            libxcb-cursor0
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
         with:
-          version: '6.8.3'
+          version: ${{ env.QT_VERSION }}
           arch: linux_gcc_64
           modules: qtmultimedia
-      - run: sudo apt-get install -y ffmpeg libavformat-dev libavcodec-dev libavutil-dev libswresample-dev libasound2-dev libxcb1-dev x11proto-dev libfluidsynth-dev libpipewire-0.3-dev libjack-jackd2-dev
-      - run: cmake --preset release -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR"
-      - run: cmake --build --preset release
-      - run: ctest --preset release
+          cache: true
+
+      - name: Configure
+        run: cmake --preset release -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR"
+
+      - name: Build
+        run: cmake --build --preset release
+
+      - name: Test
+        run: ctest --preset release --output-junit test-results-linux.xml
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-linux
+          path: build/release/test-results-linux.xml
+          if-no-files-found: ignore
+
+      - name: Package
+        run: |
+          set -eu
+          VERSION="${SOMIUM_VERSION#v}"
+          if [ -z "$VERSION" ]; then
+            VERSION="$(sed -n 's/^project(Somium VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)"
+          fi
+          DESTDIR="$PWD/stage" cmake --install build/release --prefix /usr
+          tar -C stage -czf "somium-${VERSION}-linux-x86_64.tar.gz" usr
+          ls -l "somium-${VERSION}-linux-x86_64.tar.gz"
+
+      - name: Upload package
+        uses: actions/upload-artifact@v7
+        with:
+          name: somium-linux-x86_64
+          path: somium-*-linux-x86_64.tar.gz
+          if-no-files-found: error
+          retention-days: 14
 
   windows:
+    name: Windows x64 (MSVC)
     runs-on: windows-2022
+    timeout-minutes: 180
+    env:
+      # vcpkg binary cache: ffmpeg with openmpt and fluidsynth are expensive to
+      # build, so the archives are reused across runs. The key deliberately
+      # leaves out the workflow file so edits do not discard the cache.
+      VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}\vcpkg-cache
     steps:
-      - uses: actions/checkout@v6
-      - uses: jurplel/install-qt-action@v4
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Restore vcpkg binary cache
+        uses: actions/cache@v6
         with:
-          version: '6.8.3'
+          path: ${{ github.workspace }}\vcpkg-cache
+          key: vcpkg-${{ runner.os }}-x64-windows-ffmpeg-openmpt-fluidsynth
+          restore-keys: |
+            vcpkg-${{ runner.os }}-x64-windows-
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
           arch: win64_msvc2022_64
           modules: qtmultimedia
-      - run: vcpkg install "ffmpeg[core,avformat,avcodec,openmpt,swresample]:x64-windows" "fluidsynth:x64-windows"
-      - run: cmake -S . -B build/ci -G "Visual Studio 17 2022" -A x64 "-DCMAKE_PREFIX_PATH=$env:QT_ROOT_DIR" "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" "-DVCPKG_TARGET_TRIPLET=x64-windows"
-      - run: cmake --build build/ci --config Release
-      - run: ctest --test-dir build/ci -C Release --output-on-failure
+          cache: true
+
+      - name: Install vcpkg dependencies
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force "$env:VCPKG_DEFAULT_BINARY_CACHE" | Out-Null
+          vcpkg install "ffmpeg[core,avformat,avcodec,openmpt,swresample]:x64-windows" "fluidsynth:x64-windows"
+
+      - name: Configure
+        shell: pwsh
+        run: |
+          cmake -S . -B build/ci -G "Visual Studio 17 2022" -A x64 `
+            "-DCMAKE_PREFIX_PATH=$env:QT_ROOT_DIR" `
+            "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" `
+            "-DVCPKG_TARGET_TRIPLET=x64-windows"
+
+      - name: Build
+        shell: pwsh
+        run: cmake --build build/ci --config Release --parallel
+
+      - name: Test
+        shell: pwsh
+        run: |
+          $env:PATH = "$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows\bin;" +
+                      "$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows\tools\ffmpeg;" +
+                      "$env:PATH"
+          ctest --test-dir build/ci -C Release --output-on-failure --output-junit test-results-windows.xml
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-windows
+          path: build/ci/test-results-windows.xml
+          if-no-files-found: ignore
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $version = $env:SOMIUM_VERSION -replace '^v', ''
+          if (-not $version) {
+            $version = (Select-String -Path CMakeLists.txt -Pattern '^project\(Somium VERSION ([0-9.]+)').Matches[0].Groups[1].Value
+          }
+          cmake --install build/ci --config Release --prefix stage
+          & "$env:QT_ROOT_DIR\bin\windeployqt.exe" --release --no-compiler-runtime `
+            --dir stage/bin stage/bin/somium.exe
+          # Somium loads FFmpeg and FluidSynth itself, so ship the vcpkg runtime
+          # DLLs (ffmpeg, fluidsynth and their dependencies) beside the exe.
+          Copy-Item "$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows\bin\*.dll" stage/bin -Force
+          Get-ChildItem build/ci -Recurse -Filter 'somium_*.qm' | Copy-Item -Destination stage/bin -Force
+          Compress-Archive -Path stage/* -DestinationPath "somium-$version-windows-x64.zip"
+          Get-Item "somium-$version-windows-x64.zip" | Format-List Name, Length
+
+      - name: Upload package
+        uses: actions/upload-artifact@v7
+        with:
+          name: somium-windows-x64
+          path: somium-*-windows-x64.zip
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: Publish GitHub release
+    needs: [linux, windows]
+    if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download packages
+        uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Somium $GITHUB_REF_NAME" \
+            --generate-notes
