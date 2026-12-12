@@ -407,7 +407,10 @@ Preferences Profile::loadPreferences() const
     preferences.playbackMode = readChoice(object.value(QStringLiteral("playback_mode")), modeNames, PlaybackMode::PlayOne);
     preferences.motion = readChoice(object.value(QStringLiteral("motion")), motionNames, MotionSetting::System);
     const auto language = object.value(QStringLiteral("language")).toString(QStringLiteral("system"));
-    if (language == u"system" || language == u"en" || language == u"zh_CN" || language == u"zh_TW" || language == u"ja")
+    // Every name other than "system" and "en" matches a translations/somium_<name>.ts
+    // that ships with the build; "zh_TW" is still accepted so older profiles keep it.
+    if (language == u"system" || language == u"en" || language == u"zh_CN" || language == u"zh_TW" || language == u"ja"
+        || language == u"de" || language == u"es" || language == u"fr" || language == u"ru")
         preferences.language = language;
     preferences.dimNonmatches = object.value(QStringLiteral("dim_nonmatches")).toBool(false);
     preferences.metadataExportHeaders = object.value(QStringLiteral("metadata_export_headers")).toBool(true);

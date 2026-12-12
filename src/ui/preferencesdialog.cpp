@@ -403,7 +403,13 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
     auto *interfaceLanguage = new QComboBox(fontsPage);
     interfaceLanguage->addItem(PreferencesText::tr("Follow system"), QStringLiteral("system"));
     interfaceLanguage->addItem(QStringLiteral("English"), QStringLiteral("en"));
+    interfaceLanguage->addItem(QStringLiteral("Deutsch"), QStringLiteral("de"));
+    interfaceLanguage->addItem(QStringLiteral("Español"), QStringLiteral("es"));
+    interfaceLanguage->addItem(QStringLiteral("Français"), QStringLiteral("fr"));
+    interfaceLanguage->addItem(QStringLiteral("日本語"), QStringLiteral("ja"));
+    interfaceLanguage->addItem(QStringLiteral("Русский"), QStringLiteral("ru"));
     interfaceLanguage->addItem(QStringLiteral("简体中文"), QStringLiteral("zh_CN"));
+    interfaceLanguage->addItem(QStringLiteral("繁體中文"), QStringLiteral("zh_TW"));
     interfaceLanguage->setToolTip(PreferencesText::tr("Catalogues ship with the build. Windows opened after the change use the new "
                                      "language; restart Somium to relabel the main window."));
     selectData(*interfaceLanguage, preferences.language);

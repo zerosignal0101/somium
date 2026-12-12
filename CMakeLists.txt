@@ -133,6 +133,12 @@ target_link_libraries(somium PRIVATE somium_audio_core Qt6::Concurrent Qt6::Netw
 # source instead of blocking a release.
 qt_add_translations(somium
     TS_FILES translations/somium_zh_CN.ts
+            translations/somium_de.ts
+            translations/somium_es.ts
+            translations/somium_fr.ts
+            translations/somium_ja.ts
+            translations/somium_ru.ts
+            translations/somium_zh_TW.ts
     RESOURCE_PREFIX "/i18n"
     LUPDATE_OPTIONS -no-obsolete
 )
@@ -387,7 +393,13 @@ if(BUILD_TESTING)
     target_link_libraries(somium_batch_test PRIVATE somium_audio_core Qt6::Sql ${SOMIUM_VOLUME_LIBS})
     add_dependencies(somium_batch_test somium_media)
 
-    add_test(NAME app.i18n COMMAND somium_i18n_test $<TARGET_FILE_DIR:somium>/somium_zh_CN.qm)
+    # One test per shipped catalogue: app.i18n.<language> checks that the
+    # compiled .qm carries the fixed strings of that language.
+    set(SOMIUM_I18N_LANGUAGES zh_CN zh_TW de es fr ja ru)
+    foreach(somium_i18n_language IN LISTS SOMIUM_I18N_LANGUAGES)
+        add_test(NAME app.i18n.${somium_i18n_language} COMMAND somium_i18n_test
+            "${somium_i18n_language}" $<TARGET_FILE_DIR:somium>/somium_${somium_i18n_language}.qm)
+    endforeach()
     add_test(NAME app.bootstrap COMMAND somium --smoke-test)
     add_test(NAME app.lifecycle COMMAND somium_lifecycle_test $<TARGET_FILE:somium>)
     add_test(NAME app.typography COMMAND somium_typography_test "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/locale-font.b64")
@@ -402,9 +414,14 @@ if(BUILD_TESTING)
     add_test(NAME app.usertags COMMAND somium_usertags_test)
     add_test(NAME app.clipdrops COMMAND somium_clipdrops_test)
     add_test(NAME app.batch COMMAND somium_batch_test)
-    set_tests_properties(app.i18n app.bootstrap app.lifecycle app.typography app.preferences app.theme app.controlstyle_pixels
+    set_tests_properties(app.bootstrap app.lifecycle app.typography app.preferences app.theme app.controlstyle_pixels
         app.metadata app.audio
         app.media.ape_tracker app.search app.usertags app.clipdrops app.batch PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+        ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
+        TIMEOUT 20
+    )
+    set_tests_properties(app.i18n.zh_CN app.i18n.zh_TW app.i18n.de app.i18n.es app.i18n.fr app.i18n.ja app.i18n.ru PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
         ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
         TIMEOUT 20

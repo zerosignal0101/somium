@@ -15,7 +15,7 @@ Under **Preferences → Typography**:
 Under **Preferences → Workspace**:
 
 - Mirror and manage window/browsing preferences in one place: borderless window, tray residence, Escape-to-hide, folders sidebar visibility, separate waveform channels, default scan mode, background scan throttling, double-click audition, playhead retention, after-track mode, waveform snap mode, and metadata export headers.
-- **Interface Language** — Switch between English and available translations (e.g., Simplified Chinese) at runtime; any untranslated strings fall back gracefully to English.
+- **Interface Language** — Switch between English and the shipped translations (Simplified and Traditional Chinese, German, Spanish, French, Japanese, Russian) at runtime; any untranslated strings fall back gracefully to English.
 - **Motion** — Defaults to following the desktop animation setting (**System**), or pin to **Reduced** (disables meter decay animations and throttles transport/meter repaints to 10 Hz) or **Full**.
 
 ## Keyboard Shortcuts & Global Recall
