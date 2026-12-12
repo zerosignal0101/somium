@@ -233,9 +233,11 @@ bool exerciseVolumeLocations()
 
     // What the platform reports has to be usable as a volume table: one record
     // per mount point, absolute paths, and identities the profile can store.
+    // Windows mounts are drive roots such as C:/, so the check asks the platform
+    // what an absolute path is rather than assuming a leading slash.
     QSet<QString> seen;
     for (const auto &volume : mountedLibraryVolumes()) {
-        if (!volume.mountPath.startsWith(u'/') || seen.contains(volume.mountPath))
+        if (!QDir::isAbsolutePath(volume.mountPath) || seen.contains(volume.mountPath))
             return false;
         if (!volume.identity.isEmpty() && !validVolumeLocation({volume.identity, QStringLiteral("probe")}))
             return false;
