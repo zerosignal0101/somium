@@ -42,10 +42,9 @@ namespace {
 constexpr qint64 maxJournalBytes = 64 * 1024 * 1024;
 constexpr int blockBytes = 1024 * 1024;
 
-QString tr(const char *text)
-{
-    return QCoreApplication::translate("BatchQueue", text);
-}
+struct BatchQueueText {
+    Q_DECLARE_TR_FUNCTIONS(BatchQueue)
+};
 
 struct Revision
 {
@@ -73,13 +72,13 @@ struct Record
     {
         const auto bytes = QJsonDocument(data).toJson(QJsonDocument::Compact);
         if (bytes.size() > maxJournalBytes) {
-            error = tr("This batch is too large for one queue entry. Split it into smaller drops.");
+            error = BatchQueueText::tr("This batch is too large for one queue entry. Split it into smaller drops.");
             data = durable;
             return false;
         }
         QSaveFile file(path);
         if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size() || !file.commit()) {
-            error = tr("Could not save the batch queue. %1").arg(file.errorString());
+            error = BatchQueueText::tr("Could not save the batch queue. %1").arg(file.errorString());
             data = durable;
             return false;
         }
@@ -97,12 +96,12 @@ struct Record
     {
         const auto bytes = QJsonDocument(QJsonArray::fromStringList(files)).toJson(QJsonDocument::Compact);
         if (bytes.size() > maxJournalBytes) {
-            error = tr("This batch has too many input paths. Split it into smaller drops.");
+            error = BatchQueueText::tr("This batch has too many input paths. Split it into smaller drops.");
             return false;
         }
         QSaveFile file(manifestPath());
         if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size() || !file.commit()) {
-            error = tr("Could not save the batch input list. %1").arg(file.errorString());
+            error = BatchQueueText::tr("Could not save the batch input list. %1").arg(file.errorString());
             return false;
         }
         return true;
@@ -116,7 +115,7 @@ struct Record
             if (files.size() == total())
                 return files;
         }
-        error = tr("The recorded input list for this batch is missing or invalid.");
+        error = BatchQueueText::tr("The recorded input list for this batch is missing or invalid.");
         return {};
     }
 
@@ -135,7 +134,7 @@ QList<Record> loadRecords(const QDir &directory, QString &error)
     for (const auto &entry : directory.entryInfoList({QStringLiteral("*.json")}, QDir::Files, QDir::Name)) {
         QFile file(entry.absoluteFilePath());
         if (!file.open(QIODevice::ReadOnly) || file.size() > maxJournalBytes) {
-            error = tr("Could not read batch queue entry %1.").arg(entry.fileName());
+            error = BatchQueueText::tr("Could not read batch queue entry %1.").arg(entry.fileName());
             continue;
         }
         auto data = QJsonDocument::fromJson(file.readAll()).object();
@@ -143,7 +142,7 @@ QList<Record> loadRecords(const QDir &directory, QString &error)
         if (data.value(QStringLiteral("version")).toInt() != 1 || target.directory.isEmpty() || target.name.isEmpty()
             || (!data.value(QStringLiteral("inputs")).isArray() && data.value(QStringLiteral("total")).toInt() <= 0)
             || data.value(QStringLiteral("index")).toInt(-1) < 0) {
-            error = tr("Batch queue entry %1 is invalid.").arg(entry.fileName());
+            error = BatchQueueText::tr("Batch queue entry %1 is invalid.").arg(entry.fileName());
             continue;
         }
         records.append({entry.absoluteFilePath(), entry.completeBaseName(), data, target, data});
@@ -161,7 +160,7 @@ bool expandInputs(Record &record, const std::function<bool()> &canceled, QString
 {
     const auto destination = QFileInfo(record.target.directory).canonicalFilePath();
     if (destination.isEmpty() || !QFileInfo(destination).isDir()) {
-        error = tr("The batch destination is unavailable.");
+        error = BatchQueueText::tr("The batch destination is unavailable.");
         return false;
     }
     QStringList paths;
@@ -178,7 +177,8 @@ bool expandInputs(Record &record, const std::function<bool()> &canceled, QString
             return false;
         const QFileInfo source(value.toString());
         if (!source.isAbsolute() || source.isSymLink() || (!source.isFile() && !source.isDir())) {
-            error = tr("The source is missing, is a link, or is not a regular file or folder. %1").arg(source.filePath());
+            error = BatchQueueText::tr("The source is missing, is a link, or is not a regular file or folder. %1")
+                        .arg(source.filePath());
             return false;
         }
         if (source.isFile()) {
@@ -187,7 +187,7 @@ bool expandInputs(Record &record, const std::function<bool()> &canceled, QString
         }
         const auto root = source.canonicalFilePath();
         if (withinDirectory(root, destination)) {
-            error = tr("Choose a destination outside the source folder. %1").arg(source.filePath());
+            error = BatchQueueText::tr("Choose a destination outside the source folder. %1").arg(source.filePath());
             return false;
         }
         using Flag = QDirListing::IteratorFlag;
@@ -199,7 +199,7 @@ bool expandInputs(Record &record, const std::function<bool()> &canceled, QString
         }
     }
     if (paths.isEmpty()) {
-        error = tr("The drop contained no audio files.");
+        error = BatchQueueText::tr("The drop contained no audio files.");
         return false;
     }
     std::sort(paths.begin(), paths.end());
@@ -292,7 +292,7 @@ bool directChild(const QString &path, const QString &folder)
 QByteArray readFile(const QString &path, const std::function<bool()> &canceled, QString &error, QFile *copy = nullptr)
 {
     if (QFileInfo(path).isSymLink() || !QFileInfo(path).isFile()) {
-        error = tr("The queued file is missing or is a link. %1").arg(path);
+        error = BatchQueueText::tr("The queued file is missing or is a link. %1").arg(path);
         return {};
     }
     QFile file(path);
@@ -333,7 +333,7 @@ bool publish(const QString &stage, const QString &destination, QString &error)
 #else
     const auto systemError = ENOSYS;
 #endif
-    error = tr("Could not publish the staged output. %1")
+    error = BatchQueueText::tr("Could not publish the staged output. %1")
         .arg(QString::fromStdString(std::system_category().message(systemError)));
     return false;
 }
@@ -353,7 +353,7 @@ bool syncStage(QFile &stage, QString &error)
 #endif
     if (status == 0)
         return true;
-    error = tr("Could not flush the staged output to storage. %1")
+    error = BatchQueueText::tr("Could not flush the staged output to storage. %1")
         .arg(QString::fromStdString(std::generic_category().message(errno)));
     return false;
 }
@@ -369,7 +369,7 @@ bool syncDestination(const QDir &directory, QString &error)
         ::close(handle);
     }
     if (status) {
-        error = tr("Could not flush the destination folder before moving the original. %1")
+        error = BatchQueueText::tr("Could not flush the destination folder before moving the original. %1")
             .arg(QString::fromStdString(std::generic_category().message(status)));
         return false;
     }
@@ -404,11 +404,11 @@ bool removeRecordFiles(const QDir &directory, Record &record, QString &error)
 {
     const auto stage = stagedPath(record, record.string("destination_root"));
     if (!stage.isEmpty() && QFileInfo::exists(stage) && !QFile::remove(stage)) {
-        error = tr("Could not remove the staged batch output. %1").arg(stage);
+        error = BatchQueueText::tr("Could not remove the staged batch output. %1").arg(stage);
         return false;
     }
     if (!QFile::remove(entryPath(directory, record.id))) {
-        error = tr("Could not remove the batch queue entry. %1").arg(record.target.name);
+        error = BatchQueueText::tr("Could not remove the batch queue entry. %1").arg(record.target.name);
         return false;
     }
     QFile::remove(record.manifestPath());
@@ -422,7 +422,7 @@ bool verify(const QString &path, const QString &digest, const std::function<bool
     if (!actual.isEmpty() && actual == digest.toLatin1())
         return true;
     if (!canceled() && error.isEmpty())
-        error = tr("The file no longer matches the verified batch data. %1").arg(path);
+        error = BatchQueueText::tr("The file no longer matches the verified batch data. %1").arg(path);
     return false;
 }
 
@@ -431,17 +431,17 @@ bool stageFile(Record &record, const QString &source, const QDir &folder, const 
 {
     const QFileInfo input(source);
     if (!input.isFile() || input.isSymLink() || input.canonicalFilePath() != source) {
-        error = tr("The queued source has been moved or replaced. %1").arg(source);
+        error = BatchQueueText::tr("The queued source has been moved or replaced. %1").arg(source);
         return false;
     }
     const auto name = outputName(record, input);
     if (record.target.operation == BatchOperation::Move && QFileInfo(folder.filePath(name)).canonicalFilePath() == source) {
-        error = tr("Choose another destination or name for this move. %1").arg(source);
+        error = BatchQueueText::tr("Choose another destination or name for this move. %1").arg(source);
         return false;
     }
     const auto destination = unusedPath(folder, name);
     if (destination.isEmpty()) {
-        error = tr("Could not find an unused name for %1.").arg(name);
+        error = BatchQueueText::tr("Could not find an unused name for %1.").arg(name);
         return false;
     }
     QTemporaryFile stage(folder.filePath(QStringLiteral(".somium-batch-%1-XXXXXX").arg(record.id)));
@@ -480,7 +480,7 @@ bool stageFile(Record &record, const QString &source, const QDir &folder, const 
         return false;
     if (current.isSymLink() || revision(current) != before
         || (record.target.format == BatchFormat::Original && outputHash != sourceHash)) {
-        error = tr("The source changed during processing or the staged copy failed verification. %1").arg(source);
+        error = BatchQueueText::tr("The source changed during processing or the staged copy failed verification. %1").arg(source);
         return false;
     }
     record.data.insert(QStringLiteral("phase"), QStringLiteral("prepared"));
@@ -499,13 +499,13 @@ bool finishFile(Record &record, const QString &source, const QDir &folder, const
     auto destination = record.string("destination");
     if (!directChild(destination, folder.absolutePath()) || !QDir::isAbsolutePath(source)
         || record.string("output_hash").size() != 64) {
-        error = tr("The batch checkpoint has invalid paths or verification data.");
+        error = BatchQueueText::tr("The batch checkpoint has invalid paths or verification data.");
         return false;
     }
     if (record.string("phase") == u"prepared") {
         const auto stage = stagedPath(record, folder.absolutePath());
         if (stage.isEmpty()) {
-            error = tr("The batch checkpoint has an invalid staging path.");
+            error = BatchQueueText::tr("The batch checkpoint has an invalid staging path.");
             return false;
         }
         if (QFileInfo::exists(stage)) {
@@ -514,7 +514,7 @@ bool finishFile(Record &record, const QString &source, const QDir &folder, const
             if (QFileInfo(destination).exists() || QFileInfo(destination).isSymLink()) {
                 destination = unusedPath(folder, outputName(record, QFileInfo(source)));
                 if (destination.isEmpty()) {
-                    error = tr("Could not find an unused name for this output.");
+                    error = BatchQueueText::tr("Could not find an unused name for this output.");
                     return false;
                 }
                 record.data.insert(QStringLiteral("destination"), destination);
@@ -542,7 +542,7 @@ bool finishFile(Record &record, const QString &source, const QDir &folder, const
             if (current.canonicalFilePath() != source || !verify(source, record.string("source_hash"), canceled, error)
                 || revision(QFileInfo(source)) != before || canceled()) {
                 if (error.isEmpty() && !canceled())
-                    error = tr("The source changed before it could be moved to Trash. %1").arg(source);
+                    error = BatchQueueText::tr("The source changed before it could be moved to Trash. %1").arg(source);
                 return false;
             }
         }
@@ -551,13 +551,14 @@ bool finishFile(Record &record, const QString &source, const QDir &folder, const
         // repeated after a crash keeps the tags it already moved, and a
         // checkpoint left by an older build still hands them over.
         if (!userTagDatabase.isEmpty() && !renameUserTagPath(userTagDatabase, source, destination, error)) {
-            error = tr("The moved copy is verified, but its user tags could not follow it. %1").arg(error);
+            error = BatchQueueText::tr("The moved copy is verified, but its user tags could not follow it. %1").arg(error);
             return false;
         }
         if (remains) {
             QFile file(source);
             if (!file.moveToTrash()) {
-                error = tr("The output was verified. The original could not be moved to Trash. %1").arg(file.errorString());
+                error = BatchQueueText::tr("The output was verified. The original could not be moved to Trash. %1")
+                            .arg(file.errorString());
                 return false;
             }
         }
@@ -578,7 +579,7 @@ bool runJob(Record &record, const Preferences &preferences, const QString &langu
         return false;
     const auto root = record.string("destination_root");
     if (root.isEmpty() || QFileInfo(record.target.directory).canonicalFilePath() != root || !QFileInfo(root).isDir()) {
-        error = tr("The original batch destination is unavailable. Reconnect it and retry.");
+        error = BatchQueueText::tr("The original batch destination is unavailable. Reconnect it and retry.");
         return false;
     }
     const QDir folder(root);
@@ -586,13 +587,13 @@ bool runJob(Record &record, const Preferences &preferences, const QString &langu
     if (files.isEmpty())
         return false;
     if (record.index() > files.size()) {
-        error = tr("The batch checkpoint contains an invalid file index.");
+        error = BatchQueueText::tr("The batch checkpoint contains an invalid file index.");
         return false;
     }
     const auto abandonedStage = stagedPath(record, root);
     if (record.string("phase") == u"working" && !abandonedStage.isEmpty()
         && QFileInfo::exists(abandonedStage) && !QFile::remove(abandonedStage)) {
-        error = tr("Could not clear the interrupted staging file. %1").arg(abandonedStage);
+        error = BatchQueueText::tr("Could not clear the interrupted staging file. %1").arg(abandonedStage);
         return false;
     }
     for (int index = record.index(); index < files.size(); ++index) {
@@ -631,11 +632,11 @@ bool runJob(Record &record, const Preferences &preferences, const QString &langu
 bool enqueueBatch(const QString &journal, const BatchTarget &target, const QStringList &paths, QString &error)
 {
     if (paths.isEmpty() || target.name.isEmpty() || !QDir::isAbsolutePath(target.directory)) {
-        error = tr("Choose a Batch Target and at least one file or folder.");
+        error = BatchQueueText::tr("Choose a Batch Target and at least one file or folder.");
         return false;
     }
     if (!QDir().mkpath(journal)) {
-        error = tr("Could not create the batch queue folder.");
+        error = BatchQueueText::tr("Could not create the batch queue folder.");
         return false;
     }
     const auto id = QStringLiteral("%1-%2").arg(QDateTime::currentMSecsSinceEpoch())
@@ -661,7 +662,7 @@ void runBatchQueue(QPromise<BatchResult> &promise, const QString &journal, const
     QLockFile lock(directory.filePath(QStringLiteral("worker.lock")));
     lock.setStaleLockTime(0);
     if (!lock.tryLock()) {
-        result.error = tr("The batch queue is already in use.");
+        result.error = BatchQueueText::tr("The batch queue is already in use.");
         promise.addResult(std::move(result));
         return;
     }
@@ -698,7 +699,7 @@ void runBatchQueue(QPromise<BatchResult> &promise, const QString &journal, const
         const auto progress = [&] {
             if (processed < std::numeric_limits<int>::max())
                 ++processed;
-            promise.setProgressValueAndText(processed, tr("%1 · %2/%3 files processed")
+            promise.setProgressValueAndText(processed, BatchQueueText::tr("%1 · %2/%3 files processed")
                 .arg(record.target.name).arg(record.index()).arg(record.total()));
         };
         // The worker also watches this entry's marker between files, so a
@@ -735,7 +736,7 @@ void runBatchQueue(QPromise<BatchResult> &promise, const QString &journal, const
 bool removeBatchJob(const QString &journal, const QString &id, QString &error)
 {
     if (id.isEmpty() || QFileInfo(id).fileName() != id) {
-        error = tr("This batch entry could not be identified.");
+        error = BatchQueueText::tr("This batch entry could not be identified.");
         return false;
     }
     const QDir directory(journal);
@@ -745,26 +746,26 @@ bool removeBatchJob(const QString &journal, const QString &id, QString &error)
             continue;
         return removeRecordFiles(directory, record, error);
     }
-    error = tr("This batch entry is no longer queued.");
+    error = BatchQueueText::tr("This batch entry is no longer queued.");
     return false;
 }
 
 bool cancelBatchJob(const QString &journal, const QString &id, QString &error)
 {
     if (id.isEmpty() || QFileInfo(id).fileName() != id) {
-        error = tr("This batch entry could not be identified.");
+        error = BatchQueueText::tr("This batch entry could not be identified.");
         return false;
     }
     const QDir directory(journal);
     if (!QFileInfo::exists(entryPath(directory, id))) {
-        error = tr("This batch entry is no longer queued.");
+        error = BatchQueueText::tr("This batch entry is no longer queued.");
         return false;
     }
     // An empty sidecar is enough: the worker only tests for its existence and
     // removes it with the entry it cancels.
     QSaveFile marker(cancelPath(directory, id));
     if (!marker.open(QIODevice::WriteOnly) || !marker.commit()) {
-        error = tr("Could not cancel the batch entry. %1").arg(marker.errorString());
+        error = BatchQueueText::tr("Could not cancel the batch entry. %1").arg(marker.errorString());
         return false;
     }
     return true;
@@ -776,11 +777,11 @@ bool clearCompletedBatchJobs(const QString &journal, QString &error)
         if (!record.finished())
             continue;
         if (!QFile::remove(record.path)) {
-            error = tr("Could not remove the completed batch entry. %1").arg(record.target.name);
+            error = BatchQueueText::tr("Could not remove the completed batch entry. %1").arg(record.target.name);
             return false;
         }
         if (QFileInfo::exists(record.manifestPath()) && !QFile::remove(record.manifestPath())) {
-            error = tr("Could not remove the completed batch input list. %1").arg(record.target.name);
+            error = BatchQueueText::tr("Could not remove the completed batch input list. %1").arg(record.target.name);
             return false;
         }
     }

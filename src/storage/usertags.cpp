@@ -22,10 +22,9 @@ constexpr int maxTagLength = 100;
 // data, so an unknown newer version is refused instead of rewritten.
 constexpr int schemaVersion = 1;
 
-QString tr(const char *text)
-{
-    return QCoreApplication::translate("UserTags", text);
-}
+struct UserTagsText {
+    Q_DECLARE_TR_FUNCTIONS(UserTags)
+};
 
 class TagConnection
 {
@@ -59,7 +58,7 @@ bool readSchemaVersion(QSqlDatabase &database, int &version, QString &error)
         return false;
     }
     if (!query.next()) {
-        error = tr("Could not read the user tag schema version.");
+        error = UserTagsText::tr("Could not read the user tag schema version.");
         return false;
     }
     version = query.value(0).toInt();
@@ -72,7 +71,7 @@ bool verifySchema(QSqlDatabase &database, QString &error)
     if (!readSchemaVersion(database, version, error))
         return false;
     if (version > schemaVersion) {
-        error = tr("The user tag database was written by a newer version of Somium. Update Somium before editing tags.");
+        error = UserTagsText::tr("The user tag database was written by a newer version of Somium. Update Somium before editing tags.");
         return false;
     }
     return true;
@@ -86,7 +85,7 @@ bool prepareSchema(QSqlDatabase &database, QString &error)
     if (!readSchemaVersion(database, version, error))
         return false;
     if (version > schemaVersion) {
-        error = tr("The user tag database was written by a newer version of Somium. Update Somium before editing tags.");
+        error = UserTagsText::tr("The user tag database was written by a newer version of Somium. Update Somium before editing tags.");
         return false;
     }
     QSqlQuery setup(database);
@@ -133,7 +132,7 @@ QStringList normalizeUserTags(const QStringList &input, QString &error)
             continue;
         if (text.size() > maxTagLength || !text.isValidUtf16() || text.contains(u'\n') || text.contains(u'\r')
             || text.contains(u',') || text.contains(QChar::Null)) {
-            error = tr("Each tag must fit on one line and use at most 100 characters without commas.");
+            error = UserTagsText::tr("Each tag must fit on one line and use at most 100 characters without commas.");
             return {};
         }
         const auto folded = text.toCaseFolded();
@@ -143,7 +142,7 @@ QStringList normalizeUserTags(const QStringList &input, QString &error)
         }
     }
     if (normalized.size() > maxTagsPerFile) {
-        error = tr("A file can have up to 64 user tags.");
+        error = UserTagsText::tr("A file can have up to 64 user tags.");
         return {};
     }
     return normalized;
@@ -249,7 +248,7 @@ bool changeUserTags(const QString &databasePath, const QStringList &paths, const
     if (!error.isEmpty() || databasePath.isEmpty() || paths.isEmpty() || names.isEmpty())
         return false;
     if (!QDir().mkpath(QFileInfo(databasePath).absolutePath())) {
-        error = tr("Could not create the profile directory for user tags.");
+        error = UserTagsText::tr("Could not create the profile directory for user tags.");
         return false;
     }
     TagConnection connection(databasePath, false);
@@ -271,7 +270,7 @@ bool changeUserTags(const QString &databasePath, const QStringList &paths, const
             break;
         const auto path = QDir::cleanPath(input);
         if (!QDir::isAbsolutePath(path)) {
-            error = tr("Tags require absolute file paths.");
+            error = UserTagsText::tr("Tags require absolute file paths.");
             break;
         }
         for (const auto &tag : names) {
@@ -287,9 +286,9 @@ bool changeUserTags(const QString &databasePath, const QStringList &paths, const
         if (!remove && error.isEmpty()) {
             count.bindValue(0, path);
             if (!count.exec() || !count.next())
-                error = count.lastError().isValid() ? count.lastError().text() : tr("Could not count user tags.");
+                error = count.lastError().isValid() ? count.lastError().text() : UserTagsText::tr("Could not count user tags.");
             else if (count.value(0).toInt() > maxTagsPerFile)
-                error = tr("A file can have up to 64 user tags. %1").arg(path);
+                error = UserTagsText::tr("A file can have up to 64 user tags. %1").arg(path);
             count.finish();
         }
     }
@@ -329,7 +328,7 @@ bool renameUserTagPath(const QString &databasePath, const QString &previous, con
         return finish(database, error);
     error = copy.lastError().isValid() ? copy.lastError().text()
         : drop.lastError().isValid() ? drop.lastError().text()
-        : database.lastError().isValid() ? database.lastError().text() : tr("Could not move the user tags.");
+        : database.lastError().isValid() ? database.lastError().text() : UserTagsText::tr("Could not move the user tags.");
     database.rollback();
     return false;
 }
@@ -409,7 +408,7 @@ int remapUserTagPaths(const QString &databasePath, const std::function<QString(c
             "INSERT OR IGNORE INTO user_tags (path, folded, tag) SELECT ?, folded, tag FROM user_tags WHERE path=?"))
         || !drop.prepare(QStringLiteral("DELETE FROM user_tags WHERE path=?"))) {
         error = copy.lastError().isValid() ? copy.lastError().text()
-            : drop.lastError().isValid() ? drop.lastError().text() : tr("Could not move the user tags.");
+            : drop.lastError().isValid() ? drop.lastError().text() : UserTagsText::tr("Could not move the user tags.");
         database.rollback();
         return 0;
     }

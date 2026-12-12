@@ -95,11 +95,509 @@
     </message>
 </context>
 <context>
+    <name>BatchDock</name>
+    <message>
+        <location filename="../src/ui/batchdock.cpp" line="41" />
+        <location filename="../src/ui/batchdock.cpp" line="282" />
+        <source>Remove Batch Target</source>
+        <translation>移除批处理目标</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/batchdock.cpp" line="136" />
+        <source>Add Batch Target</source>
+        <translation>添加批处理目标</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/batchdock.cpp" line="136" />
+        <source>Edit Batch Target</source>
+        <translation>编辑批处理目标</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/batchdock.cpp" line="141" />
+        <source>&amp;Name</source>
+        <translation>名称(&amp;N)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/batchdock.cpp" line="143" />
+        <source>Browse…</source>
+        <translation>浏览…</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/batchdock.cpp" line="147" />
+        <source>&amp;Destination</source>
+        <translation>目标位置(&amp;D)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/batchdock.cpp" line="149" />
+        <source>Choose Batch Destination</source>
+        <translation>选择批处理目标位置</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/batchdock.cpp" line="157" />
+        <source>Copy</source>
+        <translation>复制</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/batchdock.cpp" line="158" />
+        <source>Move original to Trash after verification</source>
+        <translation>校验后将原文件移入回收站</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/batchdock.cpp" line="160" />
+        <source>&amp;Operation</source>
+        <translation>操作(&amp;O)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/batchdock.cpp" line="162" />
+        <source>Original file format</source>
+        <translation>保持原文件格式</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/batchdock.cpp" line="163" />
+        <source>Convert to WAV</source>
+        <translation>转换为 WAV</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/batchdock.cpp" line="165" />
+        <source>&amp;Format</source>
+        <translation>格式(&amp;F)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/batchdock.cpp" line="166" />
+        <source>WAV Preset…</source>
+        <translation>WAV 预设…</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/batchdock.cpp" line="177" />
+        <source>Use {name}, {parent}, and {index}. The output’s extension is added automatically.</source>
+        <translation>可使用 {name}、{parent} 和 {index}。输出扩展名会自动添加。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/batchdock.cpp" line="178" />
+        <source>Naming &amp;template</source>
+        <translation>命名模板(&amp;T)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/batchdock.cpp" line="204" />
+        <source>Batch Targets</source>
+        <translation>批处理目标</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/batchdock.cpp" line="215" />
+        <source>Drop Targets</source>
+        <translation>拖放目标</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/batchdock.cpp" line="220" />
+        <source>Batch drop targets</source>
+        <translation>批处理拖放目标</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/batchdock.cpp" line="227" />
+        <source>No drop targets yet. Use Add… to choose a destination for exported clips.</source>
+        <translation>尚无拖放目标。使用“添加…”为导出的片段选择目标位置。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/batchdock.cpp" line="231" />
+        <source>Add…</source>
+        <translation>添加…</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/batchdock.cpp" line="232" />
+        <source>Edit…</source>
+        <translation>编辑…</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/batchdock.cpp" line="233" />
+        <location filename="../src/ui/batchdock.cpp" line="260" />
+        <location filename="../src/ui/batchdock.cpp" line="465" />
+        <source>Remove</source>
+        <translation>移除</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/batchdock.cpp" line="237" />
+        <source>&amp;Queue</source>
+        <translation>队列(&amp;Q)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/batchdock.cpp" line="240" />
+        <source>Batch queue</source>
+        <translation>批处理队列</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/batchdock.cpp" line="247" />
+        <source>Nothing queued yet. Drop files on a target to start a batch.</source>
+        <translation>队列为空。将文件拖到目标上即可开始批处理。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/batchdock.cpp" line="253" />
+        <source>Batch progress</source>
+        <translation>批处理进度</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/batchdock.cpp" line="258" />
+        <source>Run / Retry</source>
+        <translation>运行 / 重试</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/batchdock.cpp" line="259" />
+        <source>Pause</source>
+        <translation>暂停</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/batchdock.cpp" line="261" />
+        <source>Remove the selected job, or cancel it while the queue runs</source>
+        <translation>移除所选任务，或在队列运行时取消它</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/batchdock.cpp" line="262" />
+        <source>Clear Done</source>
+        <translation>清除已完成</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/batchdock.cpp" line="283" />
+        <source>Remove the “%1” target? Its settings will be discarded. You can undo this with Edit → Undo.</source>
+        <translation>要移除“%1”目标吗？其设置将被丢弃。可通过 编辑 → 撤销 恢复。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/batchdock.cpp" line="302" />
+        <source>Pausing batch work…</source>
+        <translation>正在暂停批处理…</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/batchdock.cpp" line="364" />
+        <source>Move to Batch Target</source>
+        <translation>移动到批处理目标</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/batchdock.cpp" line="365" />
+        <source>Send to %1 and move verified originals to the system Trash?</source>
+        <translation>要发送到 %1 并将校验通过的原文件移入系统回收站吗？</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/batchdock.cpp" line="405" />
+        <location filename="../src/ui/batchdock.cpp" line="418" />
+        <location filename="../src/ui/batchdock.cpp" line="430" />
+        <source>Could not save Batch Targets.</source>
+        <translation>无法保存批处理目标。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/batchdock.cpp" line="465" />
+        <source>Cancel</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/batchdock.cpp" line="487" />
+        <source>Canceling %1…</source>
+        <translation>正在取消 %1…</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/batchdock.cpp" line="492" />
+        <source>Remove Batch Job</source>
+        <translation>移除批处理任务</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/batchdock.cpp" line="493" />
+        <source>Remove “%1” from the queue? Its saved progress will be discarded.</source>
+        <translation>要从队列中移除“%1”吗？其已保存的进度将被丢弃。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/batchdock.cpp" line="516" />
+        <source>Processing queued files…</source>
+        <translation>正在处理排队的文件…</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/batchdock.cpp" line="532" />
+        <source>Waiting</source>
+        <translation>等待中</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/batchdock.cpp" line="533" />
+        <source>Done</source>
+        <translation>已完成</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/batchdock.cpp" line="534" />
+        <source>Interrupted</source>
+        <translation>已中断</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/batchdock.cpp" line="535" />
+        <source>Failed</source>
+        <translation>失败</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/batchdock.cpp" line="539" />
+        <source>%1 · %2 · %3/%4</source>
+        <translation>%1 · %2 · %3/%4</translation>
+    </message>
+</context>
+<context>
+    <name>BatchQueue</name>
+    <message>
+        <location filename="../src/library/batchqueue.cpp" line="75" />
+        <source>This batch is too large for one queue entry. Split it into smaller drops.</source>
+        <translation>此批次对于单个队列条目过大。请拆分为更小的拖放批次。</translation>
+    </message>
+    <message>
+        <location filename="../src/library/batchqueue.cpp" line="81" />
+        <source>Could not save the batch queue. %1</source>
+        <translation>无法保存批处理队列。%1</translation>
+    </message>
+    <message>
+        <location filename="../src/library/batchqueue.cpp" line="99" />
+        <source>This batch has too many input paths. Split it into smaller drops.</source>
+        <translation>此批次的输入路径过多。请拆分为更小的拖放批次。</translation>
+    </message>
+    <message>
+        <location filename="../src/library/batchqueue.cpp" line="104" />
+        <source>Could not save the batch input list. %1</source>
+        <translation>无法保存批处理输入列表。%1</translation>
+    </message>
+    <message>
+        <location filename="../src/library/batchqueue.cpp" line="118" />
+        <source>The recorded input list for this batch is missing or invalid.</source>
+        <translation>此批次的已记录输入列表缺失或无效。</translation>
+    </message>
+    <message>
+        <location filename="../src/library/batchqueue.cpp" line="137" />
+        <source>Could not read batch queue entry %1.</source>
+        <translation>无法读取批处理队列条目 %1。</translation>
+    </message>
+    <message>
+        <location filename="../src/library/batchqueue.cpp" line="145" />
+        <source>Batch queue entry %1 is invalid.</source>
+        <translation>批处理队列条目 %1 无效。</translation>
+    </message>
+    <message>
+        <location filename="../src/library/batchqueue.cpp" line="163" />
+        <source>The batch destination is unavailable.</source>
+        <translation>批处理目标不可用。</translation>
+    </message>
+    <message>
+        <location filename="../src/library/batchqueue.cpp" line="180" />
+        <source>The source is missing, is a link, or is not a regular file or folder. %1</source>
+        <translation>源不存在、是链接，或不是常规文件或文件夹。%1</translation>
+    </message>
+    <message>
+        <location filename="../src/library/batchqueue.cpp" line="189" />
+        <source>Choose a destination outside the source folder. %1</source>
+        <translation>请选择源文件夹之外的目标位置。%1</translation>
+    </message>
+    <message>
+        <location filename="../src/library/batchqueue.cpp" line="201" />
+        <source>The drop contained no audio files.</source>
+        <translation>拖入的内容不包含音频文件。</translation>
+    </message>
+    <message>
+        <location filename="../src/library/batchqueue.cpp" line="294" />
+        <source>The queued file is missing or is a link. %1</source>
+        <translation>排队的文件不存在或是链接。%1</translation>
+    </message>
+    <message>
+        <location filename="../src/library/batchqueue.cpp" line="335" />
+        <source>Could not publish the staged output. %1</source>
+        <translation>无法发布暂存输出。%1</translation>
+    </message>
+    <message>
+        <location filename="../src/library/batchqueue.cpp" line="355" />
+        <source>Could not flush the staged output to storage. %1</source>
+        <translation>无法将暂存输出刷新到存储。%1</translation>
+    </message>
+    <message>
+        <location filename="../src/library/batchqueue.cpp" line="371" />
+        <source>Could not flush the destination folder before moving the original. %1</source>
+        <translation>移动原文件前无法刷新目标文件夹。%1</translation>
+    </message>
+    <message>
+        <location filename="../src/library/batchqueue.cpp" line="406" />
+        <source>Could not remove the staged batch output. %1</source>
+        <translation>无法移除暂存的批处理输出。%1</translation>
+    </message>
+    <message>
+        <location filename="../src/library/batchqueue.cpp" line="410" />
+        <source>Could not remove the batch queue entry. %1</source>
+        <translation>无法移除批处理队列条目。%1</translation>
+    </message>
+    <message>
+        <location filename="../src/library/batchqueue.cpp" line="424" />
+        <source>The file no longer matches the verified batch data. %1</source>
+        <translation>文件已不再与已验证的批处理数据匹配。%1</translation>
+    </message>
+    <message>
+        <location filename="../src/library/batchqueue.cpp" line="433" />
+        <source>The queued source has been moved or replaced. %1</source>
+        <translation>排队的源已被移动或替换。%1</translation>
+    </message>
+    <message>
+        <location filename="../src/library/batchqueue.cpp" line="438" />
+        <source>Choose another destination or name for this move. %1</source>
+        <translation>请为此移动选择其他目标或名称。%1</translation>
+    </message>
+    <message>
+        <location filename="../src/library/batchqueue.cpp" line="443" />
+        <source>Could not find an unused name for %1.</source>
+        <translation>无法为 %1 找到未使用的名称。</translation>
+    </message>
+    <message>
+        <location filename="../src/library/batchqueue.cpp" line="482" />
+        <source>The source changed during processing or the staged copy failed verification. %1</source>
+        <translation>处理期间源发生了变化，或暂存副本未通过校验。%1</translation>
+    </message>
+    <message>
+        <location filename="../src/library/batchqueue.cpp" line="501" />
+        <source>The batch checkpoint has invalid paths or verification data.</source>
+        <translation>批处理检查点的路径或校验数据无效。</translation>
+    </message>
+    <message>
+        <location filename="../src/library/batchqueue.cpp" line="507" />
+        <source>The batch checkpoint has an invalid staging path.</source>
+        <translation>批处理检查点的暂存路径无效。</translation>
+    </message>
+    <message>
+        <location filename="../src/library/batchqueue.cpp" line="516" />
+        <source>Could not find an unused name for this output.</source>
+        <translation>无法为此输出找到未使用的名称。</translation>
+    </message>
+    <message>
+        <location filename="../src/library/batchqueue.cpp" line="544" />
+        <source>The source changed before it could be moved to Trash. %1</source>
+        <translation>源在移入回收站前发生了变化。%1</translation>
+    </message>
+    <message>
+        <location filename="../src/library/batchqueue.cpp" line="553" />
+        <source>The moved copy is verified, but its user tags could not follow it. %1</source>
+        <translation>移动后的副本已通过校验，但用户标签未能随之迁移。%1</translation>
+    </message>
+    <message>
+        <location filename="../src/library/batchqueue.cpp" line="559" />
+        <source>The output was verified. The original could not be moved to Trash. %1</source>
+        <translation>输出已通过校验，但原文件无法移入回收站。%1</translation>
+    </message>
+    <message>
+        <location filename="../src/library/batchqueue.cpp" line="580" />
+        <source>The original batch destination is unavailable. Reconnect it and retry.</source>
+        <translation>原批处理目标不可用。请重新连接后重试。</translation>
+    </message>
+    <message>
+        <location filename="../src/library/batchqueue.cpp" line="588" />
+        <source>The batch checkpoint contains an invalid file index.</source>
+        <translation>批处理检查点包含无效的文件索引。</translation>
+    </message>
+    <message>
+        <location filename="../src/library/batchqueue.cpp" line="594" />
+        <source>Could not clear the interrupted staging file. %1</source>
+        <translation>无法清除中断的暂存文件。%1</translation>
+    </message>
+    <message>
+        <location filename="../src/library/batchqueue.cpp" line="633" />
+        <source>Choose a Batch Target and at least one file or folder.</source>
+        <translation>请选择批处理目标以及至少一个文件或文件夹。</translation>
+    </message>
+    <message>
+        <location filename="../src/library/batchqueue.cpp" line="637" />
+        <source>Could not create the batch queue folder.</source>
+        <translation>无法创建批处理队列文件夹。</translation>
+    </message>
+    <message>
+        <location filename="../src/library/batchqueue.cpp" line="663" />
+        <source>The batch queue is already in use.</source>
+        <translation>批处理队列已在使用中。</translation>
+    </message>
+    <message>
+        <location filename="../src/library/batchqueue.cpp" line="700" />
+        <source>%1 · %2/%3 files processed</source>
+        <translation>%1 · 已处理 %2/%3 个文件</translation>
+    </message>
+    <message>
+        <location filename="../src/library/batchqueue.cpp" line="737" />
+        <location filename="../src/library/batchqueue.cpp" line="754" />
+        <source>This batch entry could not be identified.</source>
+        <translation>无法识别此批处理条目。</translation>
+    </message>
+    <message>
+        <location filename="../src/library/batchqueue.cpp" line="747" />
+        <location filename="../src/library/batchqueue.cpp" line="759" />
+        <source>This batch entry is no longer queued.</source>
+        <translation>此批处理条目已不在队列中。</translation>
+    </message>
+    <message>
+        <location filename="../src/library/batchqueue.cpp" line="766" />
+        <source>Could not cancel the batch entry. %1</source>
+        <translation>无法取消批处理条目。%1</translation>
+    </message>
+    <message>
+        <location filename="../src/library/batchqueue.cpp" line="778" />
+        <source>Could not remove the completed batch entry. %1</source>
+        <translation>无法移除已完成的批处理条目。%1</translation>
+    </message>
+    <message>
+        <location filename="../src/library/batchqueue.cpp" line="782" />
+        <source>Could not remove the completed batch input list. %1</source>
+        <translation>无法移除已完成的批处理输入列表。%1</translation>
+    </message>
+</context>
+<context>
     <name>ClipExport</name>
     <message>
         <location filename="../src/audio/ffmpegdecoder.cpp" line="552" />
         <source>Could not configure audio conversion. %1</source>
         <translation>无法配置音频转换。%1</translation>
+    </message>
+    <message>
+        <location filename="../src/audio/clip.cpp" line="132" />
+        <source>Could not load the audio converter.</source>
+        <translation>无法加载音频转换器。</translation>
+    </message>
+    <message>
+        <location filename="../src/audio/clip.cpp" line="149" />
+        <source>Could not convert the selected audio.</source>
+        <translation>无法转换所选音频。</translation>
+    </message>
+    <message>
+        <location filename="../src/audio/clip.cpp" line="183" />
+        <source>Could not read every selected frame from the source.</source>
+        <translation>无法从源中读取全部所选帧。</translation>
+    </message>
+    <message>
+        <location filename="../src/audio/clip.cpp" line="207" />
+        <source>Audio conversion produced an unexpected number of frames.</source>
+        <translation>音频转换产生的帧数不符合预期。</translation>
+    </message>
+    <message>
+        <location filename="../src/audio/clip.cpp" line="218" />
+        <source>The selection is outside the source audio.</source>
+        <translation>选区超出源音频范围。</translation>
+    </message>
+    <message>
+        <location filename="../src/audio/clip.cpp" line="238" />
+        <source>The selected output format or clip length is unsupported.</source>
+        <translation>不支持所选的输出格式或片段长度。</translation>
+    </message>
+    <message>
+        <location filename="../src/audio/clip.cpp" line="245" />
+        <source>Could not retain source metadata for this selection.</source>
+        <translation>无法为此选区保留源元数据。</translation>
+    </message>
+    <message>
+        <location filename="../src/audio/clip.cpp" line="266" />
+        <source>The exported WAV failed verification.</source>
+        <translation>导出的 WAV 未通过校验。</translation>
+    </message>
+    <message>
+        <location filename="../src/audio/clip.cpp" line="290" />
+        <source>Could not read the complete source audio.</source>
+        <translation>无法读取完整的源音频。</translation>
+    </message>
+    <message>
+        <location filename="../src/audio/clip.cpp" line="309" />
+        <source>Choose an existing output folder and at least one audio range.</source>
+        <translation>请选择现有的输出文件夹和至少一个音频范围。</translation>
+    </message>
+    <message>
+        <location filename="../src/audio/clip.cpp" line="341" />
+        <source>The source file changed during export.</source>
+        <translation>导出期间源文件发生了变化。</translation>
     </message>
 </context>
 <context>
@@ -109,12 +607,242 @@
         <source>Transient</source>
         <translation>瞬态</translation>
     </message>
+    <message>
+        <location filename="../src/metadata/filemetadata.cpp" line="79" />
+        <source>Mono</source>
+        <translation>单声道</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/filemetadata.cpp" line="81" />
+        <source>Stereo</source>
+        <translation>立体声</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/filemetadata.cpp" line="101" />
+        <source>%1 ms</source>
+        <translation>%1 ms</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/filemetadata.cpp" line="104" />
+        <source>Markers</source>
+        <translation>标记</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/filemetadata.cpp" line="111" />
+        <source>Loop Type</source>
+        <translation>循环类型</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/filemetadata.cpp" line="111" />
+        <source>One-shot</source>
+        <translation>单次</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/filemetadata.cpp" line="111" />
+        <source>Loop</source>
+        <translation>循环</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/filemetadata.cpp" line="113" />
+        <source>Beat Count</source>
+        <translation>节拍数</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/filemetadata.cpp" line="115" />
+        <source>Time Signature</source>
+        <translation>拍号</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/filemetadata.cpp" line="118" />
+        <source>BPM</source>
+        <translation>BPM</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/filemetadata.cpp" line="123" />
+        <source>Root Note</source>
+        <translation>根音</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/filemetadata.cpp" line="125" />
+        <source>Key</source>
+        <translation>调性</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/filemetadata.cpp" line="128" />
+        <source>Scale</source>
+        <translation>音阶</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/filemetadata.cpp" line="128" />
+        <source>Major and minor</source>
+        <translation>大调与小调</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/filemetadata.cpp" line="149" />
+        <source>File Name</source>
+        <translation>文件名</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/filemetadata.cpp" line="150" />
+        <source>Extension</source>
+        <translation>扩展名</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/filemetadata.cpp" line="151" />
+        <source>Parent</source>
+        <translation>父文件夹</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/filemetadata.cpp" line="152" />
+        <source>Path</source>
+        <translation>路径</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/filemetadata.cpp" line="153" />
+        <source>Size</source>
+        <translation>大小</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/filemetadata.cpp" line="154" />
+        <source>Modified</source>
+        <translation>修改时间</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/filemetadata.cpp" line="167" />
+        <source>Standard MIDI File</source>
+        <translation>标准 MIDI 文件</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/filemetadata.cpp" line="171" />
+        <source>Stereo render</source>
+        <translation>立体声渲染</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/filemetadata.cpp" line="173" />
+        <source>MIDI Format</source>
+        <translation>MIDI 格式</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/filemetadata.cpp" line="174" />
+        <source>MIDI Tracks</source>
+        <translation>MIDI 轨道</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/filemetadata.cpp" line="185" />
+        <source>Track %1</source>
+        <translation>轨道 %1</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/filemetadata.cpp" line="187" />
+        <source>Channels %1</source>
+        <translation>声道 %1</translation>
+    </message>
     <message numerus="yes">
-        <location filename="../src/metadata/filemetadata.cpp" line="189" />
+        <location filename="../src/metadata/filemetadata.cpp" line="188" />
         <source>%n note(s)</source>
         <translation>
             <numerusform>%n 条备注</numerusform>
         </translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/filemetadata.cpp" line="194" />
+        <source>%1 more tracks</source>
+        <translation>另有 %1 条轨道</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/filemetadata.cpp" line="195" />
+        <source>MIDI Track Details</source>
+        <translation>MIDI 轨道详情</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/filemetadata.cpp" line="215" />
+        <source>Soundminer %1</source>
+        <translation>Soundminer %1</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/filemetadata.cpp" line="225" />
+        <source>IEEE Float PCM</source>
+        <translation>IEEE 浮点 PCM</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/filemetadata.cpp" line="225" />
+        <source>Integer PCM</source>
+        <translation>整数 PCM</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/filemetadata.cpp" line="265" />
+        <source>Codec</source>
+        <translation>编码</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/filemetadata.cpp" line="266" />
+        <source>Sample Rate</source>
+        <translation>采样率</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/filemetadata.cpp" line="267" />
+        <source>Channels</source>
+        <translation>声道</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/filemetadata.cpp" line="268" />
+        <source>Channel Layout</source>
+        <translation>声道布局</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/filemetadata.cpp" line="269" />
+        <source>Bit Depth</source>
+        <translation>位深</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/filemetadata.cpp" line="270" />
+        <source>Duration</source>
+        <translation>时长</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/filemetadata.cpp" line="271" />
+        <source>Average Bitrate</source>
+        <translation>平均比特率</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/filemetadata.cpp" line="272" />
+        <source>Lossless</source>
+        <translation>无损</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/filemetadata.cpp" line="304" />
+        <source>%1 s</source>
+        <translation>%1 s</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/filemetadata.cpp" line="309" />
+        <source>%1 dB</source>
+        <translation>%1 dB</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/filemetadata.cpp" line="319" />
+        <source>%1 Hz</source>
+        <translation>%1 Hz</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/filemetadata.cpp" line="321" />
+        <source>%1 bit</source>
+        <translation>%1 位</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/filemetadata.cpp" line="323" />
+        <source>%1 kbps</source>
+        <translation>%1 kbps</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/filemetadata.cpp" line="325" />
+        <source>Yes</source>
+        <translation>是</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/filemetadata.cpp" line="325" />
+        <source>No</source>
+        <translation>否</translation>
     </message>
 </context>
 <context>
@@ -539,19 +1267,131 @@
     </message>
 </context>
 <context>
+    <name>MetadataExport</name>
+    <message>
+        <location filename="../src/metadata/export.cpp" line="89" />
+        <location filename="../src/metadata/export.cpp" line="319" />
+        <source>Description</source>
+        <translation>描述</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/export.cpp" line="90" />
+        <source>Originator</source>
+        <translation>创建者</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/export.cpp" line="105" />
+        <source>Enter a template of up to 8,192 characters. Use {file_name} for a field and {{ or }} for literal braces.</source>
+        <translation>请输入最多 8,192 个字符的模板。用 {file_name} 表示字段，用 {{ 或 }} 表示字面大括号。</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/export.cpp" line="138" />
+        <source>Plain Text</source>
+        <translation>纯文本</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/export.cpp" line="142" />
+        <source>Markdown</source>
+        <translation>Markdown</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/export.cpp" line="143" />
+        <source>Technical Summary</source>
+        <translation>技术摘要</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/export.cpp" line="144" />
+        <source>Paths</source>
+        <translation>路径</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/export.cpp" line="145" />
+        <source>Names Without Extensions</source>
+        <translation>不含扩展名的名称</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/export.cpp" line="146" />
+        <source>Custom Template</source>
+        <translation>自定义模板</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/export.cpp" line="235" />
+        <source>Field</source>
+        <translation>字段</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/export.cpp" line="235" />
+        <source>Value</source>
+        <translation>值</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/export.cpp" line="331" />
+        <source>Choose a regular .%1 file for this export.</source>
+        <translation>请为此导出选择常规 .%1 文件。</translation>
+    </message>
+</context>
+<context>
+    <name>MidiDecoder</name>
+    <message>
+        <location filename="../src/audio/midisynth.cpp" line="144" />
+        <source>This file is not a supported Standard MIDI File.</source>
+        <translation>此文件不是受支持的标准 MIDI 文件。</translation>
+    </message>
+    <message>
+        <location filename="../src/audio/midisynth.cpp" line="149" />
+        <source>Could not load the SoundFont %1. Choose a readable .sf2 on the Playback tab in Preferences.</source>
+        <translation>无法加载 SoundFont %1。请在首选项“播放”选项卡中选择可读取的 .sf2 文件。</translation>
+    </message>
+</context>
+<context>
     <name>PlaybackRecording</name>
     <message>
         <location filename="../src/audio/ffmpegwriter.cpp" line="25" />
         <source>Could not write rendered audio. %1</source>
         <translation>无法写入渲染的音频。%1</translation>
     </message>
+    <message>
+        <location filename="../src/audio/recording.cpp" line="90" />
+        <source>The recording drive could not keep up. The audio captured before the interruption was saved.</source>
+        <translation>录制磁盘速度不足。中断前采集的音频已保存。</translation>
+    </message>
+    <message>
+        <location filename="../src/audio/recording.cpp" line="114" />
+        <source>The recording folder is unavailable.</source>
+        <translation>录制文件夹不可用。</translation>
+    </message>
+    <message>
+        <location filename="../src/audio/recording.cpp" line="118" />
+        <source>The playback format cannot be recorded.</source>
+        <translation>此播放格式无法录制。</translation>
+    </message>
+    <message>
+        <location filename="../src/audio/recording.cpp" line="130" />
+        <source>Could not load the recording encoder.</source>
+        <translation>无法加载录制编码器。</translation>
+    </message>
+    <message>
+        <location filename="../src/audio/recording.cpp" line="163" />
+        <source>No playback audio was captured.</source>
+        <translation>未采集到播放音频。</translation>
+    </message>
+    <message>
+        <location filename="../src/audio/recording.cpp" line="175" />
+        <source>Could not prepare the recording for verification.</source>
+        <translation>无法准备录制文件以供校验。</translation>
+    </message>
+    <message>
+        <location filename="../src/audio/recording.cpp" line="180" />
+        <source>The recording failed verification.</source>
+        <translation>录制文件未通过校验。</translation>
+    </message>
 </context>
 <context>
     <name>Preferences</name>
     <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="84" />
-        <location filename="../src/ui/preferencesdialog.cpp" line="482" />
-        <location filename="../src/ui/preferencesdialog.cpp" line="558" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="485" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="561" />
         <source>Automatic</source>
         <translation>自动</translation>
     </message>
@@ -586,797 +1426,815 @@
         <translation>时长</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="138" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="139" />
         <source>Rate</source>
         <translation>速率</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="138" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="139" />
         <source>Description</source>
         <translation>描述</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="178" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="179" />
         <source>Metadata Export Preset</source>
         <translation>元数据导出预设</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="188" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="189" />
         <source>Use visible columns</source>
         <translation>使用可见列</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="189" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="190" />
         <source>Enter comma-separated metadata keys in output order, such as file_name, hz, description, full_path.</source>
         <translation>按输出顺序输入以逗号分隔的元数据键，例如 file_name, hz, description, full_path。</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="191" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="193" />
         <source>{file_name} | {hz} Hz | {duration} s | {description} | {full_path}</source>
         <translation>{file_name} | {hz} Hz | {duration} s | {description} | {full_path}</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="195" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="197" />
         <source>&amp;Name</source>
         <translation>名称(&amp;N)</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="196" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="198" />
         <source>&amp;Format</source>
         <translation>格式(&amp;F)</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="197" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="199" />
         <source>&amp;Field keys</source>
         <translation>字段键(&amp;F)</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="198" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="200" />
         <source>&amp;Template</source>
         <translation>模板(&amp;T)</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="214" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="216" />
         <source>Enter a preset name.</source>
         <translation>请输入预设名称。</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="219" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="221" />
         <source>Choose a unique preset name.</source>
         <translation>请选择唯一的预设名称。</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="241" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="243" />
         <source>Enter up to 64 field keys of at most 100 characters each.</source>
         <translation>最多输入 64 个字段键，每个不超过 100 个字符。</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="255" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="257" />
         <source>Metadata Export Presets</source>
         <translation>元数据导出预设</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="258" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="260" />
         <source>Saved metadata presets</source>
         <translation>已保存的元数据预设</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="261" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="263" />
         <source>Add…</source>
         <translation>添加…</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="262" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="264" />
         <source>Edit…</source>
         <translation>编辑…</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="263" />
-        <location filename="../src/ui/preferencesdialog.cpp" line="415" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="265" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="418" />
         <source>Remove</source>
         <translation>移除</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="270" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="272" />
         <source>&amp;Quick copy</source>
         <translation>快速复制(&amp;Q)</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="279" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="281" />
         <source>Visible Columns (%1)</source>
         <translation>可见列 (%1)</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="281" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="284" />
         <source>%1 (%2)</source>
         <translation>%1 (%2)</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="347" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="350" />
         <source>Somium Preferences</source>
         <translation>Somium 首选项</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="363" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="366" />
         <source>System UI font</source>
         <translation>系统界面字体</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="364" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="367" />
         <source>Automatic tabular font</source>
         <translation>自动等宽字体</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="366" />
-        <location filename="../src/ui/preferencesdialog.cpp" line="383" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="369" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="386" />
         <source>System</source>
         <translation>系统</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="367" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="370" />
         <source>Thin</source>
         <translation>极细</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="368" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="371" />
         <source>Extra Light</source>
         <translation>超细</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="369" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="372" />
         <source>Light</source>
         <translation>细体</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="370" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="373" />
         <source>Normal</source>
         <translation>常规</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="371" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="374" />
         <source>Medium</source>
         <translation>中等</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="372" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="375" />
         <source>Demi Bold</source>
         <translation>半粗</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="373" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="376" />
         <source>Bold</source>
         <translation>粗体</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="374" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="377" />
         <source>Extra Bold</source>
         <translation>特粗</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="375" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="378" />
         <source>Black</source>
         <translation>黑体</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="382" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="385" />
         <source> pt</source>
         <translation>pt</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="387" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="390" />
         <source>Compact</source>
         <translation>紧凑</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="388" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="391" />
         <source>Standard</source>
         <translation>标准</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="389" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="392" />
         <source>Comfortable</source>
         <translation>舒适</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="393" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="396" />
         <source>System language</source>
         <translation>系统语言</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="394" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="397" />
         <source>Simplified Chinese</source>
         <translation>简体中文</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="395" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="398" />
         <source>Traditional Chinese</source>
         <translation>繁体中文</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="396" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="399" />
         <source>Japanese</source>
         <translation>日语</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="397" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="400" />
         <source>Korean</source>
         <translation>韩语</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="401" />
-        <location filename="../src/ui/preferencesdialog.cpp" line="682" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="404" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="687" />
         <source>Follow system</source>
         <translation>跟随系统</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="404" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="407" />
         <source>Catalogues ship with the build. Windows opened after the change use the new language; restart Somium to relabel the main window.</source>
         <translation>翻译目录随构建一起发布。更改后新打开的窗口会使用新语言；重启 Somium 可重新标记主窗口。</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="410" />
-        <location filename="../src/ui/preferencesdialog.cpp" line="450" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="413" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="453" />
         <source>Font fallback order</source>
         <translation>字体回退顺序</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="413" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="416" />
         <source>Fallback font to add</source>
         <translation>要添加的后备字体</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="414" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="417" />
         <source>Add</source>
         <translation>添加</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="416" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="419" />
         <source>Move Up</source>
         <translation>上移</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="417" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="420" />
         <source>Move Down</source>
         <translation>下移</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="443" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="446" />
         <source>UI font</source>
         <translation>界面字体</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="444" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="447" />
         <source>Weight</source>
         <translation>字重</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="445" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="448" />
         <source>Size</source>
         <translation>字号</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="446" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="449" />
         <source>Row density</source>
         <translation>行密度</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="447" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="450" />
         <source>Numeric font</source>
         <translation>数字字体</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="448" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="451" />
         <source>CJK glyphs</source>
         <translation>中日韩字形</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="449" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="452" />
         <source>Interface language</source>
         <translation>界面语言</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="453" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="456" />
         <source>Preview</source>
         <translation>预览</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="454" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="457" />
         <source>Typography</source>
         <translation>排版</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="462" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="465" />
         <source>Use global setting</source>
         <translation>使用全局设置</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="470" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="473" />
         <source>Global fallback</source>
         <translation>全局后备</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="471" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="474" />
         <source>Current folder</source>
         <translation>当前文件夹</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="472" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="475" />
         <source>Folder fallback</source>
         <translation>文件夹后备</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="473" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="476" />
         <source>Metadata Export Presets…</source>
         <translation>元数据导出预设…</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="476" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="479" />
         <source>Metadata</source>
         <translation>元数据</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="484" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="487" />
         <source>WASAPI shared</source>
         <translation>WASAPI 共享</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="485" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="488" />
         <source>WASAPI exclusive</source>
         <translation>WASAPI 独占</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="494" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="497" />
         <source>ALSA (direct)</source>
         <translation>ALSA（直接）</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="501" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="504" />
         <source>Audio backend</source>
         <translation>音频后端</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="510" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="513" />
         <source>Output device</source>
         <translation>输出设备</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="528" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="531" />
         <source>%1 (unavailable)</source>
         <translation>%1（不可用）</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="552" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="555" />
         <source>Choose SoundFont…</source>
         <translation>选择 SoundFont…</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="553" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="556" />
         <source>Use Default</source>
         <translation>使用默认</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="563" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="566" />
         <source>Choose MIDI SoundFont</source>
         <translation>选择 MIDI SoundFont</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="564" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="568" />
         <source>SoundFont files (*.sf2)</source>
         <translation>SoundFont 文件 (*.sf2)</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="574" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="578" />
         <source>MIDI SoundFont</source>
         <translation>MIDI SoundFont</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="576" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="580" />
         <source>Playback</source>
         <translation>播放</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="581" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="585" />
         <source>Search commands or shortcuts</source>
         <translation>搜索命令或快捷键</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="583" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="587" />
         <source>Search shortcuts</source>
         <translation>搜索快捷键</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="595" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="599" />
         <source>Keyboard shortcuts</source>
         <translation>键盘快捷键</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="596" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="601" />
         <source>Command</source>
         <translation>命令</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="596" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="601" />
         <source>Shortcut</source>
         <translation>快捷键</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="596" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="601" />
         <source>Default</source>
         <translation>默认</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="599" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="604" />
         <source>The keys used while a command is not customized.</source>
         <translation>命令未自定义时使用的按键。</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="617" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="622" />
         <source>Unassigned</source>
         <translation>未分配</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="636" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="641" />
         <source>Press the keys to use. Clear the field to leave %1 unassigned.</source>
         <translation>按下要使用的按键。清空该字段可让 %1 保持未分配。</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="646" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="651" />
         <source>Restore Default</source>
         <translation>恢复默认</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="658" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="663" />
         <source>Global recall</source>
         <translation>全局唤起</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="661" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="666" />
         <source>Configure Somium --toggle in your desktop keyboard settings.</source>
         <translation>请在桌面键盘设置中配置 Somium --toggle。</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="666" />
-        <location filename="../src/ui/preferencesdialog.cpp" line="957" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="671" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="962" />
         <source>Shortcuts</source>
         <translation>快捷键</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="674" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="679" />
         <source>Window</source>
         <translation>窗口</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="676" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="681" />
         <source>Borderless window</source>
         <translation>无边框窗口</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="677" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="682" />
         <source>Hide the platform title bar and draw the frame edge and resize handles instead.</source>
         <translation>隐藏系统标题栏，改由应用绘制边框和缩放手柄。</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="678" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="683" />
         <source>Keep running in the tray</source>
         <translation>驻留托盘</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="679" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="684" />
         <source>Closing the window hides it; Quit Completely ends the process.</source>
         <translation>关闭窗口只会隐藏窗口；“彻底退出”才会结束进程。</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="680" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="685" />
         <source>Escape hides the window</source>
         <translation>按 Esc 隐藏窗口</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="683" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="688" />
         <source>Reduced</source>
         <translation>减弱</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="684" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="689" />
         <source>Full</source>
         <translation>完整</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="686" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="691" />
         <source>Reduced stops the meter decay and moves the playhead in coarse steps instead of every frame.</source>
         <translation>“减弱”会关闭电平表回落动画，并让播放头以较粗的步长移动，而不是逐帧刷新。</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="691" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="696" />
         <source>Motion</source>
         <translation>动效</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="694" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="699" />
         <source>Layout</source>
         <translation>布局</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="696" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="701" />
         <source>Folders sidebar</source>
         <translation>文件夹侧栏</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="697" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="702" />
         <source>Separate waveform channels</source>
         <translation>分离波形声道</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="702" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="707" />
         <source>Browsing and playback</source>
         <translation>浏览与播放</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="705" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="710" />
         <source>Detail</source>
         <translation>详细</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="706" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="711" />
         <source>Cache</source>
         <translation>缓存</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="707" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="712" />
         <source>Bullet</source>
         <translation>速览</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="708" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="713" />
         <source>Detail reads tags as rows appear, Cache reuses the folder snapshot, Bullet defers metadata.</source>
         <translation>详细模式在行出现时读取标签，缓存模式复用文件夹快照，速览模式延后读取元数据。</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="710" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="715" />
         <source>Throttle background scans</source>
         <translation>限制后台扫描速度</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="711" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="716" />
         <source>Double-click auditions</source>
         <translation>双击试听</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="712" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="717" />
         <source>When off, a double-click only selects; playback starts from the transport or the keyboard.</source>
         <translation>关闭时，双击仅选择文件；播放需通过传输控件或键盘启动。</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="713" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="718" />
         <source>Keep position when switching files</source>
         <translation>切换文件时保持位置</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="715" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="720" />
         <source>Stop</source>
         <translation>停止</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="716" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="721" />
         <source>Play Next</source>
         <translation>播放下一首</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="717" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="722" />
         <source>Repeat List</source>
         <translation>列表循环</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="718" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="723" />
         <source>Shuffle</source>
         <translation>随机播放</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="722" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="727" />
         <source>Off</source>
         <translation>关闭</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="723" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="728" />
         <source>Zero Crossing</source>
         <translation>过零点</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="724" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="729" />
         <source>Transient</source>
         <translation>瞬态</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="727" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="732" />
         <source>Include column headers when exporting metadata</source>
         <translation>导出元数据时包含列标题</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="737" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="742" />
         <source>Folder scan mode</source>
         <translation>文件夹扫描模式</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="741" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="746" />
         <source>After a track ends</source>
         <translation>曲目结束后</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="742" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="747" />
         <source>Snap selection to</source>
         <translation>选择吸附到</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="746" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="751" />
         <source>Workspace</source>
         <translation>工作区</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="750" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="755" />
         <source>Aliases map saved folders when a profile opens on another operating system.</source>
         <translation>当配置在其他操作系统上打开时，别名用于映射已保存的文件夹。</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="754" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="759" />
         <source>Path aliases</source>
         <translation>路径别名</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="755" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="760" />
         <source>Alias</source>
         <translation>别名</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="755" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="760" />
         <source>Windows root</source>
         <translation>Windows 根路径</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="755" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="760" />
         <source>Ubuntu root</source>
         <translation>Ubuntu 根路径</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="770" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="775" />
         <source>Add Alias</source>
         <translation>添加别名</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="771" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="776" />
         <source>Remove Alias</source>
         <translation>移除别名</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="793" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="798" />
         <source>Path Aliases</source>
         <translation>路径别名</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="810" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="815" />
         <source>Review</source>
         <translation>检查</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="811" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="816" />
         <source>Show the conflicting fields on the Shortcuts page.</source>
         <translation>在快捷键页面显示冲突的字段。</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="818" />
-        <location filename="../src/ui/preferencesdialog.cpp" line="1074" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="823" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="1079" />
         <source>Restore All Defaults</source>
         <translation>恢复所有默认值</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="819" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="824" />
         <source>Reset the typography, encoding, playback, workspace and shortcut settings. The theme, path aliases, export presets, indexed folders and favorites are kept.</source>
         <translation>重置字体、编码、播放、工作区和快捷键设置。主题、路径别名、导出预设、索引文件夹和收藏会保留。</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="825" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="830" />
         <source>Apply</source>
         <translation>应用</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="882" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="887" />
         <source>Row %1 needs a unique name and unique absolute roots, such as D:/Sounds and /media/Sounds.</source>
         <translation>第 %1 行需要唯一名称和唯一的绝对根路径，例如 D:/Sounds 和 /media/Sounds。</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="942" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="947" />
         <source>For global recall, use Ctrl, Alt, or the system key with a letter, number, Space, or F1–F11.</source>
         <translation>全局唤起请使用 Ctrl、Alt 或系统键配合字母、数字、空格或 F1–F11。</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="957" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="962" />
         <source>Shortcuts (%1)</source>
         <translation>快捷键 (%1)</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="965" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="970" />
         <source>This command shares its key; change it or clear the field.</source>
         <translation>此命令的按键与其他命令冲突；请更改或清空该字段。</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="1062" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="1067" />
         <source>These settings could not be saved.</source>
         <translation>这些设置无法保存。</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="1066" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="1071" />
         <source>Applied.</source>
         <translation>已应用。</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="1075" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="1080" />
         <source>Reset the typography, encoding, playback, workspace and shortcut settings? Path aliases, export presets, indexed folders, favorites and the theme are kept.</source>
         <translation>要重置字体、编码、播放、工作区和快捷键设置吗？路径别名、导出预设、索引文件夹、收藏和主题会保留。</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="1077" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="1082" />
         <source>Restore Defaults</source>
         <translation>恢复默认</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="1169" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="1174" />
         <source>WAV Export Preset</source>
         <translation>WAV 导出预设</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="1172" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="1177" />
         <source>16-bit PCM</source>
         <translation>16 位 PCM</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="1173" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="1178" />
         <source>24-bit PCM</source>
         <translation>24 位 PCM</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="1174" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="1179" />
         <source>32-bit float</source>
         <translation>32 位浮点</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="1176" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="1181" />
         <source>&amp;Encoding</source>
         <translation>编码(&amp;E)</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="1179" />
-        <location filename="../src/ui/preferencesdialog.cpp" line="1188" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="1184" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="1193" />
         <source>Same as source</source>
         <translation>与源相同</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="1181" />
-        <location filename="../src/ui/preferencesdialog.cpp" line="1183" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="1186" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="1188" />
         <source>%1 Hz</source>
         <translation>%1 Hz</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="1185" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="1190" />
         <source>Sample &amp;rate</source>
         <translation>采样率(&amp;R)</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="1189" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="1194" />
         <source>Mono</source>
         <translation>单声道</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="1190" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="1195" />
         <source>Stereo</source>
         <translation>立体声</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="1192" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="1197" />
         <source>&amp;Channels</source>
         <translation>声道(&amp;C)</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="1193" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="1198" />
         <source>Retain supported &amp;tags and cues</source>
         <translation>保留受支持的标签和提示点(&amp;T)</translation>
+    </message>
+</context>
+<context>
+    <name>Shortcuts</name>
+    <message>
+        <location filename="../src/ui/shortcutconflicts.cpp" line="46" />
+        <source>%1 uses a key reserved for navigation or selection.</source>
+        <translation>%1 使用了为导航或选择保留的按键。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/shortcutconflicts.cpp" line="57" />
+        <source>%1 is assigned to both %2 and %3.</source>
+        <translation>%1 同时分配给了 %2 和 %3。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/shortcutconflicts.cpp" line="67" />
+        <source>%1 is assigned to both global recall and %2.</source>
+        <translation>%1 同时分配给了全局唤起和 %2。</translation>
     </message>
 </context>
 <context>
@@ -1420,6 +2278,43 @@
         <location filename="../src/metadata/id3edits.cpp" line="31" />
         <source>ID3 Copyright</source>
         <translation>ID3 版权</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/id3edits.cpp" line="190" />
+        <source>Unknown ID3 field.</source>
+        <translation>未知的 ID3 字段。</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/id3edits.cpp" line="193" />
+        <location filename="../src/metadata/waveedits.cpp" line="335" />
+        <source>Invalid value for %1.</source>
+        <translation>%1 的值无效。</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/id3edits.cpp" line="204" />
+        <location filename="../src/metadata/id3edits.cpp" line="239" />
+        <source>The ID3 tag has an unsupported version, flags, or size.</source>
+        <translation>ID3 标签的版本、标志或大小不受支持。</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/id3edits.cpp" line="211" />
+        <source>The ID3 tag has unexpected trailing bytes.</source>
+        <translation>ID3 标签末尾有多余字节。</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/id3edits.cpp" line="216" />
+        <source>The ID3 tag has malformed, flagged or duplicate edited frames.</source>
+        <translation>ID3 标签含有格式错误、带标志或重复的已编辑帧。</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/id3edits.cpp" line="247" />
+        <source>The file does not begin with a supported MPEG Layer III stream.</source>
+        <translation>文件开头不是受支持的 MPEG Layer III 流。</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/id3edits.cpp" line="270" />
+        <source>An appended ID3v2 tag or invalid stream end prevents safe editing.</source>
+        <translation>附加的 ID3v2 标签或无效的流结尾导致无法安全编辑。</translation>
     </message>
     <message>
         <location filename="../src/metadata/waveedits.cpp" line="35" />
@@ -1481,1026 +2376,361 @@
         <source>iXML Note</source>
         <translation>iXML 备注</translation>
     </message>
-</context>
-<context>
-    <name>somium</name>
     <message>
-        <location filename="../src/audio/clip.cpp" line="133" />
-        <source>Could not load the audio converter.</source>
-        <translation>无法加载音频转换器。</translation>
-    </message>
-    <message>
-        <location filename="../src/audio/clip.cpp" line="150" />
-        <source>Could not convert the selected audio.</source>
-        <translation>无法转换所选音频。</translation>
-    </message>
-    <message>
-        <location filename="../src/audio/clip.cpp" line="184" />
-        <source>Could not read every selected frame from the source.</source>
-        <translation>无法从源中读取全部所选帧。</translation>
-    </message>
-    <message>
-        <location filename="../src/audio/clip.cpp" line="208" />
-        <source>Audio conversion produced an unexpected number of frames.</source>
-        <translation>音频转换产生的帧数不符合预期。</translation>
-    </message>
-    <message>
-        <location filename="../src/audio/clip.cpp" line="219" />
-        <source>The selection is outside the source audio.</source>
-        <translation>选区超出源音频范围。</translation>
-    </message>
-    <message>
-        <location filename="../src/audio/clip.cpp" line="239" />
-        <source>The selected output format or clip length is unsupported.</source>
-        <translation>不支持所选的输出格式或片段长度。</translation>
-    </message>
-    <message>
-        <location filename="../src/audio/clip.cpp" line="246" />
-        <source>Could not retain source metadata for this selection.</source>
-        <translation>无法为此选区保留源元数据。</translation>
-    </message>
-    <message>
-        <location filename="../src/audio/clip.cpp" line="267" />
-        <source>The exported WAV failed verification.</source>
-        <translation>导出的 WAV 未通过校验。</translation>
-    </message>
-    <message>
-        <location filename="../src/audio/clip.cpp" line="291" />
-        <source>Could not read the complete source audio.</source>
-        <translation>无法读取完整的源音频。</translation>
-    </message>
-    <message>
-        <location filename="../src/audio/clip.cpp" line="310" />
-        <source>Choose an existing output folder and at least one audio range.</source>
-        <translation>请选择现有的输出文件夹和至少一个音频范围。</translation>
-    </message>
-    <message>
-        <location filename="../src/audio/clip.cpp" line="342" />
-        <source>The source file changed during export.</source>
-        <translation>导出期间源文件发生了变化。</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/export.cpp" line="90" />
-        <location filename="../src/metadata/export.cpp" line="320" />
-        <source>Description</source>
-        <translation>描述</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/export.cpp" line="91" />
-        <source>Originator</source>
-        <translation>创建者</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/export.cpp" line="106" />
-        <source>Enter a template of up to 8,192 characters. Use {file_name} for a field and {{ or }} for literal braces.</source>
-        <translation>请输入最多 8,192 个字符的模板。用 {file_name} 表示字段，用 {{ 或 }} 表示字面大括号。</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/export.cpp" line="139" />
-        <source>Plain Text</source>
-        <translation>纯文本</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/export.cpp" line="143" />
-        <source>Markdown</source>
-        <translation>Markdown</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/export.cpp" line="144" />
-        <source>Technical Summary</source>
-        <translation>技术摘要</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/export.cpp" line="145" />
-        <source>Paths</source>
-        <translation>路径</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/export.cpp" line="146" />
-        <source>Names Without Extensions</source>
-        <translation>不含扩展名的名称</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/export.cpp" line="147" />
-        <source>Custom Template</source>
-        <translation>自定义模板</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/export.cpp" line="236" />
-        <source>Field</source>
-        <translation>字段</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/export.cpp" line="236" />
-        <source>Value</source>
-        <translation>值</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/export.cpp" line="332" />
-        <source>Choose a regular .%1 file for this export.</source>
-        <translation>请为此导出选择常规 .%1 文件。</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/filemetadata.cpp" line="80" />
-        <location filename="../src/ui/preferencesdialog.cpp" line="1188" />
-        <source>Mono</source>
-        <translation>单声道</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/filemetadata.cpp" line="82" />
-        <location filename="../src/ui/preferencesdialog.cpp" line="1189" />
-        <source>Stereo</source>
-        <translation>立体声</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/filemetadata.cpp" line="102" />
-        <source>%1 ms</source>
-        <translation>%1 ms</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/filemetadata.cpp" line="105" />
-        <source>Markers</source>
-        <translation>标记</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/filemetadata.cpp" line="112" />
-        <source>Loop Type</source>
-        <translation>循环类型</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/filemetadata.cpp" line="112" />
-        <source>One-shot</source>
-        <translation>单次</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/filemetadata.cpp" line="112" />
-        <source>Loop</source>
-        <translation>循环</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/filemetadata.cpp" line="114" />
-        <source>Beat Count</source>
-        <translation>节拍数</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/filemetadata.cpp" line="116" />
-        <source>Time Signature</source>
-        <translation>拍号</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/filemetadata.cpp" line="119" />
-        <source>BPM</source>
-        <translation>BPM</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/filemetadata.cpp" line="124" />
-        <source>Root Note</source>
-        <translation>根音</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/filemetadata.cpp" line="126" />
-        <source>Key</source>
-        <translation>调性</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/filemetadata.cpp" line="129" />
-        <source>Scale</source>
-        <translation>音阶</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/filemetadata.cpp" line="129" />
-        <source>Major and minor</source>
-        <translation>大调与小调</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/filemetadata.cpp" line="150" />
-        <source>File Name</source>
-        <translation>文件名</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/filemetadata.cpp" line="151" />
-        <source>Extension</source>
-        <translation>扩展名</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/filemetadata.cpp" line="152" />
-        <source>Parent</source>
-        <translation>父文件夹</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/filemetadata.cpp" line="153" />
-        <source>Path</source>
-        <translation>路径</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/filemetadata.cpp" line="154" />
-        <location filename="../src/ui/preferencesdialog.cpp" line="444" />
-        <source>Size</source>
-        <translation>字号</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/filemetadata.cpp" line="155" />
-        <source>Modified</source>
-        <translation>修改时间</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/filemetadata.cpp" line="168" />
-        <source>Standard MIDI File</source>
-        <translation>标准 MIDI 文件</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/filemetadata.cpp" line="172" />
-        <source>Stereo render</source>
-        <translation>立体声渲染</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/filemetadata.cpp" line="174" />
-        <source>MIDI Format</source>
-        <translation>MIDI 格式</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/filemetadata.cpp" line="175" />
-        <source>MIDI Tracks</source>
-        <translation>MIDI 轨道</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/filemetadata.cpp" line="186" />
-        <source>Track %1</source>
-        <translation>轨道 %1</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/filemetadata.cpp" line="188" />
-        <source>Channels %1</source>
-        <translation>声道 %1</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/filemetadata.cpp" line="195" />
-        <source>%1 more tracks</source>
-        <translation>另有 %1 条轨道</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/filemetadata.cpp" line="196" />
-        <source>MIDI Track Details</source>
-        <translation>MIDI 轨道详情</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/filemetadata.cpp" line="216" />
-        <source>Soundminer %1</source>
-        <translation>Soundminer %1</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/filemetadata.cpp" line="226" />
-        <source>IEEE Float PCM</source>
-        <translation>IEEE 浮点 PCM</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/filemetadata.cpp" line="226" />
-        <source>Integer PCM</source>
-        <translation>整数 PCM</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/filemetadata.cpp" line="266" />
-        <source>Codec</source>
-        <translation>编码</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/filemetadata.cpp" line="267" />
-        <source>Sample Rate</source>
-        <translation>采样率</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/filemetadata.cpp" line="268" />
-        <source>Channels</source>
-        <translation>声道</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/filemetadata.cpp" line="269" />
-        <source>Channel Layout</source>
-        <translation>声道布局</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/filemetadata.cpp" line="270" />
-        <source>Bit Depth</source>
-        <translation>位深</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/filemetadata.cpp" line="271" />
-        <source>Duration</source>
-        <translation>时长</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/filemetadata.cpp" line="272" />
-        <source>Average Bitrate</source>
-        <translation>平均比特率</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/filemetadata.cpp" line="273" />
-        <source>Lossless</source>
-        <translation>无损</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/filemetadata.cpp" line="305" />
-        <source>%1 s</source>
-        <translation>%1 s</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/filemetadata.cpp" line="310" />
-        <source>%1 dB</source>
-        <translation>%1 dB</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/filemetadata.cpp" line="320" />
-        <location filename="../src/ui/preferencesdialog.cpp" line="1180" />
-        <location filename="../src/ui/preferencesdialog.cpp" line="1182" />
-        <source>%1 Hz</source>
-        <translation>%1 Hz</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/filemetadata.cpp" line="322" />
-        <source>%1 bit</source>
-        <translation>%1 位</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/filemetadata.cpp" line="324" />
-        <source>%1 kbps</source>
-        <translation>%1 kbps</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/filemetadata.cpp" line="326" />
-        <source>Yes</source>
-        <translation>是</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/filemetadata.cpp" line="326" />
-        <source>No</source>
-        <translation>否</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/flacedits.cpp" line="179" />
-        <source>Vorbis %1</source>
-        <translation>Vorbis %1</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/flacedits.cpp" line="190" />
-        <source>Unknown Vorbis comment field.</source>
-        <translation>未知的 Vorbis 注释字段。</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/flacedits.cpp" line="192" />
-        <source>Invalid or oversized value for %1.</source>
-        <translation>%1 的值无效或过大。</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/flacedits.cpp" line="202" />
-        <source>The native FLAC stream has an invalid or unsupported metadata layout.</source>
-        <translation>原生 FLAC 流的元数据布局无效或不受支持。</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/flacedits.cpp" line="208" />
-        <location filename="../src/metadata/oggedits.cpp" line="189" />
-        <source>The Vorbis comment block is malformed or too large.</source>
-        <translation>Vorbis 注释块格式错误或过大。</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/id3edits.cpp" line="191" />
-        <source>Unknown ID3 field.</source>
-        <translation>未知的 ID3 字段。</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/id3edits.cpp" line="194" />
-        <location filename="../src/metadata/waveedits.cpp" line="336" />
-        <source>Invalid value for %1.</source>
-        <translation>%1 的值无效。</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/id3edits.cpp" line="205" />
-        <location filename="../src/metadata/id3edits.cpp" line="240" />
-        <source>The ID3 tag has an unsupported version, flags, or size.</source>
-        <translation>ID3 标签的版本、标志或大小不受支持。</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/id3edits.cpp" line="212" />
-        <source>The ID3 tag has unexpected trailing bytes.</source>
-        <translation>ID3 标签末尾有多余字节。</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/id3edits.cpp" line="217" />
-        <source>The ID3 tag has malformed, flagged or duplicate edited frames.</source>
-        <translation>ID3 标签含有格式错误、带标志或重复的已编辑帧。</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/id3edits.cpp" line="248" />
-        <source>The file does not begin with a supported MPEG Layer III stream.</source>
-        <translation>文件开头不是受支持的 MPEG Layer III 流。</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/id3edits.cpp" line="271" />
-        <source>An appended ID3v2 tag or invalid stream end prevents safe editing.</source>
-        <translation>附加的 ID3v2 标签或无效的流结尾导致无法安全编辑。</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/oggedits.cpp" line="176" />
-        <source>The Ogg file does not have supported Vorbis or Opus headers.</source>
-        <translation>Ogg 文件没有受支持的 Vorbis 或 Opus 头。</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/oggedits.cpp" line="182" />
-        <source>The Ogg comment header is malformed.</source>
-        <translation>Ogg 注释头格式错误。</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/oggedits.cpp" line="199" />
-        <source>This edit does not fit in the existing Ogg header pages.</source>
-        <translation>此修改无法容纳在现有 Ogg 头页中。</translation>
-    </message>
-    <message>
-        <location filename="../src/metadata/waveedits.cpp" line="332" />
+        <location filename="../src/metadata/waveedits.cpp" line="331" />
         <source>Unknown metadata field.</source>
         <translation>未知的元数据字段。</translation>
     </message>
     <message>
-        <location filename="../src/metadata/waveedits.cpp" line="337" />
+        <location filename="../src/metadata/waveedits.cpp" line="336" />
         <source>Use up to %1 printable ASCII characters for %2.</source>
         <translation>%2 最多使用 %1 个可打印 ASCII 字符。</translation>
     </message>
     <message>
-        <location filename="../src/metadata/waveedits.cpp" line="368" />
+        <location filename="../src/metadata/waveedits.cpp" line="367" />
         <source>The WAVE container is unsupported or has an invalid or ambiguous chunk layout.</source>
         <translation>WAVE 容器不受支持，或其块布局无效或存在歧义。</translation>
     </message>
     <message>
-        <location filename="../src/metadata/waveedits.cpp" line="387" />
+        <location filename="../src/metadata/waveedits.cpp" line="386" />
         <source>The iXML chunk is invalid, too large, or contains ambiguous fields.</source>
         <translation>iXML 块无效、过大或包含有歧义的字段。</translation>
     </message>
     <message>
-        <location filename="../src/metadata/waveedits.cpp" line="408" />
+        <location filename="../src/metadata/waveedits.cpp" line="407" />
         <source>This edit would exceed the RIFF size limit.</source>
         <translation>此修改会超出 RIFF 大小限制。</translation>
     </message>
     <message>
-        <location filename="../src/metadata/waveedits.cpp" line="428" />
+        <location filename="../src/metadata/waveedits.cpp" line="427" />
         <source>The WAVE container or an embedded chunk is malformed or unsupported.</source>
         <translation>WAVE 容器或内嵌块格式错误或不受支持。</translation>
     </message>
     <message>
-        <location filename="../src/metadata/waveedits.cpp" line="433" />
+        <location filename="../src/metadata/waveedits.cpp" line="432" />
         <source>The BWF version is unsupported.</source>
         <translation>不支持该 BWF 版本。</translation>
     </message>
     <message>
-        <location filename="../src/metadata/waveedits.cpp" line="444" />
+        <location filename="../src/metadata/waveedits.cpp" line="443" />
         <source>Unexpected bytes after %1.</source>
         <translation>%1 之后出现意外字节。</translation>
     </message>
     <message>
-        <location filename="../src/metadata/waveedits.cpp" line="450" />
+        <location filename="../src/metadata/waveedits.cpp" line="449" />
         <source>Invalid embedded value for %1.</source>
         <translation>%1 的内嵌值无效。</translation>
     </message>
     <message>
-        <location filename="../src/metadata/waveedits.cpp" line="457" />
+        <location filename="../src/metadata/waveedits.cpp" line="456" />
         <source>The iXML chunk is malformed or unsupported.</source>
         <translation>iXML 块格式错误或不受支持。</translation>
     </message>
     <message>
-        <location filename="../src/metadata/writeback.cpp" line="106" />
+        <location filename="../src/metadata/flacedits.cpp" line="178" />
+        <source>Vorbis %1</source>
+        <translation>Vorbis %1</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/flacedits.cpp" line="189" />
+        <source>Unknown Vorbis comment field.</source>
+        <translation>未知的 Vorbis 注释字段。</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/flacedits.cpp" line="191" />
+        <source>Invalid or oversized value for %1.</source>
+        <translation>%1 的值无效或过大。</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/flacedits.cpp" line="201" />
+        <source>The native FLAC stream has an invalid or unsupported metadata layout.</source>
+        <translation>原生 FLAC 流的元数据布局无效或不受支持。</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/flacedits.cpp" line="207" />
+        <location filename="../src/metadata/oggedits.cpp" line="188" />
+        <source>The Vorbis comment block is malformed or too large.</source>
+        <translation>Vorbis 注释块格式错误或过大。</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/oggedits.cpp" line="175" />
+        <source>The Ogg file does not have supported Vorbis or Opus headers.</source>
+        <translation>Ogg 文件没有受支持的 Vorbis 或 Opus 头。</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/oggedits.cpp" line="181" />
+        <source>The Ogg comment header is malformed.</source>
+        <translation>Ogg 注释头格式错误。</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/oggedits.cpp" line="198" />
+        <source>This edit does not fit in the existing Ogg header pages.</source>
+        <translation>此修改无法容纳在现有 Ogg 头页中。</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/writeback.cpp" line="105" />
         <source>Could not flush the directory. %1</source>
         <translation>无法刷新目录。%1</translation>
     </message>
     <message>
-        <location filename="../src/metadata/writeback.cpp" line="121" />
+        <location filename="../src/metadata/writeback.cpp" line="120" />
         <source>Could not preserve the original file's attributes. %1</source>
         <translation>无法保留原文件的属性。%1</translation>
     </message>
     <message>
-        <location filename="../src/metadata/writeback.cpp" line="127" />
-        <location filename="../src/metadata/writeback.cpp" line="481" />
+        <location filename="../src/metadata/writeback.cpp" line="126" />
+        <location filename="../src/metadata/writeback.cpp" line="480" />
         <source>The original is shared by multiple hard links.</source>
         <translation>原文件被多个硬链接共享。</translation>
     </message>
     <message>
-        <location filename="../src/metadata/writeback.cpp" line="244" />
+        <location filename="../src/metadata/writeback.cpp" line="215" />
+        <source>Could not save the metadata recovery journal. %1</source>
+        <translation>无法保存元数据恢复日志。%1</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/writeback.cpp" line="243" />
         <source>The metadata recovery journal is unreadable. Keep it with any staged files for recovery.</source>
         <translation>元数据恢复日志无法读取。请将其与所有暂存文件一起保留以便恢复。</translation>
     </message>
     <message>
-        <location filename="../src/metadata/writeback.cpp" line="252" />
+        <location filename="../src/metadata/writeback.cpp" line="251" />
         <source>Could not remove %1.</source>
         <translation>无法移除 %1。</translation>
     </message>
     <message>
-        <location filename="../src/metadata/writeback.cpp" line="279" />
+        <location filename="../src/metadata/writeback.cpp" line="278" />
         <source>Could not move the original to %1. %2</source>
         <translation>无法将原文件移动到 %1。%2</translation>
     </message>
     <message>
-        <location filename="../src/metadata/writeback.cpp" line="304" />
+        <location filename="../src/metadata/writeback.cpp" line="303" />
         <source>Could not atomically replace the original. %1</source>
         <translation>无法原子替换原文件。%1</translation>
     </message>
     <message>
-        <location filename="../src/metadata/writeback.cpp" line="377" />
+        <location filename="../src/metadata/writeback.cpp" line="376" />
         <source>Could not verify %1 or the file changed during verification.</source>
         <translation>无法校验 %1，或文件在校验期间发生了变化。</translation>
     </message>
     <message>
-        <location filename="../src/metadata/writeback.cpp" line="397" />
+        <location filename="../src/metadata/writeback.cpp" line="396" />
         <source>Could not flush the staged file. %1</source>
         <translation>无法刷新暂存文件。%1</translation>
     </message>
     <message>
-        <location filename="../src/metadata/writeback.cpp" line="417" />
+        <location filename="../src/metadata/writeback.cpp" line="416" />
         <source>Restored the original after an incomplete replacement. %1</source>
         <translation>替换未完成后已恢复原文件。%1</translation>
     </message>
     <message>
-        <location filename="../src/metadata/writeback.cpp" line="430" />
+        <location filename="../src/metadata/writeback.cpp" line="429" />
         <source>The source now differs from both recorded versions. Recovery files are still available.</source>
         <translation>源文件现在与两个已记录版本都不相同。恢复文件仍然可用。</translation>
     </message>
     <message>
-        <location filename="../src/metadata/writeback.cpp" line="438" />
+        <location filename="../src/metadata/writeback.cpp" line="437" />
         <source>The source or recovery file changed during replacement verification.</source>
         <translation>替换校验期间源文件或恢复文件发生了变化。</translation>
     </message>
     <message>
-        <location filename="../src/metadata/writeback.cpp" line="444" />
+        <location filename="../src/metadata/writeback.cpp" line="443" />
         <source>The original changed during replacement and was restored. %1</source>
         <translation>原文件在替换期间发生变化，已恢复。%1</translation>
     </message>
     <message>
-        <location filename="../src/metadata/writeback.cpp" line="452" />
+        <location filename="../src/metadata/writeback.cpp" line="451" />
         <source>The requested backup does not match the recorded original.</source>
         <translation>请求的备份与记录的原文件不匹配。</translation>
     </message>
     <message>
-        <location filename="../src/metadata/writeback.cpp" line="477" />
+        <location filename="../src/metadata/writeback.cpp" line="476" />
         <source>The selection is unsupported, missing, unreadable, or a link.</source>
         <translation>所选文件不受支持、不存在、无法读取或是链接。</translation>
     </message>
     <message>
-        <location filename="../src/metadata/writeback.cpp" line="504" />
+        <location filename="../src/metadata/writeback.cpp" line="503" />
         <source>Could not write the staged file. %1</source>
         <translation>无法写入暂存文件。%1</translation>
     </message>
     <message>
-        <location filename="../src/metadata/writeback.cpp" line="510" />
+        <location filename="../src/metadata/writeback.cpp" line="509" />
         <source>The staged file did not contain the requested metadata.</source>
         <translation>暂存文件不包含所请求的元数据。</translation>
     </message>
     <message>
-        <location filename="../src/metadata/writeback.cpp" line="518" />
+        <location filename="../src/metadata/writeback.cpp" line="517" />
         <source>The staged file did not match the expected bytes.</source>
         <translation>暂存文件与预期字节不匹配。</translation>
     </message>
     <message>
-        <location filename="../src/metadata/writeback.cpp" line="529" />
+        <location filename="../src/metadata/writeback.cpp" line="528" />
         <source>The original or staged file changed before replacement.</source>
         <translation>替换前原文件或暂存文件发生了变化。</translation>
     </message>
     <message>
-        <location filename="../src/metadata/writeback.cpp" line="571" />
+        <location filename="../src/metadata/writeback.cpp" line="570" />
         <source>The selected file format does not support metadata editing.</source>
         <translation>所选文件格式不支持元数据编辑。</translation>
     </message>
     <message>
-        <location filename="../src/metadata/writeback.cpp" line="631" />
-        <location filename="../src/metadata/writeback.cpp" line="668" />
+        <location filename="../src/metadata/writeback.cpp" line="630" />
+        <location filename="../src/metadata/writeback.cpp" line="667" />
         <source>Another Somium session is editing metadata.</source>
         <translation>另一个 Somium 会话正在编辑元数据。</translation>
     </message>
     <message>
-        <location filename="../src/metadata/writeback.cpp" line="663" />
+        <location filename="../src/metadata/writeback.cpp" line="662" />
         <source>Could not create the metadata journal directory.</source>
         <translation>无法创建元数据日志目录。</translation>
     </message>
     <message>
-        <location filename="../src/metadata/writeback.cpp" line="673" />
-        <location filename="../src/metadata/writeback.cpp" line="696" />
+        <location filename="../src/metadata/writeback.cpp" line="672" />
+        <location filename="../src/metadata/writeback.cpp" line="695" />
         <source>Metadata recovery could not finish.</source>
         <translation>元数据恢复未能完成。</translation>
     </message>
     <message>
-        <location filename="../src/metadata/writeback.cpp" line="693" />
-        <location filename="../src/metadata/writeback.cpp" line="696" />
-        <location filename="../src/metadata/writeback.cpp" line="729" />
+        <location filename="../src/metadata/writeback.cpp" line="692" />
+        <location filename="../src/metadata/writeback.cpp" line="695" />
+        <location filename="../src/metadata/writeback.cpp" line="728" />
         <source>%1
 %2</source>
         <translation>%1
 %2</translation>
     </message>
     <message>
-        <location filename="../src/metadata/writeback.cpp" line="693" />
+        <location filename="../src/metadata/writeback.cpp" line="692" />
         <source>Could not update metadata.</source>
         <translation>无法更新元数据。</translation>
     </message>
     <message>
-        <location filename="../src/metadata/writeback.cpp" line="728" />
+        <location filename="../src/metadata/writeback.cpp" line="727" />
         <source>Could not open or verify this audio header.</source>
         <translation>无法打开或校验此音频头。</translation>
     </message>
+</context>
+<context>
+    <name>Theme</name>
     <message>
-        <location filename="../src/library/batchqueue.cpp" line="138" />
-        <source>Could not read batch queue entry %1.</source>
-        <translation>无法读取批处理队列条目 %1。</translation>
-    </message>
-    <message>
-        <location filename="../src/library/batchqueue.cpp" line="146" />
-        <source>Batch queue entry %1 is invalid.</source>
-        <translation>批处理队列条目 %1 无效。</translation>
-    </message>
-    <message>
-        <location filename="../src/library/batchqueue.cpp" line="164" />
-        <source>The batch destination is unavailable.</source>
-        <translation>批处理目标不可用。</translation>
-    </message>
-    <message>
-        <location filename="../src/library/batchqueue.cpp" line="181" />
-        <source>The source is missing, is a link, or is not a regular file or folder. %1</source>
-        <translation>源不存在、是链接，或不是常规文件或文件夹。%1</translation>
-    </message>
-    <message>
-        <location filename="../src/library/batchqueue.cpp" line="190" />
-        <source>Choose a destination outside the source folder. %1</source>
-        <translation>请选择源文件夹之外的目标位置。%1</translation>
-    </message>
-    <message>
-        <location filename="../src/library/batchqueue.cpp" line="202" />
-        <source>The drop contained no audio files.</source>
-        <translation>拖入的内容不包含音频文件。</translation>
-    </message>
-    <message>
-        <location filename="../src/library/batchqueue.cpp" line="295" />
-        <source>The queued file is missing or is a link. %1</source>
-        <translation>排队的文件不存在或是链接。%1</translation>
-    </message>
-    <message>
-        <location filename="../src/library/batchqueue.cpp" line="336" />
-        <source>Could not publish the staged output. %1</source>
-        <translation>无法发布暂存输出。%1</translation>
-    </message>
-    <message>
-        <location filename="../src/library/batchqueue.cpp" line="356" />
-        <source>Could not flush the staged output to storage. %1</source>
-        <translation>无法将暂存输出刷新到存储。%1</translation>
-    </message>
-    <message>
-        <location filename="../src/library/batchqueue.cpp" line="372" />
-        <source>Could not flush the destination folder before moving the original. %1</source>
-        <translation>移动原文件前无法刷新目标文件夹。%1</translation>
-    </message>
-    <message>
-        <location filename="../src/library/batchqueue.cpp" line="407" />
-        <source>Could not remove the staged batch output. %1</source>
-        <translation>无法移除暂存的批处理输出。%1</translation>
-    </message>
-    <message>
-        <location filename="../src/library/batchqueue.cpp" line="411" />
-        <source>Could not remove the batch queue entry. %1</source>
-        <translation>无法移除批处理队列条目。%1</translation>
-    </message>
-    <message>
-        <location filename="../src/library/batchqueue.cpp" line="425" />
-        <source>The file no longer matches the verified batch data. %1</source>
-        <translation>文件已不再与已验证的批处理数据匹配。%1</translation>
-    </message>
-    <message>
-        <location filename="../src/library/batchqueue.cpp" line="434" />
-        <source>The queued source has been moved or replaced. %1</source>
-        <translation>排队的源已被移动或替换。%1</translation>
-    </message>
-    <message>
-        <location filename="../src/library/batchqueue.cpp" line="439" />
-        <source>Choose another destination or name for this move. %1</source>
-        <translation>请为此移动选择其他目标或名称。%1</translation>
-    </message>
-    <message>
-        <location filename="../src/library/batchqueue.cpp" line="444" />
-        <source>Could not find an unused name for %1.</source>
-        <translation>无法为 %1 找到未使用的名称。</translation>
-    </message>
-    <message>
-        <location filename="../src/library/batchqueue.cpp" line="483" />
-        <source>The source changed during processing or the staged copy failed verification. %1</source>
-        <translation>处理期间源发生了变化，或暂存副本未通过校验。%1</translation>
-    </message>
-    <message>
-        <location filename="../src/library/batchqueue.cpp" line="502" />
-        <source>The batch checkpoint has invalid paths or verification data.</source>
-        <translation>批处理检查点的路径或校验数据无效。</translation>
-    </message>
-    <message>
-        <location filename="../src/library/batchqueue.cpp" line="508" />
-        <source>The batch checkpoint has an invalid staging path.</source>
-        <translation>批处理检查点的暂存路径无效。</translation>
-    </message>
-    <message>
-        <location filename="../src/library/batchqueue.cpp" line="517" />
-        <source>Could not find an unused name for this output.</source>
-        <translation>无法为此输出找到未使用的名称。</translation>
-    </message>
-    <message>
-        <location filename="../src/library/batchqueue.cpp" line="545" />
-        <source>The source changed before it could be moved to Trash. %1</source>
-        <translation>源在移入回收站前发生了变化。%1</translation>
-    </message>
-    <message>
-        <location filename="../src/library/batchqueue.cpp" line="554" />
-        <source>The moved copy is verified, but its user tags could not follow it. %1</source>
-        <translation>移动后的副本已通过校验，但用户标签未能随之迁移。%1</translation>
-    </message>
-    <message>
-        <location filename="../src/library/batchqueue.cpp" line="560" />
-        <source>The output was verified. The original could not be moved to Trash. %1</source>
-        <translation>输出已通过校验，但原文件无法移入回收站。%1</translation>
-    </message>
-    <message>
-        <location filename="../src/library/batchqueue.cpp" line="581" />
-        <source>The original batch destination is unavailable. Reconnect it and retry.</source>
-        <translation>原批处理目标不可用。请重新连接后重试。</translation>
-    </message>
-    <message>
-        <location filename="../src/library/batchqueue.cpp" line="589" />
-        <source>The batch checkpoint contains an invalid file index.</source>
-        <translation>批处理检查点包含无效的文件索引。</translation>
-    </message>
-    <message>
-        <location filename="../src/library/batchqueue.cpp" line="595" />
-        <source>Could not clear the interrupted staging file. %1</source>
-        <translation>无法清除中断的暂存文件。%1</translation>
-    </message>
-    <message>
-        <location filename="../src/library/batchqueue.cpp" line="634" />
-        <source>Choose a Batch Target and at least one file or folder.</source>
-        <translation>请选择批处理目标以及至少一个文件或文件夹。</translation>
-    </message>
-    <message>
-        <location filename="../src/library/batchqueue.cpp" line="638" />
-        <source>Could not create the batch queue folder.</source>
-        <translation>无法创建批处理队列文件夹。</translation>
-    </message>
-    <message>
-        <location filename="../src/library/batchqueue.cpp" line="664" />
-        <source>The batch queue is already in use.</source>
-        <translation>批处理队列已在使用中。</translation>
-    </message>
-    <message>
-        <location filename="../src/library/batchqueue.cpp" line="701" />
-        <source>%1 · %2/%3 files processed</source>
-        <translation>%1 · 已处理 %2/%3 个文件</translation>
-    </message>
-    <message>
-        <location filename="../src/library/batchqueue.cpp" line="738" />
-        <location filename="../src/library/batchqueue.cpp" line="755" />
-        <source>This batch entry could not be identified.</source>
-        <translation>无法识别此批处理条目。</translation>
-    </message>
-    <message>
-        <location filename="../src/library/batchqueue.cpp" line="748" />
-        <location filename="../src/library/batchqueue.cpp" line="760" />
-        <source>This batch entry is no longer queued.</source>
-        <translation>此批处理条目已不在队列中。</translation>
-    </message>
-    <message>
-        <location filename="../src/library/batchqueue.cpp" line="767" />
-        <source>Could not cancel the batch entry. %1</source>
-        <translation>无法取消批处理条目。%1</translation>
-    </message>
-    <message>
-        <location filename="../src/library/batchqueue.cpp" line="779" />
-        <source>Could not remove the completed batch entry. %1</source>
-        <translation>无法移除已完成的批处理条目。%1</translation>
-    </message>
-    <message>
-        <location filename="../src/library/batchqueue.cpp" line="783" />
-        <source>Could not remove the completed batch input list. %1</source>
-        <translation>无法移除已完成的批处理输入列表。%1</translation>
-    </message>
-    <message>
-        <location filename="../src/storage/usertags.cpp" line="62" />
-        <source>Could not read the user tag schema version.</source>
-        <translation>无法读取用户标签架构版本。</translation>
-    </message>
-    <message>
-        <location filename="../src/storage/usertags.cpp" line="75" />
-        <location filename="../src/storage/usertags.cpp" line="89" />
-        <source>The user tag database was written by a newer version of Somium. Update Somium before editing tags.</source>
-        <translation>用户标签数据库由较新版本的 Somium 写入。请先更新 Somium 再编辑标签。</translation>
-    </message>
-    <message>
-        <location filename="../src/storage/usertags.cpp" line="136" />
-        <source>Each tag must fit on one line and use at most 100 characters without commas.</source>
-        <translation>每个标签须在一行内，最多 100 个字符且不含逗号。</translation>
-    </message>
-    <message>
-        <location filename="../src/storage/usertags.cpp" line="146" />
-        <source>A file can have up to 64 user tags.</source>
-        <translation>每个文件最多可有 64 个用户标签。</translation>
-    </message>
-    <message>
-        <location filename="../src/storage/usertags.cpp" line="252" />
-        <source>Could not create the profile directory for user tags.</source>
-        <translation>无法创建用户标签的配置目录。</translation>
-    </message>
-    <message>
-        <location filename="../src/storage/usertags.cpp" line="274" />
-        <source>Tags require absolute file paths.</source>
-        <translation>标签需要绝对文件路径。</translation>
-    </message>
-    <message>
-        <location filename="../src/storage/usertags.cpp" line="290" />
-        <source>Could not count user tags.</source>
-        <translation>无法统计用户标签。</translation>
-    </message>
-    <message>
-        <location filename="../src/storage/usertags.cpp" line="292" />
-        <source>A file can have up to 64 user tags. %1</source>
-        <translation>每个文件最多可有 64 个用户标签。%1</translation>
-    </message>
-    <message>
-        <location filename="../src/storage/usertags.cpp" line="332" />
-        <location filename="../src/storage/usertags.cpp" line="412" />
-        <source>Could not move the user tags.</source>
-        <translation>无法移动用户标签。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchdock.cpp" line="137" />
-        <source>Add Batch Target</source>
-        <translation>添加批处理目标</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchdock.cpp" line="137" />
-        <source>Edit Batch Target</source>
-        <translation>编辑批处理目标</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchdock.cpp" line="142" />
-        <location filename="../src/ui/preferencesdialog.cpp" line="194" />
-        <source>&amp;Name</source>
-        <translation>名称(&amp;N)</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchdock.cpp" line="144" />
-        <source>Browse…</source>
-        <translation>浏览…</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchdock.cpp" line="148" />
-        <source>&amp;Destination</source>
-        <translation>目标位置(&amp;D)</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchdock.cpp" line="150" />
-        <source>Choose Batch Destination</source>
-        <translation>选择批处理目标位置</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchdock.cpp" line="158" />
-        <source>Copy</source>
-        <translation>复制</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchdock.cpp" line="159" />
-        <source>Move original to Trash after verification</source>
-        <translation>校验后将原文件移入回收站</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchdock.cpp" line="161" />
-        <source>&amp;Operation</source>
-        <translation>操作(&amp;O)</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchdock.cpp" line="163" />
-        <source>Original file format</source>
-        <translation>保持原文件格式</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchdock.cpp" line="164" />
-        <source>Convert to WAV</source>
-        <translation>转换为 WAV</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchdock.cpp" line="166" />
-        <location filename="../src/ui/preferencesdialog.cpp" line="195" />
-        <source>&amp;Format</source>
-        <translation>格式(&amp;F)</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchdock.cpp" line="167" />
-        <source>WAV Preset…</source>
-        <translation>WAV 预设…</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchdock.cpp" line="178" />
-        <source>Use {name}, {parent}, and {index}. The output’s extension is added automatically.</source>
-        <translation>可使用 {name}、{parent} 和 {index}。输出扩展名会自动添加。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchdock.cpp" line="179" />
-        <source>Naming &amp;template</source>
-        <translation>命名模板(&amp;T)</translation>
-    </message>
-                                                                                        <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="346" />
-        <location filename="../tests/translations.cpp" line="24" />
-        <source>Somium Preferences</source>
-        <translation>Somium 首选项</translation>
-    </message>
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                <message>
-        <location filename="../src/ui/shortcutconflicts.cpp" line="47" />
-        <source>%1 uses a key reserved for navigation or selection.</source>
-        <translation>%1 使用了为导航或选择保留的按键。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/shortcutconflicts.cpp" line="58" />
-        <source>%1 is assigned to both %2 and %3.</source>
-        <translation>%1 同时分配给了 %2 和 %3。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/shortcutconflicts.cpp" line="68" />
-        <source>%1 is assigned to both global recall and %2.</source>
-        <translation>%1 同时分配给了全局唤起和 %2。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/theme.cpp" line="276" />
+        <location filename="../src/ui/theme.cpp" line="275" />
         <source>Studio Slate Dark</source>
         <translation>石板深色</translation>
     </message>
     <message>
-        <location filename="../src/ui/theme.cpp" line="276" />
+        <location filename="../src/ui/theme.cpp" line="275" />
         <source>Paper Steel Light</source>
         <translation>纸钢浅色</translation>
     </message>
     <message>
-        <location filename="../src/ui/theme.cpp" line="285" />
+        <location filename="../src/ui/theme.cpp" line="283" />
         <source>Could not open the theme pack, or it exceeds 16 KiB.</source>
         <translation>无法打开主题包，或主题包超过 16 KiB。</translation>
     </message>
     <message>
-        <location filename="../src/ui/theme.cpp" line="354" />
+        <location filename="../src/ui/theme.cpp" line="352" />
         <source>Theme primary text must reach 4.5:1 on every surface.</source>
         <translation>主题主文本在每个表面上的对比度须达到 4.5:1。</translation>
     </message>
     <message>
-        <location filename="../src/ui/theme.cpp" line="356" />
+        <location filename="../src/ui/theme.cpp" line="354" />
         <source>Theme secondary text must reach 4.5:1 on every surface.</source>
         <translation>主题次要文本在每个表面上的对比度须达到 4.5:1。</translation>
     </message>
     <message>
-        <location filename="../src/ui/theme.cpp" line="358" />
+        <location filename="../src/ui/theme.cpp" line="356" />
         <source>Theme muted text must reach 4.5:1 on every surface.</source>
         <translation>主题弱化文本在每个表面上的对比度须达到 4.5:1。</translation>
     </message>
     <message>
-        <location filename="../src/ui/theme.cpp" line="360" />
+        <location filename="../src/ui/theme.cpp" line="358" />
         <source>Theme selected text must reach 4.5:1 on the selected background.</source>
         <translation>主题选中文本在选中背景上的对比度须达到 4.5:1。</translation>
     </message>
     <message>
-        <location filename="../src/ui/theme.cpp" line="363" />
+        <location filename="../src/ui/theme.cpp" line="361" />
         <source>Theme control outlines must reach 3:1 on every surface they frame.</source>
         <translation>主题控件轮廓在其所框定的每个表面上的对比度须达到 3:1。</translation>
     </message>
     <message>
-        <location filename="../src/ui/theme.cpp" line="374" />
+        <location filename="../src/ui/theme.cpp" line="372" />
         <source>A theme needs version 1 and a name of up to 80 characters.</source>
         <translation>主题需要版本 1 和不超过 80 个字符的名称。</translation>
     </message>
     <message>
-        <location filename="../src/ui/theme.cpp" line="384" />
+        <location filename="../src/ui/theme.cpp" line="382" />
         <source>Theme color %1 must use #RRGGBB.</source>
         <translation>主题颜色 %1 必须使用 #RRGGBB 格式。</translation>
     </message>
     <message>
-        <location filename="../src/ui/theme.cpp" line="477" />
+        <location filename="../src/ui/theme.cpp" line="475" />
         <source>System High Contrast</source>
         <translation>系统高对比度</translation>
     </message>
     <message>
-        <location filename="../src/ui/theme.cpp" line="499" />
+        <location filename="../src/ui/theme.cpp" line="497" />
         <source>Unknown theme identifier.</source>
         <translation>未知的主题标识符。</translation>
     </message>
     <message>
-        <location filename="../src/ui/theme.cpp" line="513" />
+        <location filename="../src/ui/theme.cpp" line="511" />
         <source>Could not create the theme directory.</source>
         <translation>无法创建主题目录。</translation>
     </message>
     <message>
-        <location filename="../src/ui/theme.cpp" line="518" />
+        <location filename="../src/ui/theme.cpp" line="516" />
         <source>Could not save the imported theme. %1</source>
         <translation>无法保存导入的主题。%1</translation>
     </message>
+</context>
+<context>
+    <name>UserTags</name>
     <message>
-        <location filename="../src/audio/midisynth.cpp" line="145" />
-        <source>This file is not a supported Standard MIDI File.</source>
-        <translation>此文件不是受支持的标准 MIDI 文件。</translation>
+        <location filename="../src/storage/usertags.cpp" line="61" />
+        <source>Could not read the user tag schema version.</source>
+        <translation>无法读取用户标签架构版本。</translation>
     </message>
     <message>
-        <location filename="../src/audio/midisynth.cpp" line="150" />
-        <source>Could not load the SoundFont %1. Choose a readable .sf2 on the Playback tab in Preferences.</source>
-        <translation>无法加载 SoundFont %1。请在首选项“播放”选项卡中选择可读取的 .sf2 文件。</translation>
+        <location filename="../src/storage/usertags.cpp" line="74" />
+        <location filename="../src/storage/usertags.cpp" line="88" />
+        <source>The user tag database was written by a newer version of Somium. Update Somium before editing tags.</source>
+        <translation>用户标签数据库由较新版本的 Somium 写入。请先更新 Somium 再编辑标签。</translation>
+    </message>
+    <message>
+        <location filename="../src/storage/usertags.cpp" line="135" />
+        <source>Each tag must fit on one line and use at most 100 characters without commas.</source>
+        <translation>每个标签须在一行内，最多 100 个字符且不含逗号。</translation>
+    </message>
+    <message>
+        <location filename="../src/storage/usertags.cpp" line="145" />
+        <source>A file can have up to 64 user tags.</source>
+        <translation>每个文件最多可有 64 个用户标签。</translation>
+    </message>
+    <message>
+        <location filename="../src/storage/usertags.cpp" line="251" />
+        <source>Could not create the profile directory for user tags.</source>
+        <translation>无法创建用户标签的配置目录。</translation>
+    </message>
+    <message>
+        <location filename="../src/storage/usertags.cpp" line="273" />
+        <source>Tags require absolute file paths.</source>
+        <translation>标签需要绝对文件路径。</translation>
+    </message>
+    <message>
+        <location filename="../src/storage/usertags.cpp" line="289" />
+        <source>Could not count user tags.</source>
+        <translation>无法统计用户标签。</translation>
+    </message>
+    <message>
+        <location filename="../src/storage/usertags.cpp" line="291" />
+        <source>A file can have up to 64 user tags. %1</source>
+        <translation>每个文件最多可有 64 个用户标签。%1</translation>
+    </message>
+    <message>
+        <location filename="../src/storage/usertags.cpp" line="331" />
+        <location filename="../src/storage/usertags.cpp" line="411" />
+        <source>Could not move the user tags.</source>
+        <translation>无法移动用户标签。</translation>
     </message>
 </context>
 <context>
@@ -2689,169 +2919,6 @@
         <location filename="../src/ui/activitystatus.cpp" line="25" />
         <source>Task progress</source>
         <translation>任务进度</translation>
-    </message>
-</context>
-<context>
-    <name>somium::BatchDock</name>
-    <message>
-        <location filename="../src/ui/batchdock.cpp" line="37" />
-        <location filename="../src/ui/batchdock.cpp" line="283" />
-        <source>Remove Batch Target</source>
-        <translation>移除批处理目标</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchdock.cpp" line="205" />
-        <source>Batch Targets</source>
-        <translation>批处理目标</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchdock.cpp" line="216" />
-        <source>Drop Targets</source>
-        <translation>拖放目标</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchdock.cpp" line="221" />
-        <source>Batch drop targets</source>
-        <translation>批处理拖放目标</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchdock.cpp" line="228" />
-        <source>No drop targets yet. Use Add… to choose a destination for exported clips.</source>
-        <translation>尚无拖放目标。使用“添加…”为导出的片段选择目标位置。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchdock.cpp" line="232" />
-        <source>Add…</source>
-        <translation>添加…</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchdock.cpp" line="233" />
-        <source>Edit…</source>
-        <translation>编辑…</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchdock.cpp" line="234" />
-        <location filename="../src/ui/batchdock.cpp" line="261" />
-        <location filename="../src/ui/batchdock.cpp" line="466" />
-        <source>Remove</source>
-        <translation>移除</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchdock.cpp" line="238" />
-        <source>&amp;Queue</source>
-        <translation>队列(&amp;Q)</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchdock.cpp" line="241" />
-        <source>Batch queue</source>
-        <translation>批处理队列</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchdock.cpp" line="248" />
-        <source>Nothing queued yet. Drop files on a target to start a batch.</source>
-        <translation>队列为空。将文件拖到目标上即可开始批处理。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchdock.cpp" line="254" />
-        <source>Batch progress</source>
-        <translation>批处理进度</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchdock.cpp" line="259" />
-        <source>Run / Retry</source>
-        <translation>运行 / 重试</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchdock.cpp" line="260" />
-        <source>Pause</source>
-        <translation>暂停</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchdock.cpp" line="262" />
-        <source>Remove the selected job, or cancel it while the queue runs</source>
-        <translation>移除所选任务，或在队列运行时取消它</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchdock.cpp" line="263" />
-        <source>Clear Done</source>
-        <translation>清除已完成</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchdock.cpp" line="284" />
-        <source>Remove the “%1” target? Its settings will be discarded. You can undo this with Edit → Undo.</source>
-        <translation>要移除“%1”目标吗？其设置将被丢弃。可通过 编辑 → 撤销 恢复。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchdock.cpp" line="303" />
-        <source>Pausing batch work…</source>
-        <translation>正在暂停批处理…</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchdock.cpp" line="365" />
-        <source>Move to Batch Target</source>
-        <translation>移动到批处理目标</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchdock.cpp" line="366" />
-        <source>Send to %1 and move verified originals to the system Trash?</source>
-        <translation>要发送到 %1 并将校验通过的原文件移入系统回收站吗？</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchdock.cpp" line="406" />
-        <location filename="../src/ui/batchdock.cpp" line="419" />
-        <location filename="../src/ui/batchdock.cpp" line="431" />
-        <source>Could not save Batch Targets.</source>
-        <translation>无法保存批处理目标。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchdock.cpp" line="466" />
-        <source>Cancel</source>
-        <translation>取消</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchdock.cpp" line="488" />
-        <source>Canceling %1…</source>
-        <translation>正在取消 %1…</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchdock.cpp" line="493" />
-        <source>Remove Batch Job</source>
-        <translation>移除批处理任务</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchdock.cpp" line="494" />
-        <source>Remove “%1” from the queue? Its saved progress will be discarded.</source>
-        <translation>要从队列中移除“%1”吗？其已保存的进度将被丢弃。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchdock.cpp" line="517" />
-        <source>Processing queued files…</source>
-        <translation>正在处理排队的文件…</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchdock.cpp" line="533" />
-        <source>Waiting</source>
-        <translation>等待中</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchdock.cpp" line="534" />
-        <source>Done</source>
-        <translation>已完成</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchdock.cpp" line="535" />
-        <source>Interrupted</source>
-        <translation>已中断</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchdock.cpp" line="536" />
-        <source>Failed</source>
-        <translation>失败</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchdock.cpp" line="540" />
-        <source>%1 · %2 · %3/%4</source>
-        <translation>%1 · %2 · %3/%4</translation>
     </message>
 </context>
 <context>
@@ -3166,12 +3233,12 @@
 <context>
     <name>somium::ErrorBanner</name>
     <message>
-        <location filename="../src/ui/errorbanner.cpp" line="31" />
+        <location filename="../src/ui/errorbanner.cpp" line="37" />
         <source>Dismiss Error</source>
         <translation>关闭错误</translation>
     </message>
     <message>
-        <location filename="../src/ui/errorbanner.cpp" line="32" />
+        <location filename="../src/ui/errorbanner.cpp" line="38" />
         <source>Dismiss</source>
         <translation>关闭</translation>
     </message>
@@ -3198,7 +3265,7 @@
     <message>
         <location filename="../src/ui/filemodel.cpp" line="295" />
         <source>Size</source>
-        <translation>字号</translation>
+        <translation>大小</translation>
     </message>
     <message>
         <location filename="../src/ui/filemodel.cpp" line="297" />
@@ -4370,7 +4437,6 @@ Type a field name or press Ctrl+Space for the list; F1 opens the full reference.
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="2151" />
-        <location filename="../tests/translations.cpp" line="22" />
         <source>&amp;File</source>
         <translation>文件(&amp;F)</translation>
     </message>
@@ -5546,7 +5612,6 @@ Choose a file to see its spectrum.</source>
     </message>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="4784" />
-        <location filename="../tests/translations.cpp" line="23" />
         <source>Follow System Colors</source>
         <translation>跟随系统配色</translation>
     </message>
@@ -6475,7 +6540,7 @@ Choose a file to see its spectrum.</source>
         <translation>无法保存会话。</translation>
     </message>
     <message>
-        <location filename="../tests/translations.cpp" line="25" />
+        <location filename="../tests/translations.cpp" line="46" />
         <source>A message nobody translated</source>
         <translation type="unfinished" />
     </message>
@@ -6623,44 +6688,6 @@ Choose a file to see its spectrum.</source>
     </message>
 </context>
 <context>
-    <name>somium::PlaybackRecording::State</name>
-    <message>
-        <location filename="../src/audio/recording.cpp" line="91" />
-        <source>The recording drive could not keep up. The audio captured before the interruption was saved.</source>
-        <translation>录制磁盘速度不足。中断前采集的音频已保存。</translation>
-    </message>
-    <message>
-        <location filename="../src/audio/recording.cpp" line="115" />
-        <source>The recording folder is unavailable.</source>
-        <translation>录制文件夹不可用。</translation>
-    </message>
-    <message>
-        <location filename="../src/audio/recording.cpp" line="119" />
-        <source>The playback format cannot be recorded.</source>
-        <translation>此播放格式无法录制。</translation>
-    </message>
-    <message>
-        <location filename="../src/audio/recording.cpp" line="131" />
-        <source>Could not load the recording encoder.</source>
-        <translation>无法加载录制编码器。</translation>
-    </message>
-    <message>
-        <location filename="../src/audio/recording.cpp" line="164" />
-        <source>No playback audio was captured.</source>
-        <translation>未采集到播放音频。</translation>
-    </message>
-    <message>
-        <location filename="../src/audio/recording.cpp" line="176" />
-        <source>Could not prepare the recording for verification.</source>
-        <translation>无法准备录制文件以供校验。</translation>
-    </message>
-    <message>
-        <location filename="../src/audio/recording.cpp" line="181" />
-        <source>The recording failed verification.</source>
-        <translation>录制文件未通过校验。</translation>
-    </message>
-</context>
-<context>
     <name>somium::PlaybackWorker</name>
     <message>
         <location filename="../src/audio/playback.cpp" line="120" />
@@ -6724,34 +6751,6 @@ Choose a file to see its spectrum.</source>
     </message>
 </context>
 <context>
-    <name>somium::Record</name>
-    <message>
-        <location filename="../src/library/batchqueue.cpp" line="76" />
-        <source>This batch is too large for one queue entry. Split it into smaller drops.</source>
-        <translation>此批次对于单个队列条目过大。请拆分为更小的拖放批次。</translation>
-    </message>
-    <message>
-        <location filename="../src/library/batchqueue.cpp" line="82" />
-        <source>Could not save the batch queue. %1</source>
-        <translation>无法保存批处理队列。%1</translation>
-    </message>
-    <message>
-        <location filename="../src/library/batchqueue.cpp" line="100" />
-        <source>This batch has too many input paths. Split it into smaller drops.</source>
-        <translation>此批次的输入路径过多。请拆分为更小的拖放批次。</translation>
-    </message>
-    <message>
-        <location filename="../src/library/batchqueue.cpp" line="105" />
-        <source>Could not save the batch input list. %1</source>
-        <translation>无法保存批处理输入列表。%1</translation>
-    </message>
-    <message>
-        <location filename="../src/library/batchqueue.cpp" line="119" />
-        <source>The recorded input list for this batch is missing or invalid.</source>
-        <translation>此批次的已记录输入列表缺失或无效。</translation>
-    </message>
-</context>
-<context>
     <name>somium::ResizeHandle</name>
     <message>
         <location filename="../src/ui/mainwindow.cpp" line="1087" />
@@ -6779,14 +6778,6 @@ Choose a file to see its spectrum.</source>
         <location filename="../src/ui/spectrumview.cpp" line="70" />
         <source>Musical spectrum</source>
         <translation>音乐频谱</translation>
-    </message>
-</context>
-<context>
-    <name>somium::Transaction</name>
-    <message>
-        <location filename="../src/metadata/writeback.cpp" line="216" />
-        <source>Could not save the metadata recovery journal. %1</source>
-        <translation>无法保存元数据恢复日志。%1</translation>
     </message>
 </context>
 <context>

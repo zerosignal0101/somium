@@ -46,10 +46,9 @@ constexpr auto fields = std::to_array<WaveField>({
     {TagField::Note, QT_TRANSLATE_NOOP("TagWrite", "iXML Note"), 0, 0, "NOTE"},
 });
 
-QString tr(const char *text)
-{
-    return QCoreApplication::translate("TagWrite", text);
-}
+struct TagWriteText {
+    Q_DECLARE_TR_FUNCTIONS(TagWrite)
+};
 
 template<typename Integer>
 QByteArray littleEndian(Integer value)
@@ -312,7 +311,7 @@ QList<TagFieldInfo> waveTagFields()
 {
     QList<TagFieldInfo> result;
     for (const auto &field : fields)
-        result.append({field.field, tr(field.label)});
+        result.append({field.field, TagWriteText::tr(field.label)});
     result.append(id3TagFields());
     return result;
 }
@@ -329,12 +328,14 @@ QString validateWaveTagEdits(const TagEdits &edits)
             return item.field == edit.key();
         });
         if (field == fields.end())
-            return tr("Unknown metadata field.");
+            return TagWriteText::tr("Unknown metadata field.");
         if (!validValue(*field, edit.value())) {
             if (field->xmlName || field->field == TagField::TimeReference || field->field == TagField::Umid
                 || field->field == TagField::OriginationDate || field->field == TagField::OriginationTime)
-                return tr("Invalid value for %1.").arg(tr(field->label));
-            return tr("Use up to %1 printable ASCII characters for %2.").arg(field->width).arg(tr(field->label));
+                return TagWriteText::tr("Invalid value for %1.").arg(TagWriteText::tr(field->label));
+            return TagWriteText::tr("Use up to %1 printable ASCII characters for %2.")
+                .arg(field->width)
+                .arg(TagWriteText::tr(field->label));
         }
     }
     return validateId3TagEdits(id3);
@@ -365,7 +366,7 @@ bool planWaveEdits(QFile &source, const TagEdits &edits, QList<TagPatch> &patche
     qint64 insertOffset = 0;
     if (!source.seek(0) || !readWaveChunks(source, editBwf, editXml, !id3Edits.isEmpty(), extended,
                                           broadcast, xml, id3, insertOffset)) {
-        error = tr("The WAVE container is unsupported or has an invalid or ambiguous chunk layout.");
+        error = TagWriteText::tr("The WAVE container is unsupported or has an invalid or ambiguous chunk layout.");
         return false;
     }
     QByteArray insert;
@@ -384,7 +385,7 @@ bool planWaveEdits(QFile &source, const TagEdits &edits, QList<TagPatch> &patche
     if (editXml) {
         QByteArray updated;
         if (!updateXml(xml.bytes, edits, updated)) {
-            error = tr("The iXML chunk is invalid, too large, or contains ambiguous fields.");
+            error = TagWriteText::tr("The iXML chunk is invalid, too large, or contains ambiguous fields.");
             return false;
         }
         if (!updated.isEmpty())
@@ -405,7 +406,7 @@ bool planWaveEdits(QFile &source, const TagEdits &edits, QList<TagPatch> &patche
     if (delta != 0) {
         const qint64 size = source.size() - 8 + delta;
         if (!extended && size >= sizeSentinel) {
-            error = tr("This edit would exceed the RIFF size limit.");
+            error = TagWriteText::tr("This edit would exceed the RIFF size limit.");
             return false;
         }
         patches.append(extended ? TagPatch{20, 8, littleEndian<quint64>(size)}
@@ -425,12 +426,12 @@ bool verifyWaveTags(QFile &source, QString &error)
     Chunk id3;
     qint64 insertion = 0;
     if (!source.seek(0) || !readWaveChunks(source, true, true, true, extended, broadcast, xml, id3, insertion)) {
-        error = tr("The WAVE container or an embedded chunk is malformed or unsupported.");
+        error = TagWriteText::tr("The WAVE container or an embedded chunk is malformed or unsupported.");
         return false;
     }
     if (!broadcast.bytes.isEmpty()) {
         if (qFromLittleEndian<quint16>(broadcast.bytes.constData() + 346) > 2) {
-            error = tr("The BWF version is unsupported.");
+            error = TagWriteText::tr("The BWF version is unsupported.");
             return false;
         }
         for (const auto &field : fields) {
@@ -441,20 +442,20 @@ bool verifyWaveTags(QFile &source, QString &error)
             if (end >= 0) {
                 const auto tail = bytes.sliced(end);
                 if (!std::all_of(tail.begin(), tail.end(), [](char byte) { return byte == '\0'; })) {
-                    error = tr("Unexpected bytes after %1.").arg(tr(field.label));
+                    error = TagWriteText::tr("Unexpected bytes after %1.").arg(TagWriteText::tr(field.label));
                     return false;
                 }
                 bytes = bytes.first(end);
             }
             if (!validValue(field, QString::fromLatin1(bytes))) {
-                error = tr("Invalid embedded value for %1.").arg(tr(field.label));
+                error = TagWriteText::tr("Invalid embedded value for %1.").arg(TagWriteText::tr(field.label));
                 return false;
             }
         }
     }
     QByteArray discard;
     if (!xml.bytes.isEmpty() && !updateXml(xml.bytes, {}, discard)) {
-        error = tr("The iXML chunk is malformed or unsupported.");
+        error = TagWriteText::tr("The iXML chunk is malformed or unsupported.");
         return false;
     }
     return id3.bytes.isEmpty() || updateId3Tag(id3.bytes, {}, discard, error);

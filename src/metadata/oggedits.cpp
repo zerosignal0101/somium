@@ -162,10 +162,9 @@ QByteArray repaginate(const HeaderPages &headers, const QByteArray &comment)
     return result;
 }
 
-QString tr(const char *text)
-{
-    return QCoreApplication::translate("TagWrite", text);
-}
+struct TagWriteText {
+    Q_DECLARE_TR_FUNCTIONS(TagWrite)
+};
 
 } // namespace
 
@@ -173,20 +172,20 @@ bool planOggEdits(QFile &source, const TagEdits &edits, QList<TagPatch> &patches
 {
     HeaderPages headers;
     if (!readHeaders(source, headers)) {
-        error = tr("The Ogg file does not have supported Vorbis or Opus headers.");
+        error = TagWriteText::tr("The Ogg file does not have supported Vorbis or Opus headers.");
         return false;
     }
     const QByteArrayView signature = headers.opus ? "OpusTags" : "\x03vorbis";
     if (!headers.comment.startsWith(signature) || headers.comment.size() < signature.size() + 8
         || (!headers.opus && headers.comment.back() != '\x01')) {
-        error = tr("The Ogg comment header is malformed.");
+        error = TagWriteText::tr("The Ogg comment header is malformed.");
         return false;
     }
     const auto body = QByteArrayView(headers.comment).sliced(signature.size(), headers.comment.size()
         - signature.size() - (headers.opus ? 0 : 1));
     QByteArray updated;
     if (body.isEmpty() || !updateVorbisComments(body, edits, updated, headers.opus)) {
-        error = tr("The Vorbis comment block is malformed or too large.");
+        error = TagWriteText::tr("The Vorbis comment block is malformed or too large.");
         return false;
     }
     if (updated == body)
@@ -196,7 +195,7 @@ bool planOggEdits(QFile &source, const TagEdits &edits, QList<TagPatch> &patches
         updated.append('\x01');
     auto pages = repaginate(headers, updated);
     if (pages.isEmpty()) {
-        error = tr("This edit does not fit in the existing Ogg header pages.");
+        error = TagWriteText::tr("This edit does not fit in the existing Ogg header pages.");
         return false;
     }
     patches.append({headers.offset, headers.end - headers.offset, std::move(pages)});

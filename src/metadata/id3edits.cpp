@@ -34,10 +34,9 @@ constexpr auto fields = std::to_array<Id3Field>({
 constexpr qsizetype maxTagBytes = 16 * 1024 * 1024;
 constexpr int headerBytes = 10;
 
-QString tr(const char *text)
-{
-    return QCoreApplication::translate("TagWrite", text);
-}
+struct TagWriteText {
+    Q_DECLARE_TR_FUNCTIONS(TagWrite)
+};
 
 bool readSize(QByteArrayView data, bool synchsafe, quint32 &size)
 {
@@ -176,7 +175,7 @@ QList<TagFieldInfo> id3TagFields()
 {
     QList<TagFieldInfo> result;
     for (const auto &field : fields)
-        result.append({field.field, tr(field.label)});
+        result.append({field.field, TagWriteText::tr(field.label)});
     return result;
 }
 
@@ -188,10 +187,10 @@ QString validateId3TagEdits(const TagEdits &edits)
             return item.field == edit.key();
         });
         if (field == fields.end())
-            return tr("Unknown ID3 field.");
+            return TagWriteText::tr("Unknown ID3 field.");
         if (!edit.value().isValidUtf16() || edit.value().contains(QChar::Null) || edit.value().size() > 16384
             || (field->field == TagField::Date && !edit.value().isEmpty() && !year.match(edit.value()).hasMatch()))
-            return tr("Invalid value for %1.").arg(tr(field->label));
+            return TagWriteText::tr("Invalid value for %1.").arg(TagWriteText::tr(field->label));
     }
     return {};
 }
@@ -202,19 +201,19 @@ bool updateId3Tag(QByteArrayView original, const TagEdits &edits, QByteArray &up
     quint32 length = 0;
     if (!original.isEmpty() && (!parseHeader(original.first(qMin(original.size(), qsizetype(headerBytes))), version, length)
         || original.size() < headerBytes + length)) {
-        error = tr("The ID3 tag has an unsupported version, flags, or size.");
+        error = TagWriteText::tr("The ID3 tag has an unsupported version, flags, or size.");
         return false;
     }
     QByteArray frames;
     if (!original.isEmpty()) {
         const auto tail = original.sliced(headerBytes + length);
         if (!std::all_of(tail.begin(), tail.end(), [](char byte) { return byte == '\0'; })) {
-            error = tr("The ID3 tag has unexpected trailing bytes.");
+            error = TagWriteText::tr("The ID3 tag has unexpected trailing bytes.");
             return false;
         }
     }
     if (!updateFrames(original.isEmpty() ? QByteArrayView{} : original.sliced(headerBytes, length), edits, version, frames)) {
-        error = tr("The ID3 tag has malformed, flagged or duplicate edited frames.");
+        error = TagWriteText::tr("The ID3 tag has malformed, flagged or duplicate edited frames.");
         return false;
     }
     if (original.isEmpty() && frames.isEmpty())
@@ -237,7 +236,7 @@ bool planMp3Edits(QFile &source, const TagEdits &edits, QList<TagPatch> &patches
         int version = 0;
         quint32 length = 0;
         if (!parseHeader(header, version, length) || length > source.size() - source.pos()) {
-            error = tr("The ID3 tag has an unsupported version, flags, or size.");
+            error = TagWriteText::tr("The ID3 tag has an unsupported version, flags, or size.");
             return false;
         }
         tag = header + source.read(length);
@@ -245,7 +244,7 @@ bool planMp3Edits(QFile &source, const TagEdits &edits, QList<TagPatch> &patches
             return false;
     }
     if (!source.seek(tag.size()) || !validMp3Header(source.read(4))) {
-        error = tr("The file does not begin with a supported MPEG Layer III stream.");
+        error = TagWriteText::tr("The file does not begin with a supported MPEG Layer III stream.");
         return false;
     }
     QByteArray updated;
@@ -268,7 +267,7 @@ bool planMp3Edits(QFile &source, const TagEdits &edits, QList<TagPatch> &patches
         }
     }
     if (audioEnd < tag.size() + 4 || (audioEnd >= 10 && source.seek(audioEnd - 10) && source.read(3) == "3DI")) {
-        error = tr("An appended ID3v2 tag or invalid stream end prevents safe editing.");
+        error = TagWriteText::tr("An appended ID3v2 tag or invalid stream end prevents safe editing.");
         return false;
     }
     return true;

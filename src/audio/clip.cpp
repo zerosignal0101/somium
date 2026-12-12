@@ -24,10 +24,9 @@
 namespace somium {
 namespace {
 
-QString tr(const char *text)
-{
-    return QCoreApplication::translate("ClipExport", text);
-}
+struct ClipExportText {
+    Q_DECLARE_TR_FUNCTIONS(ClipExport)
+};
 
 template <typename Value>
 void appendLittle(QByteArray &bytes, Value value)
@@ -130,7 +129,7 @@ bool writeClipAudio(QFile &file, AudioDecoder &source, FrameRange range, const A
         || (stream.speakerMask && stream.speakerMask != target.speakerMask)) {
         static const auto open = reinterpret_cast<OpenAudioConverter>(resolveMediaSymbol("somium_open_audio_converter"));
         if (!open) {
-            error = tr("Could not load the audio converter.");
+            error = ClipExportText::tr("Could not load the audio converter.");
             return false;
         }
         converter.reset(open(stream, target, error));
@@ -147,7 +146,7 @@ bool writeClipAudio(QFile &file, AudioDecoder &source, FrameRange range, const A
         if (converter) {
             const auto count = converter->convert(input, converted);
             if (count < 0 || count > outputBlock) {
-                error = tr("Could not convert the selected audio.");
+                error = ClipExportText::tr("Could not convert the selected audio.");
                 return false;
             }
             input = std::span(converted).first(count * target.channels);
@@ -181,7 +180,7 @@ bool writeClipAudio(QFile &file, AudioDecoder &source, FrameRange range, const A
     while (!canceled()) {
         const auto read = processor ? processor->read(samples, readSource) : readSource(samples);
         if (read < 0) {
-            error = tr("Could not read every selected frame from the source.");
+            error = ClipExportText::tr("Could not read every selected frame from the source.");
             return false;
         }
         if (read == 0)
@@ -205,7 +204,7 @@ bool writeClipAudio(QFile &file, AudioDecoder &source, FrameRange range, const A
     if (canceled())
         return false;
     if (written != target.frames) {
-        error = tr("Audio conversion produced an unexpected number of frames.");
+        error = ClipExportText::tr("Audio conversion produced an unexpected number of frames.");
         return false;
     }
     return true;
@@ -216,7 +215,7 @@ bool writeClip(QFile &file, AudioDecoder &source, FrameRange range, ClipPreset p
 {
     const auto stream = source.stream();
     if (!range.valid() || (stream.exactFrames && range.end > stream.frames)) {
-        error = tr("The selection is outside the source audio.");
+        error = ClipExportText::tr("The selection is outside the source audio.");
         return false;
     }
     auto target = stream;
@@ -236,14 +235,14 @@ bool writeClip(QFile &file, AudioDecoder &source, FrameRange range, ClipPreset p
         : std::nullopt;
     if (target.rate < 1000 || target.rate > 768000 || stream.channels < 1 || stream.channels > 64
         || frameBytes <= 0 || !frames || *frames > quint64((std::numeric_limits<qint64>::max() - 256) / frameBytes)) {
-        error = tr("The selected output format or clip length is unsupported.");
+        error = ClipExportText::tr("The selected output format or clip length is unsupported.");
         return false;
     }
     target.frames = qint64(*frames);
     const auto chunks = preset.retainMetadata ? waveClipMetadata(metadata, stream, target, range, pitchSpeed.speedPercent)
                                               : std::optional<QByteArray>(QByteArray{});
     if (!chunks || *frames > quint64((std::numeric_limits<qint64>::max() - 256 - chunks->size()) / frameBytes)) {
-        error = tr("Could not retain source metadata for this selection.");
+        error = ClipExportText::tr("Could not retain source metadata for this selection.");
         return false;
     }
     const auto header = waveHeader(target, preset.encoding, *chunks);
@@ -264,7 +263,7 @@ bool writeClip(QFile &file, AudioDecoder &source, FrameRange range, ClipPreset p
     if (check.dataOffset != header.size() || check.dataBytes != dataBytes || check.channels != target.channels
         || check.format != format || check.sampleRate != quint32(target.rate) || check.containerBits != precision(preset.encoding)
         || file.size() != header.size() + dataBytes + (dataBytes & 1)) {
-        error = tr("The exported WAV failed verification.");
+        error = ClipExportText::tr("The exported WAV failed verification.");
         return false;
     }
     return true;
@@ -288,7 +287,7 @@ bool writeWaveAsset(QFile &stage, const QString &source, ClipPreset preset, TagE
             if (count == 0)
                 break;
             if (count < 0 || frames > std::numeric_limits<qint64>::max() - count) {
-                error = tr("Could not read the complete source audio.");
+                error = ClipExportText::tr("Could not read the complete source audio.");
                 return false;
             }
             frames += count;
@@ -307,7 +306,7 @@ void exportWaveClips(QPromise<ClipExport> &promise, const QString &source, const
     ClipExport result;
     const QDir folder(directory);
     if (directory.isEmpty() || !folder.exists() || ranges.isEmpty() || names.size() != ranges.size()) {
-        result.error = tr("Choose an existing output folder and at least one audio range.");
+        result.error = ClipExportText::tr("Choose an existing output folder and at least one audio range.");
         promise.addResult(std::move(result));
         return;
     }
@@ -339,7 +338,7 @@ void exportWaveClips(QPromise<ClipExport> &promise, const QString &source, const
         const QFileInfo current(source);
         if (current.size() != sourceSize || current.lastModified() != sourceModified
             || current.metadataChangeTime() != sourceChanged) {
-            error = tr("The source file changed during export.");
+            error = ClipExportText::tr("The source file changed during export.");
             break;
         }
         const auto destination = publishAudioAsset(file, folder, names.at(index), QStringLiteral(".wav"), error);

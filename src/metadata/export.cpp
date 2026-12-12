@@ -15,10 +15,9 @@
 namespace somium {
 namespace {
 
-QString tr(const char *source)
-{
-    return QCoreApplication::translate("MetadataExport", source);
-}
+struct MetadataExportText {
+    Q_DECLARE_TR_FUNCTIONS(MetadataExport)
+};
 
 QString delimitedCell(QString value, QChar separator)
 {
@@ -87,8 +86,8 @@ QList<MetadataField> selectFields(const QList<MetadataField> &source, const QStr
         if (const auto *field = findField(source, key)) {
             row.append(*field);
         } else {
-            const auto label = key == QStringLiteral("description") ? tr("Description")
-                : key == QStringLiteral("originator") ? tr("Originator") : key;
+            const auto label = key == QStringLiteral("description") ? MetadataExportText::tr("Description")
+                : key == QStringLiteral("originator") ? MetadataExportText::tr("Originator") : key;
             row.append({key, label, {}});
         }
     }
@@ -103,7 +102,8 @@ struct TemplatePart
 
 QString invalidTemplateMessage()
 {
-    return tr("Enter a template of up to 8,192 characters. Use {file_name} for a field and {{ or }} for literal braces.");
+    return MetadataExportText::tr(
+        "Enter a template of up to 8,192 characters. Use {file_name} for a field and {{ or }} for literal braces.");
 }
 
 std::optional<QList<TemplatePart>> compileTemplate(const QString &pattern)
@@ -136,15 +136,15 @@ std::optional<QList<TemplatePart>> compileTemplate(const QString &pattern)
 QString metadataFormatName(MetadataFormat format)
 {
     switch (format) {
-    case MetadataFormat::Text: return tr("Plain Text");
+    case MetadataFormat::Text: return MetadataExportText::tr("Plain Text");
     case MetadataFormat::Tsv: return QStringLiteral("TSV");
     case MetadataFormat::Csv: return QStringLiteral("CSV");
     case MetadataFormat::Json: return QStringLiteral("JSON");
-    case MetadataFormat::Markdown: return tr("Markdown");
-    case MetadataFormat::Summary: return tr("Technical Summary");
-    case MetadataFormat::Paths: return tr("Paths");
-    case MetadataFormat::Names: return tr("Names Without Extensions");
-    case MetadataFormat::Template: return tr("Custom Template");
+    case MetadataFormat::Markdown: return MetadataExportText::tr("Markdown");
+    case MetadataFormat::Summary: return MetadataExportText::tr("Technical Summary");
+    case MetadataFormat::Paths: return MetadataExportText::tr("Paths");
+    case MetadataFormat::Names: return MetadataExportText::tr("Names Without Extensions");
+    case MetadataFormat::Template: return MetadataExportText::tr("Custom Template");
     }
     return {};
 }
@@ -233,7 +233,8 @@ MetadataExport formatMetadata(const QList<QList<MetadataField>> &table, Metadata
             }
         }
     } else if (format == MetadataFormat::Markdown && singleRecord) {
-        lines = {markdownRow({tr("Field"), tr("Value")}), markdownRow({QStringLiteral("---"), QStringLiteral("---")})};
+        lines = {markdownRow({MetadataExportText::tr("Field"), MetadataExportText::tr("Value")}),
+                 markdownRow({QStringLiteral("---"), QStringLiteral("---")})};
         for (const auto &field : table.first())
             lines.append(markdownRow({field.label, metadataText(field, true)}));
     } else if (format == MetadataFormat::Markdown) {
@@ -317,7 +318,8 @@ void exportMetadata(QPromise<MetadataExport> &promise, const QList<AudioFile> &f
                 fields += cachedFields.at(index);
             if (!findField(fields, u"description")) {
                 if (const auto *comment = findField(fields, u"comment"))
-                    fields.append({QStringLiteral("description"), tr("Description"), comment->value, comment->replaced});
+                    fields.append({QStringLiteral("description"), MetadataExportText::tr("Description"),
+                                   comment->value, comment->replaced});
             }
             table.append(fullRecord ? std::move(fields) : selectFields(fields, keys));
         }
@@ -329,7 +331,7 @@ void exportMetadata(QPromise<MetadataExport> &promise, const QList<AudioFile> &f
         QSaveFile output(destination);
         const auto bytes = result.text.toUtf8();
         if (target.isSymLink() || target.suffix().compare(metadataFormatSuffix(format), Qt::CaseInsensitive) != 0) {
-            result.error = tr("Choose a regular .%1 file for this export.").arg(metadataFormatSuffix(format));
+            result.error = MetadataExportText::tr("Choose a regular .%1 file for this export.").arg(metadataFormatSuffix(format));
         } else if (!output.open(QIODevice::WriteOnly) || output.write(bytes) != bytes.size() || !output.commit()) {
             result.error = output.errorString();
         }

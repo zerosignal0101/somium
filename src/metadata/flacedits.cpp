@@ -22,10 +22,9 @@ constexpr auto fields = std::to_array<std::pair<TagField, const char *>>({
 constexpr qsizetype maxCommentBytes = 0xffffff;
 constexpr qsizetype maxComments = 65536;
 
-QString tr(const char *text)
-{
-    return QCoreApplication::translate("TagWrite", text);
-}
+struct TagWriteText {
+    Q_DECLARE_TR_FUNCTIONS(TagWrite)
+};
 
 bool validUtf8(QByteArrayView value)
 {
@@ -176,7 +175,7 @@ QList<TagFieldInfo> vorbisTagFields()
 {
     QList<TagFieldInfo> result;
     for (const auto &[field, name] : fields)
-        result.append({field, tr("Vorbis %1").arg(QString::fromLatin1(name))});
+        result.append({field, TagWriteText::tr("Vorbis %1").arg(QString::fromLatin1(name))});
     return result;
 }
 
@@ -187,9 +186,9 @@ QString validateVorbisTagEdits(const TagEdits &edits)
             return item.first == edit.key();
         });
         if (field == fields.end())
-            return tr("Unknown Vorbis comment field.");
+            return TagWriteText::tr("Unknown Vorbis comment field.");
         if (!edit.value().isValidUtf16() || edit.value().contains(QChar::Null) || edit.value().size() > 16384)
-            return tr("Invalid or oversized value for %1.").arg(QString::fromLatin1(field->second));
+            return TagWriteText::tr("Invalid or oversized value for %1.").arg(QString::fromLatin1(field->second));
     }
     return {};
 }
@@ -199,13 +198,13 @@ bool planFlacEdits(QFile &source, const TagEdits &edits, QList<TagPatch> &patche
     CommentBlock comments;
     qint64 lastBlock = 0;
     if (!readMetadata(source, comments, lastBlock)) {
-        error = tr("The native FLAC stream has an invalid or unsupported metadata layout.");
+        error = TagWriteText::tr("The native FLAC stream has an invalid or unsupported metadata layout.");
         return false;
     }
     const auto audioOffset = source.pos() - 2;
     QByteArray output;
     if ((comments.offset && comments.data.isEmpty()) || !updateVorbisComments(comments.data, edits, output)) {
-        error = tr("The Vorbis comment block is malformed or too large.");
+        error = TagWriteText::tr("The Vorbis comment block is malformed or too large.");
         return false;
     }
     if (output == comments.data)

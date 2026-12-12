@@ -11,10 +11,9 @@
 namespace somium {
 namespace {
 
-QString tr(const char *text)
-{
-    return QCoreApplication::translate("MidiDecoder", text);
-}
+struct MidiDecoderText {
+    Q_DECLARE_TR_FUNCTIONS(MidiDecoder)
+};
 
 class MidiDecoder final : public AudioDecoder
 {
@@ -142,12 +141,13 @@ extern "C" Q_DECL_EXPORT somium::AudioDecoder *somium_open_midi(const QString &p
     using namespace somium;
     auto file = readMidiFile(path, TagEncoding::Automatic, {}, true);
     if (file.tracks.isEmpty()) {
-        error = tr("This file is not a supported Standard MIDI File.");
+        error = MidiDecoderText::tr("This file is not a supported Standard MIDI File.");
         return nullptr;
     }
     auto decoder = std::make_unique<MidiDecoder>(std::move(file));
     if (!decoder->open(soundFont)) {
-        error = tr("Could not load the SoundFont %1. Choose a readable .sf2 on the Playback tab in Preferences.").arg(soundFont);
+        error = MidiDecoderText::tr("Could not load the SoundFont %1. Choose a readable .sf2 on the "
+                                    "Playback tab in Preferences.").arg(soundFont);
         return nullptr;
     }
     return decoder.release();

@@ -19,10 +19,9 @@
 namespace somium {
 namespace {
 
-QString tr(const char *source)
-{
-    return QCoreApplication::translate("FileMetadata", source);
-}
+struct FileMetadataText {
+    Q_DECLARE_TR_FUNCTIONS(FileMetadata)
+};
 
 double leadingNumber(QStringView text)
 {
@@ -77,9 +76,9 @@ bool isReplayGainKey(const QString &key)
 QString waveLayout(const WaveMetadata &wave)
 {
     if (wave.channels == 1)
-        return tr("Mono");
+        return FileMetadataText::tr("Mono");
     if (wave.channels == 2)
-        return tr("Stereo");
+        return FileMetadataText::tr("Stereo");
     constexpr std::array<const char *, 18> speakers = {
         "FL", "FR", "FC", "LFE", "BL", "BR", "FLC", "FRC", "BC", "SL", "SR", "TC",
         "TFL", "TFC", "TFR", "TBL", "TBC", "TBR"
@@ -99,34 +98,35 @@ void appendMarkers(MediaProperties &properties, const QList<AudioMarker> &cues)
     QStringList markers;
     markers.reserve(cues.size());
     for (const auto &marker : cues) {
-        const auto stamp = tr("%1 ms").arg(marker.positionMs);
+        const auto stamp = FileMetadataText::tr("%1 ms").arg(marker.positionMs);
         markers.append(marker.label.isEmpty() ? stamp : stamp + QStringLiteral(" · ") + marker.label);
     }
-    properties.tags.append({QStringLiteral("markers"), tr("Markers"), markers.join(u'\n')});
+    properties.tags.append({QStringLiteral("markers"), FileMetadataText::tr("Markers"), markers.join(u'\n')});
 }
 
 void appendLoopMetadata(MediaProperties &properties, const LoopMetadata &loop)
 {
     if (!loop.available)
         return;
-    properties.tags.append({QStringLiteral("loop_type"), tr("Loop Type"), loop.oneShot ? tr("One-shot") : tr("Loop")});
+    properties.tags.append({QStringLiteral("loop_type"), FileMetadataText::tr("Loop Type"),
+                            loop.oneShot ? FileMetadataText::tr("One-shot") : FileMetadataText::tr("Loop")});
     if (loop.beats)
-        properties.tags.append({QStringLiteral("beat_count"), tr("Beat Count"), loop.beats});
+        properties.tags.append({QStringLiteral("beat_count"), FileMetadataText::tr("Beat Count"), loop.beats});
     if (loop.numerator && loop.denominator)
-        properties.tags.append({QStringLiteral("time_signature"), tr("Time Signature"),
+        properties.tags.append({QStringLiteral("time_signature"), FileMetadataText::tr("Time Signature"),
                                 QStringLiteral("%1/%2").arg(loop.numerator).arg(loop.denominator)});
     if (std::isfinite(loop.bpm) && loop.bpm > 0)
-        properties.tags.append({QStringLiteral("bpm"), tr("BPM"), loop.bpm});
+        properties.tags.append({QStringLiteral("bpm"), FileMetadataText::tr("BPM"), loop.bpm});
     if (loop.rootNote < 0)
         return;
     constexpr std::array pitches{"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
     const auto root = QString::fromLatin1(pitches.at(loop.rootNote % pitches.size()));
-    properties.tags.append({QStringLiteral("root_note"), tr("Root Note"), root});
+    properties.tags.append({QStringLiteral("root_note"), FileMetadataText::tr("Root Note"), root});
     if (loop.scale == LoopScale::Major || loop.scale == LoopScale::Minor)
-        properties.tags.append({QStringLiteral("key"), tr("Key"),
+        properties.tags.append({QStringLiteral("key"), FileMetadataText::tr("Key"),
                                 root + (loop.scale == LoopScale::Major ? QStringLiteral(" major") : QStringLiteral(" minor"))});
     else if (loop.scale == LoopScale::Both)
-        properties.tags.append({QStringLiteral("scale"), tr("Scale"), tr("Major and minor")});
+        properties.tags.append({QStringLiteral("scale"), FileMetadataText::tr("Scale"), FileMetadataText::tr("Major and minor")});
 }
 
 } // namespace
@@ -147,12 +147,12 @@ QList<MetadataField> basicMetadata(const AudioFile &file)
 {
     const QFileInfo info(file.path);
     return {
-        {QStringLiteral("file_name"), tr("File Name"), info.fileName()},
-        {QStringLiteral("extension"), tr("Extension"), info.suffix()},
-        {QStringLiteral("parent"), tr("Parent"), info.dir().dirName()},
-        {QStringLiteral("full_path"), tr("Path"), file.path},
-        {QStringLiteral("size"), tr("Size"), file.size >= 0 ? QVariant(file.size) : QVariant{}},
-        {QStringLiteral("modified"), tr("Modified"), file.modifiedMs != 0
+        {QStringLiteral("file_name"), FileMetadataText::tr("File Name"), info.fileName()},
+        {QStringLiteral("extension"), FileMetadataText::tr("Extension"), info.suffix()},
+        {QStringLiteral("parent"), FileMetadataText::tr("Parent"), info.dir().dirName()},
+        {QStringLiteral("full_path"), FileMetadataText::tr("Path"), file.path},
+        {QStringLiteral("size"), FileMetadataText::tr("Size"), file.size >= 0 ? QVariant(file.size) : QVariant{}},
+        {QStringLiteral("modified"), FileMetadataText::tr("Modified"), file.modifiedMs != 0
             ? QVariant(QDateTime::fromMSecsSinceEpoch(file.modifiedMs)) : QVariant{}},
     };
 }
@@ -165,14 +165,14 @@ MediaProperties mediaProperties(const QString &path, TagEncoding fallback, const
         auto midi = readMidiFile(path, fallback, language);
         if (midi.tracks.isEmpty())
             return properties;
-        properties.codec = tr("Standard MIDI File");
+        properties.codec = FileMetadataText::tr("Standard MIDI File");
         properties.sampleRate = midiRenderRate;
         properties.channels = 2;
         properties.bits = 32;
-        properties.layout = tr("Stereo render");
+        properties.layout = FileMetadataText::tr("Stereo render");
         properties.durationMs = midi.frames / (midiRenderRate / 1000);
-        properties.tags.append({QStringLiteral("midi_format"), tr("MIDI Format"), midi.format});
-        properties.tags.append({QStringLiteral("midi_tracks"), tr("MIDI Tracks"), midi.tracks.size()});
+        properties.tags.append({QStringLiteral("midi_format"), FileMetadataText::tr("MIDI Format"), midi.format});
+        properties.tags.append({QStringLiteral("midi_tracks"), FileMetadataText::tr("MIDI Tracks"), midi.tracks.size()});
         QStringList trackDetails;
         bool replaced = false;
         const auto trackLimit = qMin<qsizetype>(midi.tracks.size(), 128);
@@ -183,17 +183,18 @@ MediaProperties mediaProperties(const QString &path, TagEncoding fallback, const
                 if (track.channels & (1u << channel))
                     channels.append(QString::number(channel + 1));
             }
-            QStringList details{tr("Track %1").arg(index + 1), track.name.text, track.instrument.text};
+            QStringList details{FileMetadataText::tr("Track %1").arg(index + 1), track.name.text, track.instrument.text};
             if (!channels.isEmpty())
-                details.append(tr("Channels %1").arg(channels.join(u',')));
+                details.append(FileMetadataText::tr("Channels %1").arg(channels.join(u',')));
             details.append(QCoreApplication::translate("FileMetadata", "%n note(s)", nullptr, track.notes));
             details.removeAll(QString{});
             trackDetails.append(details.join(QStringLiteral(" · ")));
             replaced = replaced || track.name.replaced || track.instrument.replaced;
         }
         if (trackLimit < midi.tracks.size())
-            trackDetails.append(tr("%1 more tracks").arg(midi.tracks.size() - trackLimit));
-        properties.tags.append({QStringLiteral("midi_track_details"), tr("MIDI Track Details"), trackDetails.join(u'\n'), replaced});
+            trackDetails.append(FileMetadataText::tr("%1 more tracks").arg(midi.tracks.size() - trackLimit));
+        properties.tags.append({QStringLiteral("midi_track_details"), FileMetadataText::tr("MIDI Track Details"),
+                                trackDetails.join(u'\n'), replaced});
         appendMarkers(properties, midi.markers);
         if (retainClipMetadata)
             properties.markers = std::move(midi.markers);
@@ -213,7 +214,9 @@ MediaProperties mediaProperties(const QString &path, TagEncoding fallback, const
         }
         for (const auto &tag : wave.soundminerTags) {
             properties.tags.append({metadataTagKey(QString::fromLatin1(tag.label)),
-                tr("Soundminer %1").arg(QCoreApplication::translate("WaveMetadata", tag.label)), tag.text, tag.replaced});
+                FileMetadataText::tr("Soundminer %1")
+                    .arg(QCoreApplication::translate("WaveMetadata", tag.label)),
+                tag.text, tag.replaced});
         }
         appendLoopMetadata(properties, wave.loop);
         appendMarkers(properties, wave.markers);
@@ -223,7 +226,7 @@ MediaProperties mediaProperties(const QString &path, TagEncoding fallback, const
         }
         if (wave.format == 1 || wave.format == 3) {
             nativePcm = true;
-            properties.codec = wave.format == 3 ? tr("IEEE Float PCM") : tr("Integer PCM");
+            properties.codec = wave.format == 3 ? FileMetadataText::tr("IEEE Float PCM") : FileMetadataText::tr("Integer PCM");
             properties.bitrate = qint64(wave.sampleRate) * wave.blockAlign * 8;
             properties.lossless = true;
             if (!wave.embeddedId3)
@@ -263,14 +266,14 @@ MediaProperties mediaProperties(const QString &path, TagEncoding fallback, const
 QList<MetadataField> streamMetadata(const MediaProperties &properties)
 {
     QList<MetadataField> fields = {
-        {QStringLiteral("codec"), tr("Codec"), properties.codec},
-        {QStringLiteral("hz"), tr("Sample Rate"), properties.sampleRate},
-        {QStringLiteral("ch"), tr("Channels"), properties.channels},
-        {QStringLiteral("layout"), tr("Channel Layout"), properties.layout},
-        {QStringLiteral("bits"), tr("Bit Depth"), properties.bits},
-        {QStringLiteral("duration"), tr("Duration"), properties.durationMs},
-        {QStringLiteral("bitrate"), tr("Average Bitrate"), properties.bitrate},
-        {QStringLiteral("lossless"), tr("Lossless"), properties.lossless
+        {QStringLiteral("codec"), FileMetadataText::tr("Codec"), properties.codec},
+        {QStringLiteral("hz"), FileMetadataText::tr("Sample Rate"), properties.sampleRate},
+        {QStringLiteral("ch"), FileMetadataText::tr("Channels"), properties.channels},
+        {QStringLiteral("layout"), FileMetadataText::tr("Channel Layout"), properties.layout},
+        {QStringLiteral("bits"), FileMetadataText::tr("Bit Depth"), properties.bits},
+        {QStringLiteral("duration"), FileMetadataText::tr("Duration"), properties.durationMs},
+        {QStringLiteral("bitrate"), FileMetadataText::tr("Average Bitrate"), properties.bitrate},
+        {QStringLiteral("lossless"), FileMetadataText::tr("Lossless"), properties.lossless
             ? QVariant(*properties.lossless) : QVariant{}},
     };
     for (auto &field : fields) {
@@ -302,12 +305,12 @@ QString metadataText(const MetadataField &field, bool localized)
     }
     if (key == QStringLiteral("duration")) {
         const auto seconds = value.toLongLong() / 1000.0;
-        return localized ? tr("%1 s").arg(QLocale().toString(seconds, 'f', 3)) : QString::number(seconds, 'f', 3);
+        return localized ? FileMetadataText::tr("%1 s").arg(QLocale().toString(seconds, 'f', 3)) : QString::number(seconds, 'f', 3);
     }
     if (isReplayGainKey(key) && value.metaType().id() == QMetaType::Double) {
         const auto number = value.toDouble();
         if (key.endsWith(QLatin1String("_gain")) || key.endsWith(QLatin1String("_loudness")))
-            return tr("%1 dB").arg(localized ? QLocale().toString(number, 'f', 2)
+            return FileMetadataText::tr("%1 dB").arg(localized ? QLocale().toString(number, 'f', 2)
                                              : QString::number(number, 'f', 2));
         if (key.endsWith(QLatin1String("_peak")))
             return localized ? QLocale().toString(number, 'f', 6) : QString::number(number, 'f', 6);
@@ -317,13 +320,13 @@ QString metadataText(const MetadataField &field, bool localized)
     if (key == QStringLiteral("size"))
         return QLocale().formattedDataSize(value.toLongLong());
     if (key == QStringLiteral("hz"))
-        return tr("%1 Hz").arg(value.toInt());
+        return FileMetadataText::tr("%1 Hz").arg(value.toInt());
     if (key == QStringLiteral("bits"))
-        return tr("%1 bit").arg(value.toInt());
+        return FileMetadataText::tr("%1 bit").arg(value.toInt());
     if (key == QStringLiteral("bitrate"))
-        return tr("%1 kbps").arg(QLocale().toString(value.toLongLong() / 1000.0, 'f', 1));
+        return FileMetadataText::tr("%1 kbps").arg(QLocale().toString(value.toLongLong() / 1000.0, 'f', 1));
     if (value.metaType().id() == QMetaType::Bool)
-        return value.toBool() ? tr("Yes") : tr("No");
+        return value.toBool() ? FileMetadataText::tr("Yes") : FileMetadataText::tr("No");
     return value.toString();
 }
 

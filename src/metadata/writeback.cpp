@@ -37,10 +37,9 @@ using namespace Qt::StringLiterals;
 namespace somium {
 namespace {
 
-QString tr(const char *text)
-{
-    return QCoreApplication::translate("TagWrite", text);
-}
+struct TagWriteText {
+    Q_DECLARE_TR_FUNCTIONS(TagWrite)
+};
 
 QString systemError(int code)
 {
@@ -103,7 +102,7 @@ bool syncFolder(const QString &folder, QString &error)
     if (handle >= 0)
         ::close(handle);
     if (status) {
-        error = tr("Could not flush the directory. %1").arg(systemError(status));
+        error = TagWriteText::tr("Could not flush the directory. %1").arg(systemError(status));
         return false;
     }
 #else
@@ -118,13 +117,13 @@ bool copyFileAttributes(QFile &source, QFile &stage, QString &error)
 #ifdef Q_OS_LINUX
     struct stat original{}, staged{};
     const auto fail = [&] {
-        error = tr("Could not preserve the original file's attributes. %1").arg(systemError(errno));
+        error = TagWriteText::tr("Could not preserve the original file's attributes. %1").arg(systemError(errno));
         return false;
     };
     if (::fstat(source.handle(), &original) != 0 || ::fstat(stage.handle(), &staged) != 0)
         return fail();
     if (original.st_nlink != 1) {
-        error = tr("The original is shared by multiple hard links.");
+        error = TagWriteText::tr("The original is shared by multiple hard links.");
         return false;
     }
     if ((original.st_uid != staged.st_uid || original.st_gid != staged.st_gid)
@@ -213,7 +212,7 @@ struct Transaction
         const auto bytes = QJsonDocument(object).toJson(QJsonDocument::Compact);
         QSaveFile file(journal);
         if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size() || !file.commit()) {
-            error = tr("Could not save the metadata recovery journal. %1").arg(file.errorString());
+            error = TagWriteText::tr("Could not save the metadata recovery journal. %1").arg(file.errorString());
             return false;
         }
         return syncFolder(QFileInfo(journal).absolutePath(), error);
@@ -241,7 +240,7 @@ Transaction loadTransaction(const QString &journal, QString &error)
             return {source, id, object.value(u"backup"_s).toBool(), originalDigest, stagedDigest};
         }
     }
-    error = tr("The metadata recovery journal is unreadable. Keep it with any staged files for recovery.");
+    error = TagWriteText::tr("The metadata recovery journal is unreadable. Keep it with any staged files for recovery.");
     return {};
 }
 
@@ -249,7 +248,7 @@ bool removeFile(const QString &path, QString &error)
 {
     if (!exists(path) || (!QFileInfo(path).isSymLink() && QFile::remove(path)))
         return true;
-    error = tr("Could not remove %1.").arg(path);
+    error = TagWriteText::tr("Could not remove %1.").arg(path);
     return false;
 }
 
@@ -276,7 +275,7 @@ bool moveWithoutOverwrite(const QString &from, const QString &to, QString &error
 #else
     const auto status = ENOSYS;
 #endif
-    error = tr("Could not move the original to %1. %2").arg(to, systemError(status));
+    error = TagWriteText::tr("Could not move the original to %1. %2").arg(to, systemError(status));
     return false;
 }
 
@@ -301,7 +300,7 @@ bool replaceOriginal(const Transaction &transaction, bool restore, QString &erro
     Q_UNUSED(stage);
     const auto status = ENOSYS;
 #endif
-    error = tr("Could not atomically replace the original. %1").arg(systemError(status));
+    error = TagWriteText::tr("Could not atomically replace the original. %1").arg(systemError(status));
     return false;
 }
 
@@ -374,7 +373,7 @@ QByteArray digest(const QString &path, QString &error, const TagWriteCallbacks &
     if (before.size < 0 || !file.open(QIODevice::ReadOnly)
         || !copyAndHash(file, before.size, data, hash, nullptr, nullptr, callbacks)
         || revision(path) != before) {
-        error = tr("Could not verify %1 or the file changed during verification.").arg(path);
+        error = TagWriteText::tr("Could not verify %1 or the file changed during verification.").arg(path);
         return {};
     }
     return hash.result();
@@ -394,7 +393,7 @@ bool syncFile(QFile &file, QString &error)
     const auto status = -1;
 #endif
     if (status != 0)
-        error = tr("Could not flush the staged file. %1").arg(systemError(errno));
+        error = TagWriteText::tr("Could not flush the staged file. %1").arg(systemError(errno));
     return status == 0;
 }
 
@@ -414,7 +413,7 @@ bool resolve(const QString &journal, const Transaction &transaction, const TagWr
         const auto saved = digest(old, error);
         if (saved != transaction.originalDigest || !moveWithoutOverwrite(old, source, error))
             return false;
-        result.errors.append(tr("Restored the original after an incomplete replacement. %1").arg(source));
+        result.errors.append(TagWriteText::tr("Restored the original after an incomplete replacement. %1").arg(source));
         return removeFile(stage, error) && clearTransaction(journal, transaction, error);
     }
 
@@ -427,7 +426,7 @@ bool resolve(const QString &journal, const Transaction &transaction, const TagWr
         return removeFile(stage, error) && clearTransaction(journal, transaction, error);
     }
     if (current != transaction.stagedDigest) {
-        error = tr("The source now differs from both recorded versions. Recovery files are still available.");
+        error = TagWriteText::tr("The source now differs from both recorded versions. Recovery files are still available.");
         return false;
     }
     if (exists(old)) {
@@ -435,13 +434,13 @@ bool resolve(const QString &journal, const Transaction &transaction, const TagWr
         if (displacedDigest.isEmpty())
             return false;
         if (revision(source) != sourceBefore || revision(old) != oldBefore) {
-            error = tr("The source or recovery file changed during replacement verification.");
+            error = TagWriteText::tr("The source or recovery file changed during replacement verification.");
             return false;
         }
         if (displacedDigest != transaction.originalDigest) {
             if (!replaceOriginal(transaction, true, error))
                 return false;
-            result.errors.append(tr("The original changed during replacement and was restored. %1").arg(source));
+            result.errors.append(TagWriteText::tr("The original changed during replacement and was restored. %1").arg(source));
             return removeFile(stage, error) && clearTransaction(journal, transaction, error);
         }
         if (transaction.backup ? !moveWithoutOverwrite(old, backup, error) : !removeFile(old, error))
@@ -449,7 +448,7 @@ bool resolve(const QString &journal, const Transaction &transaction, const TagWr
         reportBoundary(callbacks, TagWriteBoundary::OriginalReleased);
     } else if (transaction.backup && digest(backup, error) != transaction.originalDigest) {
         if (error.isEmpty())
-            error = tr("The requested backup does not match the recorded original.");
+            error = TagWriteText::tr("The requested backup does not match the recorded original.");
         return false;
     }
     if (!clearTransaction(journal, transaction, error))
@@ -474,11 +473,11 @@ bool writeOne(const QString &journal, const QString &path, TagFormat format, con
     QFile source(path);
     QList<TagPatch> patches;
     if (tagWriteFormat(path) != format || before.size < 0 || !source.open(QIODevice::ReadOnly)) {
-        error = tr("The selection is unsupported, missing, unreadable, or a link.");
+        error = TagWriteText::tr("The selection is unsupported, missing, unreadable, or a link.");
         return false;
     }
     if (before.links != 1) {
-        error = tr("The original is shared by multiple hard links.");
+        error = TagWriteText::tr("The original is shared by multiple hard links.");
         return false;
     }
     const auto planEdits = planner(format);
@@ -501,13 +500,13 @@ bool writeOne(const QString &journal, const QString &path, TagFormat format, con
     const auto sums = buildStage(source, stage, patches, callbacks);
     if (sums.staged.isEmpty() || !copyFileAttributes(source, stage, error) || !syncFile(stage, error)) {
         if (error.isEmpty())
-            error = tr("Could not write the staged file. %1").arg(stage.errorString());
+            error = TagWriteText::tr("Could not write the staged file. %1").arg(stage.errorString());
         return false;
     }
     QList<TagPatch> remaining;
     if (!planEdits(stage, edits, remaining, error) || !remaining.isEmpty()) {
         if (error.isEmpty())
-            error = tr("The staged file did not contain the requested metadata.");
+            error = TagWriteText::tr("The staged file did not contain the requested metadata.");
         return false;
     }
     stage.close();
@@ -515,7 +514,7 @@ bool writeOne(const QString &journal, const QString &path, TagFormat format, con
     const auto stagedRevision = revision(transaction.stage());
     if (digest(transaction.stage(), error, callbacks) != sums.staged) {
         if (error.isEmpty())
-            error = tr("The staged file did not match the expected bytes.");
+            error = TagWriteText::tr("The staged file did not match the expected bytes.");
         return false;
     }
     if (!syncFolder(transaction.folder(), error))
@@ -526,7 +525,7 @@ bool writeOne(const QString &journal, const QString &path, TagFormat format, con
         return false;
     reportBoundary(callbacks, TagWriteBoundary::Prepared);
     if (revision(path) != before || revision(transaction.stage()) != stagedRevision || canceled(callbacks)) {
-        error = canceled(callbacks) ? QString{} : tr("The original or staged file changed before replacement.");
+        error = canceled(callbacks) ? QString{} : TagWriteText::tr("The original or staged file changed before replacement.");
         return removeFile(transaction.stage(), error) && clearTransaction(journal, transaction, error) && error.isEmpty();
     }
     if (!replaceOriginal(transaction, false, error))
@@ -568,7 +567,7 @@ QString validateTagEdits(TagFormat format, const TagEdits &edits)
         return validateVorbisTagEdits(edits);
     if (format == TagFormat::Mp3)
         return validateId3TagEdits(edits);
-    return tr("The selected file format does not support metadata editing.");
+    return TagWriteText::tr("The selected file format does not support metadata editing.");
 }
 
 QStringList tagFieldKeys(TagField field)
@@ -628,7 +627,7 @@ TagWriteResult recoverTagWrite(const QString &journal, const TagWriteCallbacks &
     QLockFile lock(journal + u".lock"_s);
     QString error;
     if (!lock.tryLock() || !recover(journal, callbacks, result, error)) {
-        result.errors.append(error.isEmpty() ? tr("Another Somium session is editing metadata.") : error);
+        result.errors.append(error.isEmpty() ? TagWriteText::tr("Another Somium session is editing metadata.") : error);
         result.recoveryPending = true;
     }
     return result;
@@ -660,17 +659,17 @@ TagWriteResult writeTagGroups(const QString &journal, const QList<TagWriteGroup>
     if (active.isEmpty())
         return result;
     if (!QDir().mkpath(QFileInfo(journal).absolutePath())) {
-        result.errors.append(tr("Could not create the metadata journal directory."));
+        result.errors.append(TagWriteText::tr("Could not create the metadata journal directory."));
         return result;
     }
     QLockFile lock(journal + u".lock"_s);
     if (!lock.tryLock()) {
-        result.errors.append(tr("Another Somium session is editing metadata."));
+        result.errors.append(TagWriteText::tr("Another Somium session is editing metadata."));
         return result;
     }
     QString error;
     if (!recover(journal, callbacks, result, error)) {
-        result.errors.append(error.isEmpty() ? tr("Metadata recovery could not finish.") : error);
+        result.errors.append(error.isEmpty() ? TagWriteText::tr("Metadata recovery could not finish.") : error);
         result.recoveryPending = true;
         return result;
     }
@@ -690,10 +689,12 @@ TagWriteResult writeTagGroups(const QString &journal, const QList<TagWriteGroup>
                 error.clear();
                 if (!writeOne(journal, path, group.format, group.edits, backup, callbacks, result, error)) {
                     if (!canceled(callbacks))
-                        result.errors.append(tr("%1\n%2").arg(path, error.isEmpty() ? tr("Could not update metadata.") : error));
+                        result.errors.append(TagWriteText::tr("%1\n%2").arg(
+                            path, error.isEmpty() ? TagWriteText::tr("Could not update metadata.") : error));
                     error.clear();
                     if (!recover(journal, callbacks, result, error)) {
-                        result.errors.append(tr("%1\n%2").arg(path, error.isEmpty() ? tr("Metadata recovery could not finish.") : error));
+                        result.errors.append(TagWriteText::tr("%1\n%2").arg(
+                            path, error.isEmpty() ? TagWriteText::tr("Metadata recovery could not finish.") : error));
                         result.recoveryPending = true;
                         break;
                     }
@@ -725,8 +726,8 @@ TagWriteResult verifyEmbeddedTags(const QStringList &paths, const TagWriteCallba
             ++result.verified;
         } else {
             if (error.isEmpty())
-                error = tr("Could not open or verify this audio header.");
-            result.errors.append(tr("%1\n%2").arg(path, error));
+                error = TagWriteText::tr("Could not open or verify this audio header.");
+            result.errors.append(TagWriteText::tr("%1\n%2").arg(path, error));
         }
         if (callbacks.progress)
             callbacks.progress(++processed, paths.size());

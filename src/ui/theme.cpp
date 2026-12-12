@@ -24,10 +24,9 @@ using PaletteColors = std::array<QColor, 10>;
 constexpr std::array keys{"window", "panel", "alternate", "text", "muted", "selection", "selection_text",
                           "accent", "outline", "marker"};
 
-QString tr(const char *message)
-{
-    return QCoreApplication::translate("Theme", message);
-}
+struct ThemeText {
+    Q_DECLARE_TR_FUNCTIONS(Theme)
+};
 
 double luminance(const QColor &color)
 {
@@ -273,7 +272,7 @@ ThemeTokens tokensFromLegacy(const PaletteColors &colors)
 ThemePack builtIn(bool dark)
 {
     const auto tokens = dark ? darkTokens() : lightTokens();
-    const auto name = dark ? tr("Studio Slate Dark") : tr("Paper Steel Light");
+    const auto name = dark ? ThemeText::tr("Studio Slate Dark") : ThemeText::tr("Paper Steel Light");
     return {name, makePaletteFromTokens(tokens, tokens.textPrimary), tokens};
 }
 
@@ -281,7 +280,7 @@ QByteArray readTheme(const QString &path, QString &error)
 {
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly) || file.size() <= 0 || file.size() > maxThemeBytes) {
-        error = tr("Could not open the theme pack, or it exceeds 16 KiB.");
+        error = ThemeText::tr("Could not open the theme pack, or it exceeds 16 KiB.");
         return {};
     }
     return file.read(maxThemeBytes + 1);
@@ -350,16 +349,16 @@ QString tokenContrastFailure(const ThemeTokens &tokens, const QColor &selectionT
     // Filled controls and danger text are derived from their brand colour, so a
     // pack only has to keep the text and outline tokens honest.
     if (!readableEverywhere(tokens.textPrimary))
-        return tr("Theme primary text must reach 4.5:1 on every surface.");
+        return ThemeText::tr("Theme primary text must reach 4.5:1 on every surface.");
     if (!readableEverywhere(tokens.textSecondary))
-        return tr("Theme secondary text must reach 4.5:1 on every surface.");
+        return ThemeText::tr("Theme secondary text must reach 4.5:1 on every surface.");
     if (!readableEverywhere(tokens.textMuted))
-        return tr("Theme muted text must reach 4.5:1 on every surface.");
+        return ThemeText::tr("Theme muted text must reach 4.5:1 on every surface.");
     if (contrast(selectionText, tokens.rowSelected) < 4.5)
-        return tr("Theme selected text must reach 4.5:1 on the selected background.");
+        return ThemeText::tr("Theme selected text must reach 4.5:1 on the selected background.");
     for (const auto &surface : {tokens.bgPrimary, tokens.bgSecondary, tokens.bgElevated})
         if (contrast(tokens.borderControl, surface) < 3.0)
-            return tr("Theme control outlines must reach 3:1 on every surface they frame.");
+            return ThemeText::tr("Theme control outlines must reach 3:1 on every surface they frame.");
     return {};
 }
 
@@ -370,7 +369,7 @@ ThemePack parse(QByteArrayView bytes, QString &error)
     const auto data = QJsonDocument::fromJson(bytes.toByteArray()).object();
     const auto name = data.value(u"name"_s).toString().simplified();
     if (data.value(u"version"_s).toInt() != 1 || name.isEmpty() || name.size() > 80) {
-        error = tr("A theme needs version 1 and a name of up to 80 characters.");
+        error = ThemeText::tr("A theme needs version 1 and a name of up to 80 characters.");
         return {};
     }
     const auto palette = data.value(u"colors"_s).toObject();
@@ -380,7 +379,7 @@ ThemePack parse(QByteArrayView bytes, QString &error)
         const auto key = QString::fromLatin1(keys[index]);
         const auto value = palette.value(key).toString();
         if (!rgb.match(value).hasMatch()) {
-            error = tr("Theme color %1 must use #RRGGBB.").arg(key);
+            error = ThemeText::tr("Theme color %1 must use #RRGGBB.").arg(key);
             return {};
         }
         colors[index] = QColor(value);
@@ -473,7 +472,7 @@ ThemePack highContrastTheme(bool dark)
     tokens.syntaxPrefix = dark ? QColor(0x7F, 0xD4, 0xFF) : QColor(0x00, 0x33, 0xB3);
     tokens.syntaxOperator = dark ? QColor(0xFF, 0xD7, 0x00) : QColor(0x8A, 0x1F, 0x00);
     const auto selectionInk = dark ? QColor(0x00, 0x00, 0x00) : QColor(0xFF, 0xFF, 0xFF);
-    return {tr("System High Contrast"), makePaletteFromTokens(tokens, selectionInk), tokens};
+    return {ThemeText::tr("System High Contrast"), makePaletteFromTokens(tokens, selectionInk), tokens};
 }
 
 QStringList availableThemes(const QString &directory)
@@ -495,7 +494,7 @@ ThemePack loadTheme(const QString &directory, const QString &id, QString &error)
         return builtIn(id == u"dark");
     static const QRegularExpression identifier(u"\\Apack-[0-9a-f]{24}\\z"_s);
     if (!identifier.match(id).hasMatch()) {
-        error = tr("Unknown theme identifier.");
+        error = ThemeText::tr("Unknown theme identifier.");
         return {};
     }
     return parse(readTheme(QDir(directory).filePath(id + u".json"_s), error), error);
@@ -509,12 +508,12 @@ QString importTheme(const QString &directory, const QString &path, QString &erro
     const auto digest = QCryptographicHash::hash(bytes, QCryptographicHash::Sha256).toHex().first(24);
     const auto id = u"pack-"_s + QString::fromLatin1(digest);
     if (!QDir().mkpath(directory)) {
-        error = tr("Could not create the theme directory.");
+        error = ThemeText::tr("Could not create the theme directory.");
         return {};
     }
     QSaveFile save(QDir(directory).filePath(id + u".json"_s));
     if (!save.open(QIODevice::WriteOnly) || save.write(bytes) != bytes.size() || !save.commit()) {
-        error = tr("Could not save the imported theme. %1").arg(save.errorString());
+        error = ThemeText::tr("Could not save the imported theme. %1").arg(save.errorString());
         return {};
     }
     return id;

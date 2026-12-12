@@ -17,10 +17,9 @@
 namespace somium {
 namespace {
 
-QString tr(const char *message)
-{
-    return QCoreApplication::translate("PlaybackRecording", message);
-}
+struct PlaybackRecordingText {
+    Q_DECLARE_TR_FUNCTIONS(PlaybackRecording)
+};
 
 bool verifyRecording(const QString &path, const AudioStream &expected, int bits, qint64 frames,
                      std::span<const float> first, std::span<const float> last)
@@ -88,7 +87,8 @@ struct PlaybackRecording::State {
             return false;
         const auto end = published.load(std::memory_order_relaxed);
         if (samples.size() > buffer.size() - (end - consumed.load(std::memory_order_acquire))) {
-            finish(tr("The recording drive could not keep up. The audio captured before the interruption was saved."));
+            finish(PlaybackRecordingText::tr(
+                "The recording drive could not keep up. The audio captured before the interruption was saved."));
             return false;
         }
         const auto cursor = static_cast<std::size_t>(end % buffer.size());
@@ -112,11 +112,11 @@ struct PlaybackRecording::State {
     {
         const QDir folder(target.directory);
         if (target.directory.isEmpty() || !folder.exists()) {
-            error = tr("The recording folder is unavailable.");
+            error = PlaybackRecordingText::tr("The recording folder is unavailable.");
             return {};
         }
         if (format.channels < 1 || format.channels > maxAudioChannels || format.rate <= 0) {
-            error = tr("The playback format cannot be recorded.");
+            error = PlaybackRecordingText::tr("The playback format cannot be recorded.");
             return {};
         }
         const bool flac = target.format == RecordingFormat::Flac;
@@ -128,7 +128,7 @@ struct PlaybackRecording::State {
         }
         static const auto factory = reinterpret_cast<OpenRecordingEncoder>(resolveMediaSymbol("somium_open_recording_encoder"));
         if (!factory) {
-            error = tr("Could not load the recording encoder.");
+            error = PlaybackRecordingText::tr("Could not load the recording encoder.");
             return {};
         }
         std::unique_ptr<RecordingEncoder> encoder(factory(stage, format, target.format, error));
@@ -161,7 +161,7 @@ struct PlaybackRecording::State {
             consumed.store(position, std::memory_order_release);
         }
         if (position == 0) {
-            error = tr("No playback audio was captured.");
+            error = PlaybackRecordingText::tr("No playback audio was captured.");
             return {};
         }
         if (!encoder->finalize(error))
@@ -173,12 +173,12 @@ struct PlaybackRecording::State {
         }
         const auto stagedPath = stage.fileName();
         if (stagedPath.isEmpty()) {
-            error = tr("Could not prepare the recording for verification.");
+            error = PlaybackRecordingText::tr("Could not prepare the recording for verification.");
             return {};
         }
         stage.close();
         if (!verifyRecording(stagedPath, format, flac ? 24 : 32, static_cast<qint64>(position / channels), first, last)) {
-            error = tr("The recording failed verification.");
+            error = PlaybackRecordingText::tr("The recording failed verification.");
             return {};
         }
         auto name = target.name;

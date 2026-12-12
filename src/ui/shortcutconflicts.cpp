@@ -5,10 +5,9 @@
 namespace somium {
 namespace {
 
-QString tr(const char *text)
-{
-    return QCoreApplication::translate("Shortcuts", text);
-}
+struct ShortcutsText {
+    Q_DECLARE_TR_FUNCTIONS(Shortcuts)
+};
 
 } // namespace
 
@@ -44,7 +43,7 @@ QList<ShortcutProblem> shortcutProblems(const QList<ShortcutBinding> &bindings,
         const auto custom = QKeySequence::fromString(customText, QKeySequence::PortableText);
         if (!customText.isEmpty() && isReservedShortcut(custom)) {
             problems.append({ShortcutProblemKind::ReservedKey, custom, {binding.id},
-                             tr("%1 uses a key reserved for navigation or selection.").arg(binding.label)});
+                             ShortcutsText::tr("%1 uses a key reserved for navigation or selection.").arg(binding.label)});
             continue;
         }
         for (const auto &key : shortcutKeys(binding, overrides)) {
@@ -55,7 +54,7 @@ QList<ShortcutProblem> shortcutProblems(const QList<ShortcutBinding> &bindings,
             }
             const auto &owner = bindings.at(*other);
             problems.append({ShortcutProblemKind::DuplicateKey, key, {owner.id, binding.id},
-                             tr("%1 is assigned to both %2 and %3.")
+                             ShortcutsText::tr("%1 is assigned to both %2 and %3.")
                                  .arg(key.toString(QKeySequence::NativeText), owner.label, binding.label)});
         }
     }
@@ -65,7 +64,7 @@ QList<ShortcutProblem> shortcutProblems(const QList<ShortcutBinding> &bindings,
     if (problems.isEmpty() && globalRecallEnabled && !globalRecall.isEmpty()) {
         if (const auto other = claimed.constFind(globalRecall); other != claimed.cend()) {
             problems.append({ShortcutProblemKind::RecallDuplicate, globalRecall, {bindings.at(*other).id},
-                             tr("%1 is assigned to both global recall and %2.")
+                             ShortcutsText::tr("%1 is assigned to both global recall and %2.")
                                  .arg(globalRecall.toString(QKeySequence::NativeText), bindings.at(*other).label)});
         }
     }
