@@ -164,6 +164,11 @@ private:
     void setActivity(Activity task, const QString &text, int percent = -1);
     void clearActivity(Activity task);
     void updateActivity();
+    // The empty table, canvas and docks used to be blank surfaces with no way
+    // forward; these keep their notice and its next action in step with the
+    // folder, the filter and the index.
+    void updateEmptyState();
+    void updateCanvasPlaceholder();
     void configureTray();
     void syncTray();
     void updateTrayIcon();
@@ -338,6 +343,17 @@ private:
     QCheckBox *recursive_ = nullptr;
     QTableView *table_ = nullptr;
     TextDelegate *tableDelegate_ = nullptr;
+    QStackedWidget *libraryPages_ = nullptr;
+    QWidget *libraryEmpty_ = nullptr;
+    QLabel *emptyTitle_ = nullptr;
+    QLabel *emptyBody_ = nullptr;
+    QPushButton *emptyOpen_ = nullptr;
+    QPushButton *emptyHome_ = nullptr;
+    QPushButton *emptyAddIndex_ = nullptr;
+    QPushButton *emptyRecursive_ = nullptr;
+    QPushButton *emptyClearFilter_ = nullptr;
+    QPushButton *emptyShowFolder_ = nullptr;
+    QPushButton *emptyRefresh_ = nullptr;
     BatchDock *batch_ = nullptr;
     MetadataDock *metadata_ = nullptr;
     QList<DockTitleBar *> dockTitles_;
@@ -357,6 +373,8 @@ private:
     QWidget *canvasStrip_ = nullptr;
     QSplitter *browser_ = nullptr;
     QStackedWidget *visualization_ = nullptr;
+    QWidget *canvasEmpty_ = nullptr;
+    QLabel *canvasEmptyLabel_ = nullptr;
     QComboBox *visualizationPicker_ = nullptr;
     QLabel *track_ = nullptr;
     QLabel *timecode_ = nullptr;
@@ -407,6 +425,10 @@ private:
     bool openingFiles_ = false;
     bool directoryUnavailable_ = false;
     bool folderListingReady_ = false;
+    // A cache hit or a completed scan has produced a listing for the current
+    // folder, empty or not. The empty notice uses it to tell "nothing here"
+    // apart from "not read yet".
+    bool folderListed_ = false;
     bool folderCacheMissing_ = false;
     bool folderMetadataRefreshPending_ = false;
     bool scansPaused_ = false;

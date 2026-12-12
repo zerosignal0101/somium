@@ -289,6 +289,44 @@ private:
 
 constexpr int indexPageSize = 500;
 
+// A blank table, canvas or dock is indistinguishable from a broken one. This
+// page names what is missing and holds the actions that resolve it; each
+// surface fills the copy for the state it is actually in.
+class EmptyStatePage final : public QWidget
+{
+public:
+    explicit EmptyStatePage(QWidget *parent, const QString &surface) : QWidget(parent)
+    {
+        setProperty("surface", surface);
+        auto *layout = new QVBoxLayout(this);
+        layout->setContentsMargins(24, 20, 24, 20);
+        layout->setSpacing(6);
+        layout->addStretch(1);
+        title = new QLabel(this);
+        title->setProperty("role", QStringLiteral("emptyTitle"));
+        title->setAlignment(Qt::AlignCenter);
+        body = new QLabel(this);
+        body->setProperty("role", QStringLiteral("secondary"));
+        body->setAlignment(Qt::AlignCenter);
+        body->setWordWrap(true);
+        // A sentence that runs the full width of a wide table stops reading as
+        // one thought; the copy keeps a column while the page still centres it.
+        body->setMaximumWidth(metrics::scaled(520, font()));
+        actions = new QHBoxLayout;
+        actions->setSpacing(6);
+        actions->setAlignment(Qt::AlignCenter);
+        layout->addWidget(title);
+        layout->addWidget(body);
+        layout->addSpacing(4);
+        layout->addLayout(actions);
+        layout->addStretch(1);
+    }
+
+    QLabel *title = nullptr;
+    QLabel *body = nullptr;
+    QHBoxLayout *actions = nullptr;
+};
+
 // Saved folders keep the path exactly as the profile received it, so compare
 // cleaned paths: a legacy root stored with a trailing separator still marks and
 // toggles the folder the tree actually shows.
@@ -1685,7 +1723,17 @@ void MainWindow::buildUi()
     tablePaneLayout->addWidget(dirStrip);
     tablePaneLayout->addWidget(makeDivider(Qt::Horizontal, tablePane));
 
-    table_ = new FileDragView<QTableView>(tablePane, [this] {
+    // The table and its empty notice share one slot. The notice carries the
+    // next action, because a new profile opens on a home folder that may hold
+    // no audio at all, and a blank pane cannot say whether that is the folder
+    // or the scan.
+    const auto chooseFolder = [this] {
+        const auto path = QFileDialog::getExistingDirectory(this, tr("Browse Folder"), session_.directory);
+        if (!path.isEmpty())
+            switchDirectory(path);
+    };
+    libraryPages_ = new QStackedWidget(tablePane);
+    table_ = new FileDragView<QTableView>(libraryPages_, [this] {
         QStringList paths;
         for (const auto &file : selectedFiles()) {
             if (!file.offline)
@@ -1694,7 +1742,53 @@ void MainWindow::buildUi()
         return paths;
     });
     table_->setFrameShape(QFrame::NoFrame);
-    tablePaneLayout->addWidget(table_, 1);
+    libraryPages_->addWidget(table_);
+    auto *empty = new EmptyStatePage(libraryPages_, QStringLiteral("primary"));
+    libraryEmpty_ = empty;
+    emptyTitle_ = empty->title;
+    emptyBody_ = empty->body;
+    emptyOpen_ = new QPushButton(tr("Open Folder…"), empty);
+    emptyOpen_->setToolTip(tr("Browse for a folder of audio files"));
+    emptyHome_ = new QPushButton(tr("Home Folder"), empty);
+    emptyAddIndex_ = new QPushButton(tr("Add Index Folder…"), empty);
+    emptyAddIndex_->setToolTip(tr("Index a folder so Global search can find it"));
+    emptyRecursive_ = new QPushButton(tr("Include Subfolders"), empty);
+    emptyClearFilter_ = new QPushButton(tr("Clear Filter"), empty);
+    emptyShowFolder_ = new QPushButton(tr("Back to Folder View"), empty);
+    emptyRefresh_ = new QPushButton(tr("Refresh"), empty);
+    for (auto *button : {emptyOpen_, emptyHome_, emptyAddIndex_, emptyRecursive_,
+                         emptyClearFilter_, emptyShowFolder_, emptyRefresh_})
+        empty->actions->addWidget(button);
+    libraryPages_->addWidget(libraryEmpty_);
+    libraryPages_->setCurrentWidget(table_);
+    tablePaneLayout->addWidget(libraryPages_, 1);
+
+    connect(emptyOpen_, &QPushButton::clicked, this, chooseFolder);
+    connect(emptyHome_, &QPushButton::clicked, this, [this] { switchDirectory(QDir::homePath()); });
+    connect(emptyAddIndex_, &QPushButton::clicked, this, [this] {
+        const auto start = session_.directory.isEmpty() ? QDir::homePath() : session_.directory;
+        const auto path = QFileDialog::getExistingDirectory(this, tr("Add Index Folder"), start);
+        if (!path.isEmpty())
+            setFolderIndexed(path, true);
+    });
+    connect(emptyRecursive_, &QPushButton::clicked, this, [this] { recursive_->setChecked(true); });
+    connect(emptyClearFilter_, &QPushButton::clicked, this, [this] {
+        activeFacets_.clear();
+        similarSound_.clear();
+        clearSimilarity_->hide();
+        if (search_->text().isEmpty())
+            applySearchText();
+        else
+            search_->clear();
+    });
+    connect(emptyShowFolder_, &QPushButton::clicked, this, [this] { globalSearch_->setChecked(false); });
+    connect(emptyRefresh_, &QPushButton::clicked, this, [this] {
+        if (globalMode_)
+            rebuildIndex();
+        else
+            refresh();
+    });
+
     auto *choose = browseButton_;
     table_->setModel(filtered_);
     table_->setSelectionBehavior(QAbstractItemView::SelectRows);
@@ -1905,11 +1999,7 @@ void MainWindow::buildUi()
     // The breadcrumb owns the folder editor; its returnPressed handler routes
     // the typed text through the same resolution, so the window does not bind
     // the field twice and scan the folder twice.
-    connect(choose, &QPushButton::clicked, this, [this] {
-        const auto path = QFileDialog::getExistingDirectory(this, tr("Browse Folder"), session_.directory);
-        if (!path.isEmpty())
-            switchDirectory(path);
-    });
+    connect(choose, &QPushButton::clicked, this, chooseFolder);
     connect(recursive_, &QCheckBox::toggled, this, [this](bool checked) {
         session_.recursive = checked;
         if (preferences_.folderScanMode == FolderScanMode::Cache) {
@@ -2390,6 +2480,18 @@ void MainWindow::buildTransport(QVBoxLayout *layout, QWidget *content)
     visualization_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     waveform_ = new WaveformView(visualization_);
     spectrum_ = new SpectrumView(visualization_);
+    // With no file loaded the canvas used to be an empty lane that looked like
+    // a failed decode; one sentence names the reason and survives a switch
+    // between waveform and spectrum.
+    canvasEmpty_ = new QWidget(visualization_);
+    canvasEmpty_->setProperty("surface", QStringLiteral("canvas"));
+    auto *canvasEmptyLayout = new QVBoxLayout(canvasEmpty_);
+    canvasEmptyLayout->setContentsMargins(16, 8, 16, 8);
+    canvasEmptyLabel_ = new QLabel(canvasEmpty_);
+    canvasEmptyLabel_->setProperty("role", QStringLiteral("muted"));
+    canvasEmptyLabel_->setAlignment(Qt::AlignCenter);
+    canvasEmptyLabel_->setWordWrap(true);
+    canvasEmptyLayout->addWidget(canvasEmptyLabel_);
     waveform_->setSeparateChannels(preferences_.separateWaveformChannels);
     waveform_->setLaneHeight(preferences_.waveformLaneHeight);
     waveform_->setSnap(preferences_.waveformSnap);
@@ -2432,12 +2534,14 @@ void MainWindow::buildTransport(QVBoxLayout *layout, QWidget *content)
     });
     visualization_->addWidget(waveform_);
     visualization_->addWidget(spectrum_);
+    visualization_->addWidget(canvasEmpty_);
     const auto applyVisualization = [this] {
         const auto mode = preferences_.visualization;
         spectrum_->setMusical(mode == Visualization::MusicalSpectrum);
         visualization_->setCurrentWidget(mode == Visualization::Waveform
             ? static_cast<QWidget *>(waveform_) : static_cast<QWidget *>(spectrum_));
         updateSpectrumCapture();
+        updateCanvasPlaceholder();
     };
     applyVisualization();
     connect(visualizationPicker, &QComboBox::activated, this, [this, visualizationPicker, applyVisualization](int index) {
@@ -3869,6 +3973,7 @@ void MainWindow::updateTransport()
     const auto filename = QFileInfo(playingPath_).fileName();
     track_->setText(filename.isEmpty() ? tr("No Track") : filename);
     track_->setToolTip(playingPath_);
+    updateCanvasPlaceholder();
     timecode_->setText(QStringLiteral("%1 / %2").arg(timeText(position_), timeText(duration_)));
     waveform_->setFollowing(activePlayback_ && !pausedPlayback_);
     waveform_->setPosition(position_, duration_);
@@ -3898,6 +4003,28 @@ void MainWindow::updateTransport()
         refreshIcons();
         updateTrayIcon();
     }
+}
+
+void MainWindow::updateCanvasPlaceholder()
+{
+    if (!visualization_ || !canvasEmpty_ || !canvasEmptyLabel_)
+        return;
+    if (!playingPath_.isEmpty()) {
+        // A loaded track owns the slot again; the picker decides whether that
+        // is the waveform or one of the spectra.
+        if (visualization_->currentWidget() == canvasEmpty_) {
+            const auto mode = preferences_.visualization;
+            spectrum_->setMusical(mode == Visualization::MusicalSpectrum);
+            visualization_->setCurrentWidget(mode == Visualization::Waveform
+                ? static_cast<QWidget *>(waveform_) : static_cast<QWidget *>(spectrum_));
+            updateSpectrumCapture();
+        }
+        return;
+    }
+    canvasEmptyLabel_->setText(preferences_.visualization == Visualization::Waveform
+        ? tr("No audio loaded\nChoose a file to see its waveform.")
+        : tr("No audio loaded\nChoose a file to see its spectrum."));
+    visualization_->setCurrentWidget(canvasEmpty_);
 }
 
 void MainWindow::showStatusError(const QString &message)
@@ -4135,6 +4262,13 @@ void MainWindow::applyFonts()
         QFont trackFont = typography_.uiFont();
         trackFont.setWeight(QFont::Medium);
         track_->setFont(trackFont);
+    }
+    if (emptyTitle_) {
+        // The notice's first line is a heading, not a second sentence; one
+        // weight step separates it without a second type size.
+        QFont emptyFont = typography_.uiFont();
+        emptyFont.setWeight(QFont::DemiBold);
+        emptyTitle_->setFont(emptyFont);
     }
     timecode_->setFont(typography_.numericFont());
     format_->setFont(typography_.numericFont());
@@ -4737,6 +4871,22 @@ void MainWindow::hideToTray()
 void MainWindow::closeEvent(QCloseEvent *event)
 {
     if (tray_->isVisible() && QSystemTrayIcon::isSystemTrayAvailable()) {
+        // With residency on, close hides the window instead of ending it. The
+        // first close is the only surprising one: say where the window went
+        // once, then trust the tray to be the everyday behaviour.
+        if (!preferences_.trayHintShown) {
+            preferences_.trayHintShown = true;
+            if (!profile_.savePreferences(preferences_))
+                showStatusError(tr("Could not save preferences."));
+            if (QSystemTrayIcon::supportsMessages()) {
+                tray_->showMessage(tr("Somium is still running"),
+                    tr("Closing the window keeps Somium in the tray. Click the tray icon to "
+                       "reopen it, or use Quit Completely to exit."),
+                    QSystemTrayIcon::Information, 6000);
+            } else {
+                statusBar()->showMessage(tr("Somium is still running in the tray."), 6000);
+            }
+        }
         event->ignore();
         hideToTray();
         return;
@@ -5100,6 +5250,7 @@ void MainWindow::refreshFolder(bool cacheOnly)
     searchMetadata_.cancel();
     searchMetadata_.setFuture({});
     folderListingReady_ = false;
+    folderListed_ = false;
     folderCacheMissing_ = false;
     folderMetadataRefreshPending_ = false;
     directoryUnavailable_ = false;
@@ -5128,6 +5279,9 @@ void MainWindow::applyListing()
     directoryUnavailable_ = result.unavailable;
     folderCacheMissing_ = result.fromCache && !result.cacheHit;
     folderListingReady_ = !result.fromCache && !result.unavailable;
+    // A cache hit and a finished scan both answer "what is in this folder";
+    // only a miss or an unavailable path leaves the notice still waiting.
+    folderListed_ = !result.unavailable && !folderCacheMissing_;
     const bool rescan = std::exchange(rescanFolderMetadata_, false);
     const bool refreshCache = folderListingReady_ && preferences_.folderScanMode == FolderScanMode::Cache;
     if (folderListingReady_ && rescan && !preferences_.indexRoots.isEmpty()) {
@@ -5487,6 +5641,10 @@ void MainWindow::setFolderIndexed(const QString &path, bool indexed)
     if (!indexed && globalMode_)
         files_->setFiles({});
     rebuildIndex();
+    // The empty notice offers the add command only while the index has no
+    // roots; adding one here has to retract it without waiting for the next
+    // scan or search to refresh the status line.
+    updateEmptyState();
     statusBar()->showMessage(indexed ? tr("Indexing %1").arg(QDir::toNativeSeparators(clean))
                                      : tr("Removed %1 from the index").arg(QDir::toNativeSeparators(clean)),
                              4000);
@@ -5515,13 +5673,29 @@ void MainWindow::showIndexRoots(const QPoint &position)
 {
     // Roots are added and removed from the folder tree's context menu, next to
     // the folder they belong to; this menu reports the current set and keeps
-    // the index-wide switches.
+    // the index-wide switches. The first profile has no tree entry to right-
+    // click yet, so the same add lives here as an enabled command.
     QMenu menu(indexRoots_);
-    auto *count = menu.addAction(tr("%n index folder(s)", nullptr,
-                                    static_cast<int>(preferences_.indexRoots.size())));
-    count->setEnabled(false);
-    auto *hint = menu.addAction(tr("Add or remove index folders from the folder tree"));
-    hint->setEnabled(false);
+    if (preferences_.indexRoots.isEmpty()) {
+        auto *none = menu.addAction(tr("No indexed folders yet"));
+        none->setEnabled(false);
+        auto *lead = menu.addAction(tr("Indexed folders are what Global search reads."));
+        lead->setEnabled(false);
+    } else {
+        auto *count = menu.addAction(tr("%n index folder(s)", nullptr,
+                                        static_cast<int>(preferences_.indexRoots.size())));
+        count->setEnabled(false);
+    }
+    menu.addAction(tr("Add Index Folder…"), this, [this] {
+        const auto start = session_.directory.isEmpty() ? QDir::homePath() : session_.directory;
+        const auto path = QFileDialog::getExistingDirectory(this, tr("Add Index Folder"), start);
+        if (!path.isEmpty())
+            setFolderIndexed(path, true);
+    });
+    if (!preferences_.indexRoots.isEmpty()) {
+        auto *hint = menu.addAction(tr("Add or remove index folders from the folder tree"));
+        hint->setEnabled(false);
+    }
     menu.addSeparator();
     if (!preferences_.indexRoots.isEmpty()) {
         auto *acoustics = menu.addAction(tr("Analyze Acoustics for Similarity Search"));
@@ -6352,8 +6526,109 @@ void MainWindow::finishMetadataWrite()
     }
 }
 
+void MainWindow::updateEmptyState()
+{
+    if (!libraryPages_ || !libraryEmpty_ || !emptyTitle_)
+        return;
+    const auto show = [this](const QString &title, const QString &body,
+                             const QList<QPushButton *> &actions) {
+        emptyTitle_->setText(title);
+        emptyBody_->setText(body);
+        for (auto *button : {emptyOpen_, emptyHome_, emptyAddIndex_, emptyRecursive_,
+                             emptyClearFilter_, emptyShowFolder_, emptyRefresh_})
+            button->setVisible(actions.contains(button));
+        libraryPages_->setCurrentWidget(libraryEmpty_);
+    };
+    const auto showTable = [this] { libraryPages_->setCurrentWidget(table_); };
+    const bool hasRoots = !preferences_.indexRoots.isEmpty();
+    // Similarity search narrows the folder like a filter, so an empty result
+    // from it must offer the same way back.
+    const bool filtering = !search_->text().trimmed().isEmpty() || !activeFacets_.isEmpty()
+        || !similarSound_.isEmpty();
+
+    if (globalMode_) {
+        if (!hasRoots) {
+            show(tr("No indexed folders yet"),
+                 tr("Global search reads the folders you add to the index. Add one here, "
+                    "or go back to browsing this folder."),
+                 {emptyAddIndex_, emptyShowFolder_});
+            return;
+        }
+        if (files_->rowCount() > 0) {
+            showTable();
+            return;
+        }
+        const auto error = indexError_.isEmpty() ? currentIndexState_.error : indexError_;
+        if (!error.isEmpty() && !indexUpdating_) {
+            show(tr("The index is unavailable"), error, {emptyRefresh_});
+            return;
+        }
+        if (indexUpdating_) {
+            show(tr("Building the search index…"),
+                 tr("The first pass through a large folder can take a while. "
+                    "Matches appear as they are indexed."), {});
+            return;
+        }
+        if (filtering) {
+            show(tr("No matches in the index"),
+                 tr("No indexed file matches the current search."),
+                 {emptyClearFilter_, emptyShowFolder_});
+            return;
+        }
+        show(tr("The index has no audio files yet"),
+             tr("The indexed folders contain no audio files Somium can read. "
+                "Add another folder or refresh the index."),
+             {emptyAddIndex_, emptyShowFolder_, emptyRefresh_});
+        return;
+    }
+
+    if (files_->rowCount() > 0) {
+        if (filtered_->rowCount() > 0) {
+            showTable();
+            return;
+        }
+        show(tr("No files match this filter"),
+             tr("None of the %1 files in this folder match the current filter.")
+                 .arg(files_->rowCount()),
+             {emptyClearFilter_});
+        return;
+    }
+    if (directoryUnavailable_) {
+        show(tr("This folder is unavailable"),
+             tr("The path may have been moved, renamed, or unmounted."),
+             {emptyOpen_, emptyHome_});
+        return;
+    }
+    if (folderCacheMissing_) {
+        show(tr("No folder cache for this path"),
+             tr("Cache browsing has no snapshot yet. Refresh reads the folder from disk."),
+             {emptyRefresh_, emptyOpen_});
+        return;
+    }
+    if (!folderListed_ || scan_.isRunning()) {
+        show(tr("Reading folder…"),
+             tr("Audio files appear as the folder is read."), {});
+        return;
+    }
+    QList<QPushButton *> actions{emptyOpen_};
+    if (!session_.recursive)
+        actions.append(emptyRecursive_);
+    if (!hasRoots)
+        actions.append(emptyAddIndex_);
+    if (QDir::cleanPath(session_.directory) != QDir::cleanPath(QDir::homePath()))
+        actions.append(emptyHome_);
+    show(tr("No audio files in this folder"),
+         session_.recursive
+            ? tr("This folder and its subfolders contain no audio files Somium can read.")
+            : tr("This folder contains no audio files. Turn on Subfolders to include nested folders."),
+         actions);
+}
+
 void MainWindow::updateStatus()
 {
+    // The notice describes what the table shows, so every refresh, page and
+    // filter change keeps it in step; it hides itself as soon as a row exists.
+    updateEmptyState();
     // Routine counts and scan progress own the transient line; failures live
     // in the banner above the workspace and are never overwritten from here.
     if (scansPaused_) {

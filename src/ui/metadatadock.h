@@ -11,6 +11,8 @@
 class QTableWidget;
 class QTableWidgetItem;
 class QTimer;
+class QStackedWidget;
+class QLabel;
 
 namespace somium {
 
@@ -51,6 +53,9 @@ private:
     std::optional<ThemeTokens> theme_;
     QFutureWatcher<QList<MetadataField>> pendingMetadata_;
     QTableWidget *table_;
+    QStackedWidget *pages_;
+    QLabel *emptyTitle_ = nullptr;
+    QLabel *emptyBody_ = nullptr;
     QAction *edit_;
     QTimer *copiedReset_;
     std::optional<AudioFile> file_;

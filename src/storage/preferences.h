@@ -108,6 +108,11 @@ struct Preferences
 {
     bool keepInTray = true;
     bool escapeHides = false;
+    // The first close hides the window instead of quitting. Announce that once,
+    // then stay quiet: repeating the bubble on every close would train the
+    // reader to dismiss it without reading. It sits after the two lifecycle
+    // switches so existing two-value aggregate initialisers keep their meaning.
+    bool trayHintShown = false;
     TypographyPreferences typography;
     QString themeId = QStringLiteral("dark");
     bool borderlessWindow = false;

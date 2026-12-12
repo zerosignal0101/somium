@@ -17,6 +17,7 @@
 #include <QProgressBar>
 #include <QPushButton>
 #include <QShortcut>
+#include <QStackedWidget>
 #include <QTimer>
 #include <QUndoCommand>
 #include <QUndoStack>
@@ -111,6 +112,25 @@ QString tr(const char *text)
     return QCoreApplication::translate("BatchDock", text);
 }
 
+// A dock that has never been configured is two blank lists. Each list gets one
+// line naming what will fill it and which control fills it, so the empty panel
+// reads as a starting point rather than as a failure.
+QWidget *emptyPage(QWidget *parent, const QString &text)
+{
+    auto *page = new QWidget(parent);
+    page->setProperty("surface", QStringLiteral("secondary"));
+    auto *layout = new QVBoxLayout(page);
+    layout->setContentsMargins(10, 10, 10, 10);
+    auto *label = new QLabel(text, page);
+    label->setProperty("role", QStringLiteral("secondary"));
+    label->setAlignment(Qt::AlignCenter);
+    label->setWordWrap(true);
+    layout->addStretch(1);
+    layout->addWidget(label);
+    layout->addStretch(1);
+    return page;
+}
+
 std::optional<BatchTarget> targetDialog(QWidget *parent, BatchTarget target, bool add)
 {
     QDialog dialog(parent);
@@ -200,7 +220,13 @@ BatchDock::BatchDock(const Profile &profile, Preferences &preferences, QUndoStac
     targets_ = targets;
     targets_->setAccessibleName(tr("Batch drop targets"));
     targets->enqueue = [this](int index, const QStringList &paths) { enqueue(index, paths); };
-    layout->addWidget(targets_);
+    // The list only appears once a destination exists; until then the page
+    // points at Add… instead of showing an empty box with no explanation.
+    targetPages_ = new QStackedWidget(contents);
+    targetPages_->addWidget(targets_);
+    targetPages_->addWidget(emptyPage(targetPages_,
+        tr("No drop targets yet. Use Add… to choose a destination for exported clips.")));
+    layout->addWidget(targetPages_);
     auto *filters = new QHBoxLayout;
     filters->setSpacing(4);
     auto *add = new QPushButton(tr("Add…"), contents);
@@ -216,7 +242,12 @@ BatchDock::BatchDock(const Profile &profile, Preferences &preferences, QUndoStac
     jobList_->setTextElideMode(Qt::ElideMiddle);
     queueLabel->setBuddy(jobList_);
     layout->addWidget(queueLabel);
-    layout->addWidget(jobList_);
+    queuePages_ = new QStackedWidget(contents);
+    queuePages_->addWidget(jobList_);
+    queuePages_->addWidget(emptyPage(queuePages_,
+        tr("Nothing queued yet. Drop files on a target to start a batch.")));
+    queuePages_->setCurrentIndex(1);
+    layout->addWidget(queuePages_);
     progress_ = new QProgressBar(contents);
     progress_->setRange(0, 0);
     progress_->setTextVisible(false);
@@ -412,6 +443,7 @@ void BatchDock::rebuildTargets(int row)
     }
     if (targets_->count())
         targets_->setCurrentRow(qMin(row, targets_->count() - 1));
+    targetPages_->setCurrentIndex(targets_->count() ? 0 : 1);
     updateActions();
 }
 
@@ -514,6 +546,7 @@ void BatchDock::showJobs(const BatchResult &result)
         if (!result.error.isEmpty())
             status_->setText(result.error);
     }
+    queuePages_->setCurrentIndex(jobs_.isEmpty() ? 1 : 0);
     updateActions();
 }
 

@@ -288,6 +288,7 @@ Preferences Profile::loadPreferences() const
     }
     const auto &aliases = preferences.pathAliases;
     preferences.keepInTray = object.value(QStringLiteral("keep_in_tray")).toBool(true);
+    preferences.trayHintShown = object.value(QStringLiteral("tray_hint_shown")).toBool(false);
     preferences.escapeHides = object.value(QStringLiteral("escape_hides")).toBool(false);
     preferences.themeId = object.value(QStringLiteral("theme")).toString(QStringLiteral("dark"));
     preferences.borderlessWindow = object.value(QStringLiteral("borderless_window")).toBool();
@@ -500,6 +501,7 @@ bool Profile::savePreferences(const Preferences &preferences) const
     }
     return writeDocument(QDir(configDirectory_).filePath(QStringLiteral("preferences.json")), {
         {QStringLiteral("keep_in_tray"), preferences.keepInTray},
+        {QStringLiteral("tray_hint_shown"), preferences.trayHintShown},
         {QStringLiteral("escape_hides"), preferences.escapeHides},
         {QStringLiteral("theme"), preferences.themeId},
         {QStringLiteral("borderless_window"), preferences.borderlessWindow},

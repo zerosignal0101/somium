@@ -11,6 +11,7 @@ class QLabel;
 class QListWidget;
 class QProgressBar;
 class QPushButton;
+class QStackedWidget;
 class QUndoStack;
 
 namespace somium {
@@ -49,6 +50,8 @@ private:
     QFutureWatcher<BatchResult> watcher_;
     QList<BatchJob> jobs_;
     QListWidget *targets_;
+    QStackedWidget *targetPages_;
+    QStackedWidget *queuePages_;
     QListWidget *jobList_;
     QProgressBar *progress_;
     QLabel *status_;

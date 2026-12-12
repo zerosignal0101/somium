@@ -11,12 +11,15 @@
 #include <QApplication>
 #include <QClipboard>
 #include <QHeaderView>
+#include <QLabel>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QStackedWidget>
 #include <QStyledItemDelegate>
 #include <QTableWidget>
 #include <QTimer>
 #include <QToolTip>
+#include <QVBoxLayout>
 #include <QtConcurrentRun>
 
 #include <algorithm>
@@ -143,6 +146,7 @@ MetadataDock::MetadataDock(const Typography &typography, QString userTagDatabase
       typography_(typography),
       userTagDatabase_(std::move(userTagDatabase)),
       table_(new QTableWidget(0, 2, this)),
+      pages_(new QStackedWidget(this)),
       edit_(new QAction(tr("Edit Embedded Metadata…"), table_)),
       copiedReset_(new QTimer(this))
 {
@@ -162,7 +166,27 @@ MetadataDock::MetadataDock(const Typography &typography, QString userTagDatabase
     table_->setItemDelegate(new MetadataRowDelegate(this, table_));
     table_->viewport()->setMouseTracking(true);
     table_->viewport()->installEventFilter(this);
-    setWidget(table_);
+    // An inspector opened with F4 before any row is selected used to be a
+    // blank grid; the empty page names the selection it is waiting for.
+    auto *empty = new QWidget(pages_);
+    empty->setProperty("surface", QStringLiteral("secondary"));
+    auto *emptyLayout = new QVBoxLayout(empty);
+    emptyLayout->setContentsMargins(18, 18, 18, 18);
+    emptyLayout->setSpacing(6);
+    emptyTitle_ = new QLabel(tr("No file selected"), empty);
+    emptyTitle_->setProperty("role", QStringLiteral("emptyTitle"));
+    emptyTitle_->setAlignment(Qt::AlignCenter);
+    emptyBody_ = new QLabel(tr("Select a row to inspect its stream details, tags and markers."), empty);
+    emptyBody_->setProperty("role", QStringLiteral("secondary"));
+    emptyBody_->setAlignment(Qt::AlignCenter);
+    emptyBody_->setWordWrap(true);
+    emptyLayout->addStretch(1);
+    emptyLayout->addWidget(emptyTitle_);
+    emptyLayout->addWidget(emptyBody_);
+    emptyLayout->addStretch(1);
+    pages_->addWidget(table_);
+    pages_->addWidget(empty);
+    setWidget(pages_);
 
     copiedReset_->setSingleShot(true);
     copiedReset_->setInterval(600);
@@ -329,6 +353,12 @@ void MetadataDock::applyTypography()
     table_->verticalHeader()->setMinimumSectionSize(height);
     table_->verticalHeader()->setDefaultSectionSize(height);
     table_->viewport()->update();
+    if (emptyTitle_) {
+        QFont titleFont = typography_.uiFont();
+        titleFont.setWeight(QFont::DemiBold);
+        emptyTitle_->setFont(titleFont);
+        emptyBody_->setFont(typography_.uiFont());
+    }
 }
 
 void MetadataDock::inspect(const AudioFile *file, TagEncoding encoding, const QString &language, QStringList acousticTags,
@@ -345,8 +375,13 @@ void MetadataDock::inspect(const AudioFile *file, TagEncoding encoding, const QS
     copiedRow_ = -1;
     file_.reset();
     edit_->setEnabled(file && !file->offline && tagWriteFormat(file->path) != TagFormat::Unsupported);
-    if (!file)
+    if (!file) {
+        // Clearing the selection returns to the notice rather than leaving the
+        // last file's rows on screen as if they still belonged to the table.
+        pages_->setCurrentIndex(1);
         return;
+    }
+    pages_->setCurrentWidget(table_);
 
     file_ = *file;
     encoding_ = encoding;

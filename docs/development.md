@@ -85,6 +85,12 @@ The path strip paints its own breadcrumb instead of a text field: each ancestor 
 
 A borderless window paints a one-pixel outline (`border.floating`) in an overlay that ignores the mouse, and puts eight thin native-resize handles around the frame, so all four edges and corners call `QWindow::startSystemResize`. The menu bar's blank area starts a system move, and a second press within the double-click interval toggles maximize. The handles hide while the window is maximized or full screen. A visual check under Xvfb confirmed the outline, the crumb navigation, the recent menu, and the mute state; the native move and resize paths need a real window manager.
 
+### First launch and empty states
+
+A new profile opens the home folder, which often holds no audio. The table therefore stacks its view with a notice that names the state and carries the next action: an unread folder says it is reading, an empty one offers **Open Folder…**, **Include Subfolders** and, while no index exists, **Add Index Folder…**; a filter that hides every row offers **Clear Filter**; Global search distinguishes missing roots, an updating or unavailable index, no matches, and an index without readable audio. The canvas says no audio is loaded instead of painting an empty lane, the metadata inspector names the selection it waits for, and the batch dock replaces both blank lists with the control that fills them.
+
+**Index Folders** now starts with an enabled **Add Index Folder…** command, so the first profile does not have to discover the folder tree's context menu. With residency on, the first close that hides the window posts one tray message naming the tray and **Quit Completely**; the `tray_hint_shown` preference keeps later closes quiet. An Xvfb run on an empty home folder captured the folder, Global, index-menu, inspector and batch notices.
+
 ### Background work and failures
 
 One status-strip slot names the work that outlives a transient message, in the order recording, waveform analysis, clip export, metadata export, user-tag update, and index refresh. The waveform supplies a real percentage because `extractPeaks` reports decoded frames; the cache-hit path leaves the bar busy instead. The recording writer reports accepted frames four times a second and the strip derives the elapsed clock and estimated size from the negotiated rate, channel count, and chosen depth. The canvas paints its own centred "Analyzing waveform…" notice, with the same percentage, until the first peaks arrive, so a long file no longer reads as an empty lane.
