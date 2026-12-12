@@ -490,6 +490,12 @@ include(GNUInstallDirs)
 # would dump their headers, static libraries and CMake packages as well.
 install(TARGETS somium RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}" COMPONENT Runtime)
 
+# Ship the licence and the readme with the binaries so a package carries the
+# terms it is distributed under (GPL-3.0-or-later).
+install(FILES LICENSE README.md
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/doc/somium"
+    COMPONENT Runtime)
+
 # The audio, media and MIDI modules are loaded by absolute path from beside the
 # executable (decoder.cpp, devices.cpp), so they install next to it rather than
 # into the system library directory.

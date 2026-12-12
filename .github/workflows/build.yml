@@ -101,7 +101,8 @@ jobs:
           # behind; the package ships the source definitions and lets the
           # installing system rebuild them.
           tar -C stage -czf "somium-${VERSION}-linux-x86_64.tar.gz" \
-            usr/bin usr/share/applications/somium.desktop usr/share/icons usr/share/mime/packages
+            usr/bin usr/share/applications/somium.desktop usr/share/icons \
+            usr/share/mime/packages usr/share/doc
           ls -l "somium-${VERSION}-linux-x86_64.tar.gz"
 
       - name: Upload package
