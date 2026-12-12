@@ -76,6 +76,11 @@ struct ThemePack
 
 QStringList availableThemes(const QString &directory);
 ThemePack loadTheme(const QString &directory, const QString &id, QString &error);
+// A two-ink sheet for desktops that report a high-contrast preference: solid
+// fills, one-pixel full-strength borders and no tone that depends on subtle
+// blends. It ignores the desktop palette on purpose, because Qt only supplies
+// one on Windows; black-on-white is chosen by the reported scheme direction.
+ThemePack highContrastTheme(bool dark);
 QString importTheme(const QString &directory, const QString &path, QString &error);
 QString themeStyleSheet(const ThemePack &theme);
 

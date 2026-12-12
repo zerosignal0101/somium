@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The formats Somium reads that no shared-mime-info release names yet. The
+     rest of the family (wav, flac, ogg, mp4, matroska, webm, midi, aiff) is
+     already in the system database, so only the gaps are declared here. -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="audio/x-wavpack">
+    <comment>WavPack audio</comment>
+    <comment xml:lang="zh_CN">WavPack 音频</comment>
+    <glob pattern="*.wv"/>
+    <sub-class-of type="audio/x-wav"/>
+  </mime-type>
+  <mime-type type="audio/x-tta">
+    <comment>True Audio</comment>
+    <comment xml:lang="zh_CN">True Audio 音频</comment>
+    <glob pattern="*.tta"/>
+    <sub-class-of type="audio/x-wav"/>
+  </mime-type>
+  <mime-type type="audio/x-rex">
+    <comment>ReCycle loop</comment>
+    <comment xml:lang="zh_CN">ReCycle 循环素材</comment>
+    <glob pattern="*.rex"/>
+    <glob pattern="*.rx2"/>
+  </mime-type>
+</mime-info>

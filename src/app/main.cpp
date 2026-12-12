@@ -1,4 +1,7 @@
+#include "app/localization.h"
+#include "app/log.h"
 #include "app/trace.h"
+#include "platform/appearance.h"
 #include "platform/clipdrops.h"
 #include "platform/fileassociation.h"
 #include "platform/instance.h"
@@ -13,6 +16,7 @@
 #include <QString>
 #include <QTemporaryDir>
 
+#include <cstdio>
 #include <cstdlib>
 
 #ifdef Q_OS_WIN
@@ -22,6 +26,26 @@
 namespace {
 
 #ifdef Q_OS_WIN
+// The GUI subsystem starts without a console, so `somium --help` from cmd
+// printed nothing and a bad argument looked like a silent crash. Attaching to
+// the launching console restores stdout and stderr for that case; when there is
+// no parent console the call simply fails and nothing changes.
+void attachParentConsole()
+{
+    if (!AttachConsole(ATTACH_PARENT_PROCESS))
+        return;
+#ifdef _MSC_VER
+    FILE *stream = nullptr;
+    freopen_s(&stream, "CONOUT$", "w", stdout);
+    freopen_s(&stream, "CONOUT$", "w", stderr);
+    freopen_s(&stream, "CONIN$", "r", stdin);
+#else
+    std::freopen("CONOUT$", "w", stdout);
+    std::freopen("CONOUT$", "w", stderr);
+    std::freopen("CONIN$", "r", stdin);
+#endif
+}
+
 // Qt's Windows raster engine builds a ClearType subpixel glyph cache while the
 // system has ClearType enabled, no matter how the desktop is scaled. At 125%
 // and above those one-pixel colour fringes sit between physical pixels, so
@@ -54,6 +78,13 @@ int main(int argc, char *argv[])
 {
     using namespace somium;
 
+    // Capture before QApplication so startup warnings reach the Diagnostics
+    // window even when the process was launched without a terminal.
+    installLogCapture();
+
+#ifdef Q_OS_WIN
+    attachParentConsole();
+#endif
     // Set the taskbar identity before any window exists so shortcuts, pinned
     // buttons and the running window agree on one icon and one grouping key.
     setAppUserModelId();
@@ -66,9 +97,17 @@ int main(int argc, char *argv[])
 #endif
 
     QApplication application(argc, argv);
+    // Read the desktop's scheme, contrast and animation wishes while the
+    // palette still belongs to the platform, not to a Somium theme.
+    captureSystemAppearance(application.palette());
     application.setApplicationName(QStringLiteral("Somium"));
 #ifdef SOMIUM_VERSION
     application.setApplicationVersion(QStringLiteral(SOMIUM_VERSION));
+#endif
+#ifdef Q_OS_LINUX
+    // Matches assets/somium.desktop, so Wayland finds the icon, the MIME
+    // associations and the GlobalShortcuts portal identity for our windows.
+    QGuiApplication::setDesktopFileName(QStringLiteral("somium"));
 #endif
     application.setWindowIcon(appIcon());
     // Zero-friction motion budget: disable sluggish desktop menu/combo/tooltip fade animations.
@@ -80,13 +119,19 @@ int main(int argc, char *argv[])
 
     QCommandLineParser parser;
     parser.addHelpOption();
-    const QCommandLineOption smokeTest(QStringLiteral("smoke-test"), QStringLiteral("Verify a seeded cached view and exit."));
+    parser.addVersionOption();
+    // Harness switches: they exist for CTest, not for people, so --help keeps
+    // them out of the list while they still parse.
+    QCommandLineOption smokeTest(QStringLiteral("smoke-test"), QStringLiteral("Verify a seeded cached view and exit."));
+    smokeTest.setFlags(QCommandLineOption::HiddenFromHelp);
     const QCommandLineOption toggle(QStringLiteral("toggle"), QStringLiteral("Toggle the running window."));
     const QCommandLineOption startInTray(QStringLiteral("start-in-tray"), QStringLiteral("Start minimized to the tray when available."));
     const QCommandLineOption profileDir(QStringLiteral("profile-dir"), QStringLiteral("Use an isolated profile directory."), QStringLiteral("directory"));
     const QCommandLineOption portable(QStringLiteral("portable"), QStringLiteral("Use the SomiumData directory beside the executable."));
-    const QCommandLineOption timingFile(QStringLiteral("timing-file"), QStringLiteral("Append JSON timing events to a file."), QStringLiteral("file"));
-    const QCommandLineOption exitAfterStartup(QStringLiteral("exit-after-startup"), QStringLiteral("Exit after showing the initial cached view in an isolated profile."));
+    QCommandLineOption timingFile(QStringLiteral("timing-file"), QStringLiteral("Append JSON timing events to a file."), QStringLiteral("file"));
+    timingFile.setFlags(QCommandLineOption::HiddenFromHelp);
+    QCommandLineOption exitAfterStartup(QStringLiteral("exit-after-startup"), QStringLiteral("Exit after showing the initial cached view in an isolated profile."));
+    exitAfterStartup.setFlags(QCommandLineOption::HiddenFromHelp);
     parser.addOptions({smokeTest, toggle, startInTray, profileDir, portable, timingFile, exitAfterStartup});
     parser.addPositionalArgument(QStringLiteral("files"), QStringLiteral("Audio files to open."), QStringLiteral("[files…]"));
     parser.process(application);
@@ -165,6 +210,8 @@ int main(int argc, char *argv[])
     }
 
     auto preferences = profile.loadPreferences();
+    // The catalogue has to be in place before the window builds its menus.
+    installTranslator(application, preferences.language);
     auto session = profile.loadSession(preferences.pathAliases);
     MainWindow window(profile, std::move(session), std::move(preferences));
     instance.onRequest([&window](const LaunchRequest &request) {

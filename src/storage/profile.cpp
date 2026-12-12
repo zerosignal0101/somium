@@ -152,6 +152,7 @@ constexpr std::array waveformSnapNames{"off", "zero_crossing", "transient"};
 constexpr std::array monitorDimNames{"-12", "-20"};
 constexpr std::array recordingFormatNames{"wav", "flac"};
 constexpr std::array folderScanNames{"detail", "cache", "bullet"};
+constexpr std::array motionNames{"system", "reduced", "full"};
 constexpr std::array audioBackendNames{"auto", "qt", "pipewire", "alsa", "jack", "wasapi_shared", "wasapi_exclusive", "directsound", "asio"};
 constexpr std::array metadataFormatNames{"text", "tsv", "csv", "json", "markdown", "summary", "paths", "names", "template"};
 
@@ -363,7 +364,7 @@ Preferences Profile::loadPreferences() const
     preferences.keepInTray = object.value(QStringLiteral("keep_in_tray")).toBool(true);
     preferences.trayHintShown = object.value(QStringLiteral("tray_hint_shown")).toBool(false);
     preferences.escapeHides = object.value(QStringLiteral("escape_hides")).toBool(false);
-    preferences.themeId = object.value(QStringLiteral("theme")).toString(QStringLiteral("dark"));
+    preferences.themeId = object.value(QStringLiteral("theme")).toString(QStringLiteral("system"));
     preferences.borderlessWindow = object.value(QStringLiteral("borderless_window")).toBool();
     const auto shortcuts = object.value(QStringLiteral("shortcuts")).toObject();
     for (auto entry = shortcuts.begin(); entry != shortcuts.end(); ++entry) {
@@ -404,6 +405,10 @@ Preferences Profile::loadPreferences() const
     preferences.recordingFormat = readChoice(object.value(QStringLiteral("recording_format")), recordingFormatNames,
                                               RecordingFormat::Wave);
     preferences.playbackMode = readChoice(object.value(QStringLiteral("playback_mode")), modeNames, PlaybackMode::PlayOne);
+    preferences.motion = readChoice(object.value(QStringLiteral("motion")), motionNames, MotionSetting::System);
+    const auto language = object.value(QStringLiteral("language")).toString(QStringLiteral("system"));
+    if (language == u"system" || language == u"en" || language == u"zh_CN" || language == u"zh_TW" || language == u"ja")
+        preferences.language = language;
     preferences.dimNonmatches = object.value(QStringLiteral("dim_nonmatches")).toBool(false);
     preferences.metadataExportHeaders = object.value(QStringLiteral("metadata_export_headers")).toBool(true);
     const auto copyFormat = readChoice(object.value(QStringLiteral("metadata_copy_format")), metadataFormatNames,
@@ -607,6 +612,8 @@ bool Profile::savePreferences(const Preferences &preferences) const
         {QStringLiteral("recording_folder"), preferences.recordingDirectory},
         {QStringLiteral("recording_format"), writeChoice(preferences.recordingFormat, recordingFormatNames)},
         {QStringLiteral("playback_mode"), writeChoice(preferences.playbackMode, modeNames)},
+        {QStringLiteral("motion"), writeChoice(preferences.motion, motionNames)},
+        {QStringLiteral("language"), preferences.language},
         {QStringLiteral("tag_encoding"), writeChoice(preferences.tagEncoding, encodingNames)},
         {QStringLiteral("folder_encodings"), directories},
         {QStringLiteral("typography"), QJsonObject{

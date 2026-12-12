@@ -18,6 +18,11 @@ struct SearchFile
     qsizetype parentStart = 0;
     qsizetype extensionStart = 0;
     qint64 size = -1;
+    // Whether the name and the whole path contain a Han character, measured
+    // once when the row enters a query. The pinyin projection is only worth
+    // building for values that can have one.
+    bool nameHasHan = false;
+    bool pathHasHan = false;
 };
 
 struct SearchMetadata
@@ -82,7 +87,7 @@ private:
 
         bool matches(const SearchFile &file, const SearchMetadata *metadata) const;
         bool matchesNumber(double value) const;
-        bool matchesText(QStringView value) const;
+        bool matchesText(QStringView value, int hasHan = -1) const;
         QString indexPhrase() const;
     };
 

@@ -21,6 +21,10 @@ public:
     void setTheme(const ThemeTokens &tokens);
     void setChannels(int channels);
     void setLevels(const QList<float> &levels);
+    // Skips the decay animation: the bar follows the latest peak exactly and
+    // no timer keeps repainting once the sound stops. Used when the desktop or
+    // the profile asks for reduced motion.
+    void setMotionReduced(bool reduced);
     void reset();
     void resetClip();
     bool clipped() const;
@@ -43,6 +47,7 @@ private:
     QTimer *decay_;
     int channels_ = 2;
     bool anyClipped_ = false;
+    bool motionReduced_ = false;
 };
 
 } // namespace somium

@@ -396,6 +396,14 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
     language->addItem(tr("Korean"), static_cast<int>(CjkLanguage::Korean));
     selectData(*language, static_cast<int>(saved.cjkLanguage));
 
+    auto *interfaceLanguage = new QComboBox(fontsPage);
+    interfaceLanguage->addItem(tr("Follow system"), QStringLiteral("system"));
+    interfaceLanguage->addItem(QStringLiteral("English"), QStringLiteral("en"));
+    interfaceLanguage->addItem(QStringLiteral("简体中文"), QStringLiteral("zh_CN"));
+    interfaceLanguage->setToolTip(tr("Catalogues ship with the build. Windows opened after the change use the new "
+                                     "language; restart Somium to relabel the main window."));
+    selectData(*interfaceLanguage, preferences.language);
+
     auto *fallback = new QListWidget(fontsPage);
     fallback->setDragDropMode(QAbstractItemView::InternalMove);
     fallback->setAccessibleName(tr("Font fallback order"));
@@ -437,6 +445,7 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
     fontSettings->addRow(tr("Row density"), density);
     fontSettings->addRow(tr("Numeric font"), numeric);
     fontSettings->addRow(tr("CJK glyphs"), language);
+    fontSettings->addRow(tr("Interface language"), interfaceLanguage);
     fontSettings->addRow(tr("Font fallback order"), fallback);
     fontSettings->addRow(verbs);
     auto *preview = new TypographyPreview(fontsPage);
@@ -668,9 +677,17 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
     auto *keepInTray = new QCheckBox(tr("Keep running in the tray"), windowBox);
     keepInTray->setToolTip(tr("Closing the window hides it; Quit Completely ends the process."));
     auto *escapeHides = new QCheckBox(tr("Escape hides the window"), windowBox);
+    auto *motion = new QComboBox(windowBox);
+    for (const auto &[setting, label] : {std::pair{MotionSetting::System, tr("Follow system")},
+            std::pair{MotionSetting::Reduced, tr("Reduced")},
+            std::pair{MotionSetting::Full, tr("Full")}})
+        motion->addItem(label, static_cast<int>(setting));
+    motion->setToolTip(tr("Reduced stops the meter decay and moves the playhead in coarse steps instead of every frame."));
+    selectData(*motion, static_cast<int>(preferences.motion));
     windowForm->addRow(borderless);
     windowForm->addRow(keepInTray);
     windowForm->addRow(escapeHides);
+    windowForm->addRow(tr("Motion"), motion);
     workspaceLayout->addWidget(windowBox);
 
     auto *layoutBox = new QGroupBox(tr("Layout"), workspacePage);
@@ -890,6 +907,7 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
         if (recall->isEnabled())
             next.recallShortcut = recall->keySequence().toString(QKeySequence::PortableText);
         next.typography = previewSettings();
+        next.language = interfaceLanguage->currentData().toString();
         next.tagEncoding = static_cast<TagEncoding>(globalEncoding->currentData().toInt());
         const int folderChoice = folderEncoding->currentData().toInt();
         if (folderChoice < 0)
@@ -899,6 +917,7 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
         next.borderlessWindow = borderless->isChecked();
         next.keepInTray = keepInTray->isChecked();
         next.escapeHides = escapeHides->isChecked();
+        next.motion = static_cast<MotionSetting>(motion->currentData().toInt());
         next.foldersSidebarVisible = foldersSidebar->isChecked();
         next.separateWaveformChannels = separateChannels->isChecked();
         next.folderScanMode = static_cast<FolderScanMode>(scanMode->currentData().toInt());
@@ -1075,6 +1094,7 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
         }
         selectData(*density, static_cast<int>(defaults.typography.density));
         selectData(*language, static_cast<int>(defaults.typography.cjkLanguage));
+        selectData(*interfaceLanguage, defaults.language);
         selectData(*globalEncoding, static_cast<int>(defaults.tagEncoding));
         folderEncoding->setCurrentIndex(0);
         globalEncoding->setCurrentIndex(globalEncoding->findData(static_cast<int>(defaults.tagEncoding)));
@@ -1094,6 +1114,7 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
         borderless->setChecked(defaults.borderlessWindow);
         keepInTray->setChecked(defaults.keepInTray);
         escapeHides->setChecked(defaults.escapeHides);
+        selectData(*motion, static_cast<int>(defaults.motion));
         foldersSidebar->setChecked(defaults.foldersSidebarVisible);
         separateChannels->setChecked(defaults.separateWaveformChannels);
         throttle->setChecked(defaults.throttleScans);

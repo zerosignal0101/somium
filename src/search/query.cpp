@@ -1,5 +1,7 @@
 #include "search/query.h"
 
+#include "search/pinyin.h"
+
 #include <QCoreApplication>
 #include <QHash>
 #include <QRegularExpression>
@@ -38,6 +40,16 @@ bool closeWord(QStringView left, QStringView right)
     if (difference == left.size())
         return true;
     return left.sliced(difference + (left.size() == right.size() ? 1 : 0)) == right.sliced(difference + 1);
+}
+
+// A term that could be a pinyin spelling: the parser stores folded text, so
+// the alphabet is the lowercase one plus digits. Mixed-script terms are left
+// to the substring test.
+bool latinTerm(const QString &text)
+{
+    return !text.isEmpty() && std::all_of(text.cbegin(), text.cend(), [](QChar character) {
+        return (character >= u'a' && character <= u'z') || (character >= u'0' && character <= u'9');
+    });
 }
 
 } // namespace
@@ -107,6 +119,11 @@ SearchFile searchFile(const AudioFile &file)
     const auto dot = result.path.lastIndexOf(u'.');
     result.extensionStart = dot > result.nameStart ? dot + 1 : result.path.size();
     const auto name = QStringView(result.path).sliced(result.nameStart);
+    const auto isHan = [](QChar character) {
+        return character.unicode() >= 0x3400 && character.unicode() <= 0x9FFF;
+    };
+    result.nameHasHan = std::any_of(name.begin(), name.end(), isHan);
+    result.pathHasHan = result.nameHasHan || std::any_of(result.path.cbegin(), result.path.cend(), isHan);
     if (std::any_of(name.begin(), name.end(), separator)) {
         result.joinedName.reserve(name.size());
         for (const auto character : name) {
@@ -448,11 +465,16 @@ bool Query::Term::matchesNumber(double value) const
     return false;
 }
 
-bool Query::Term::matchesText(QStringView value) const
+bool Query::Term::matchesText(QStringView value, int hasHan) const
 {
     if (pattern)
         return pattern->matchView(value.first(qMin<qsizetype>(value.size(), 16384))).hasMatch();
     if (value.contains(text))
+        return true;
+    // A bare latin word also answers to the Mandarin reading of the value:
+    // full spelling, then initials from two characters up. Phrases, patterns
+    // and fuzzy terms stay literal.
+    if (!quoted && latinTerm(text) && pinyin::matches(value, text, hasHan))
         return true;
     if (!fuzzy)
         return false;
@@ -473,19 +495,20 @@ bool Query::Term::matches(const SearchFile &file, const SearchMetadata *metadata
     const auto name = path.sliced(file.nameStart);
     const auto parent = path.mid(file.parentStart, qMax<qsizetype>(0, file.nameStart - file.parentStart - 1));
     const auto nameMatches = [&] {
-        return matchesText(name) || (!quoted && !pattern && QStringView(file.joinedName).contains(text));
+        return matchesText(name, file.nameHasHan ? 1 : 0)
+            || (!quoted && !pattern && QStringView(file.joinedName).contains(text));
     };
     const auto tagMatches = [this](const QStringList &fields) {
         return std::any_of(fields.cbegin(), fields.cend(), [this](const QString &field) { return matchesText(field); });
     };
     switch (field) {
-    case Field::Any: return nameMatches() || matchesText(path)
+    case Field::Any: return nameMatches() || matchesText(path, file.pathHasHan ? 1 : 0)
         || (metadata && (tagMatches(metadata->tags) || tagMatches(metadata->inferredTags)));
     case Field::Name: return nameMatches();
     case Field::Extension: return pattern || fuzzy ? matchesText(path.sliced(file.extensionStart))
                                                     : path.sliced(file.extensionStart) == text;
-    case Field::Parent: return matchesText(parent);
-    case Field::Path: return matchesText(path);
+    case Field::Parent: return matchesText(parent, file.pathHasHan ? 1 : 0);
+    case Field::Path: return matchesText(path, file.pathHasHan ? 1 : 0);
     case Field::Description: return metadata && tagMatches(metadata->descriptions);
     case Field::Artist: return metadata && tagMatches(metadata->artists);
     case Field::Originator: return metadata && tagMatches(metadata->originators);
@@ -599,7 +622,10 @@ int Query::namePriority(const SearchFile &file, const SearchMetadata *metadata) 
         if (term.field != Field::Any || term.negated || term.pattern)
             continue;
         if (QStringView(file.path).sliced(file.nameStart).contains(term.text)
-            || (!term.quoted && QStringView(file.joinedName).contains(term.text)))
+            || (!term.quoted && QStringView(file.joinedName).contains(term.text))
+            || (!term.quoted && latinTerm(term.text)
+                && pinyin::matches(QStringView(file.path).sliced(file.nameStart), term.text,
+                                   file.nameHasHan ? 1 : 0)))
             priority += 4;
         else if (metadata && (metadata->tags.contains(term.text) || metadata->inferredTags.contains(term.text)
                  || std::any_of(metadata->tags.cbegin(), metadata->tags.cend(), [&](const QString &tag) {

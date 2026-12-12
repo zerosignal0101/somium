@@ -99,8 +99,26 @@ void ChannelMeter::setLevels(const QList<float> &levels)
         anyClipped_ = newlyClipped;
         emit clipStateChanged(anyClipped_);
     }
-    if (!decay_->isActive())
+    if (motionReduced_) {
+        // The held peak is the current level, so the bar snaps back as soon as
+        // the sound falls instead of gliding down over a few hundred frames.
+        std::copy(levels_.cbegin(), levels_.cend(), peaks_.begin());
+        decay_->stop();
+    } else if (!decay_->isActive()) {
         decay_->start();
+    }
+    update();
+}
+
+void ChannelMeter::setMotionReduced(bool reduced)
+{
+    if (motionReduced_ == reduced)
+        return;
+    motionReduced_ = reduced;
+    if (reduced) {
+        std::copy(levels_.cbegin(), levels_.cend(), peaks_.begin());
+        decay_->stop();
+    }
     update();
 }
 

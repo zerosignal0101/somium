@@ -29,6 +29,7 @@ LOSSLESS = (0x4D, 0xA3, 0xFF, 255)
 LOSSY = (0xEB, 0x90, 0x34, 255)
 MIDI = (0x42, 0xB8, 0x83, 255)
 SPECIAL = (0x6E, 0x7B, 0xF2, 255)
+VIDEO = (0x9A, 0x6C, 0xF0, 255)
 
 FONT_PATHS = [
     Path("C:/Windows/Fonts/segoeuib.ttf"),
@@ -252,6 +253,8 @@ def main() -> None:
         "aiff": ("AIFF", LOSSLESS),
         "midi": ("MIDI", MIDI),
         "dsd": ("DSD", SPECIAL),
+        "module": ("MOD", MIDI),
+        "video": ("MP4", VIDEO),
         "audio": ("AUD", TEAL),
     }
     for name, (label, accent) in types.items():

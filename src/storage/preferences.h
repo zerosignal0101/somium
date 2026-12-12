@@ -59,6 +59,16 @@ enum class FolderScanMode
     Bullet,
 };
 
+// Animations the desktop can ask us to skip: the level meter's decay, the
+// progress-driven playhead repaint and the fade effects. System follows the
+// desktop; the other two pin the answer for this profile.
+enum class MotionSetting
+{
+    System,
+    Reduced,
+    Full,
+};
+
 enum class MetadataFormat { Text, Tsv, Csv, Json, Markdown, Summary, Paths, Names, Template };
 
 struct MetadataExportPreset
@@ -114,7 +124,9 @@ struct Preferences
     // switches so existing two-value aggregate initialisers keep their meaning.
     bool trayHintShown = false;
     TypographyPreferences typography;
-    QString themeId = QStringLiteral("dark");
+    // "system" follows the desktop's light/dark direction (and its
+    // high-contrast preference); any other value names a theme pack.
+    QString themeId = QStringLiteral("system");
     bool borderlessWindow = false;
     QHash<QString, QString> shortcuts;
     QString recallShortcut;
@@ -158,6 +170,10 @@ struct Preferences
     QString recordingDirectory;
     RecordingFormat recordingFormat = RecordingFormat::Wave;
     PlaybackMode playbackMode = PlaybackMode::PlayOne;
+    MotionSetting motion = MotionSetting::System;
+    // "system", "en" or a Qt locale name such as "zh_CN". Loading lives in
+    // app/localization; the preference only names the choice.
+    QString language = QStringLiteral("system");
 };
 
 bool validPathAlias(const PathAlias &alias);

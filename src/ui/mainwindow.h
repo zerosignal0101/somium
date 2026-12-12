@@ -121,6 +121,7 @@ private:
     void applyTypography();
     void applyFonts();
     void applyTheme();
+    void applyMotion();
     void applyCanvasHeight();
     int canvasHeightLimit() const;
     void refreshIcons();
@@ -226,6 +227,12 @@ private:
     bool ensureSimilarityReady(const QString &path);
     void showHelp(HelpDialog::Page page);
     void showAbout();
+    // Help → Diagnostics: the environment report, the live log and the two
+    // repairs that otherwise mean finding a database by hand.
+    void showDiagnostics();
+    QString diagnosticsReport() const;
+    void resetLibraryIndex();
+    void clearCaches();
     // The keyboard reference is assembled from the live bindings, grouped by
     // the menu each command lives in, so a rebound key shows up without anyone
     // editing the help text.
@@ -296,6 +303,11 @@ private:
     QList<qint64> snapOriginal_;
     quint64 snapRevision_ = 0;
     QTimer *detailTimer_ = nullptr;
+    // Reduced motion throttles the two continuous streams the decoder drives:
+    // the transport redraw and the meter repaint. Each keeps its own clock so
+    // one does not swallow the other's tick.
+    QElapsedTimer progressClock_;
+    QElapsedTimer meterClock_;
     QFutureWatcher<QList<AudioMarker>> markers_;
     FileModel *files_;
     FileFilterModel *filtered_;
@@ -351,6 +363,7 @@ private:
     QCompleter *completion_ = nullptr;
     QPointer<HelpDialog> help_;
     QPointer<AboutDialog> about_;
+    QPointer<QDialog> diagnostics_;
     QLabel *searchError_ = nullptr;
     QWidget *facetChipsBar_ = nullptr;
     QHBoxLayout *facetChipsLayout_ = nullptr;

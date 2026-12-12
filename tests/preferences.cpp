@@ -1,6 +1,9 @@
 #include "ui/shortcutconflicts.h"
 
 #include <QGuiApplication>
+#include <QTemporaryDir>
+
+#include "storage/profile.h"
 #include <QKeySequence>
 
 namespace {
@@ -80,8 +83,27 @@ bool reportsRecallDuplicate()
 
 } // namespace
 
+bool roundTripsAppearance()
+{
+    // The two appearance choices are new, so a save followed by a load has to
+    // hand them back rather than let a stale default overwrite the dialog.
+    const QTemporaryDir temporary;
+    if (!temporary.isValid())
+        return false;
+    const somium::Profile profile(temporary.path());
+    auto preferences = profile.loadPreferences();
+    preferences.motion = somium::MotionSetting::Reduced;
+    preferences.language = QStringLiteral("zh_CN");
+    preferences.themeId = QStringLiteral("system");
+    if (!profile.savePreferences(preferences))
+        return false;
+    const auto loaded = profile.loadPreferences();
+    return loaded.motion == somium::MotionSetting::Reduced && loaded.language == u"zh_CN"
+        && loaded.themeId == u"system";
+}
+
 int main(int argc, char *argv[])
 {
     QGuiApplication app(argc, argv);
-    return resolvesDefaults() && reportsDuplicates() && reportsRecallDuplicate() ? 0 : 1;
+    return resolvesDefaults() && reportsDuplicates() && reportsRecallDuplicate() && roundTripsAppearance() ? 0 : 1;
 }

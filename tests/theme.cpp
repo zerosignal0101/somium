@@ -121,6 +121,17 @@ int main(int argc, char *argv[])
         || contrast(dark.tokens.textPrimary, dark.tokens.bgPrimary) < 12.0
         || contrast(dark.tokens.textSecondary, dark.tokens.bgPrimary) < 7.0)
         return 1;
+    // The high-contrast sheet is generated rather than stored, and has to hold
+    // the same 7:1 floor while keeping its two inks far apart.
+    const auto contrastDark = highContrastTheme(true);
+    const auto contrastLight = highContrastTheme(false);
+    if (contrastDark.name.isEmpty() || contrastLight.name.isEmpty()
+        || !checkPalette(contrastDark.palette) || !checkPalette(contrastLight.palette)
+        || !checkTokens(contrastDark.tokens) || !checkTokens(contrastLight.tokens)
+        || contrast(contrastDark.tokens.textPrimary, contrastDark.tokens.bgCanvas) < 15.0
+        || contrast(contrastLight.tokens.textPrimary, contrastLight.tokens.bgCanvas) < 15.0
+        || contrast(contrastDark.tokens.rowSelected, contrastDark.tokens.rowHover) < 7.0)
+        return 1;
     if (light.tokens.bgCanvas != QColor(0xEAEFF5) || light.tokens.bgPrimary != QColor(0xFFFFFF)
         || light.tokens.textPrimary != QColor(0x151920) || light.tokens.accentAudio != QColor(0x0E8A70)
         || light.tokens.accentPrimary != QColor(0x1668DC)

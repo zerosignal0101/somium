@@ -67,6 +67,25 @@ bool exerciseSyntax()
         && !musicalKey->matches(file, &metadata);
 }
 
+bool exercisePinyin()
+{
+    using namespace somium;
+    QString error;
+    const auto file = searchFile({QStringLiteral("/音乐/北京欢迎你/长城 现场.wav"), 1000, 0});
+    const auto ascii = searchFile({QStringLiteral("/Music/Beijing.wav"), 1, 0});
+    const auto full = Query::parse(u"changcheng", error);
+    const auto initials = Query::parse(u"bj", error);
+    const auto quoted = Query::parse(u"\"beijing\"", error);
+    const auto negative = Query::parse(u"-changcheng", error);
+    const auto tagged = Query::parse(u"fengsheng", error);
+    SearchMetadata metadata;
+    metadata.tags = {QStringLiteral("风声")};
+    return full && full->matches(file) && initials && initials->matches(file)
+        && quoted && !quoted->matches(file) && negative && !negative->matches(file)
+        && initials && !initials->matches(ascii) && tagged && tagged->matches(file, &metadata)
+        && !tagged->matches(file);
+}
+
 bool exerciseInspectorSearch()
 {
     using namespace somium;
@@ -681,7 +700,7 @@ bool exerciseFieldCatalogue()
 int main(int argc, char *argv[])
 {
     QCoreApplication application(argc, argv);
-    if (!exerciseSyntax() || !exerciseFieldCatalogue() || !exerciseInspectorSearch()
+    if (!exerciseSyntax() || !exercisePinyin() || !exerciseFieldCatalogue() || !exerciseInspectorSearch()
         || !exercisePresentation() || !exerciseVolume() || !exerciseVolumeLocations() || !exerciseIndex()
         || !exerciseAcousticIndex()) {
         qCritical("Folder query or presentation verification failed.");

@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Somium
+GenericName=Audio Player
+Comment=Browse, audition and search large audio collections
+Exec=somium %F
+Icon=somium
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+Keywords=audio;player;waveform;sample;browser;metadata;
+StartupNotify=true
+StartupWMClass=somium
+MimeType=audio/mpeg;audio/flac;audio/x-wav;audio/x-wavpack;audio/x-tta;audio/ogg;audio/opus;audio/x-opus+ogg;audio/mp4;audio/x-m4a;audio/aac;audio/x-ms-wma;audio/x-ape;audio/x-aiff;audio/midi;audio/x-midi;audio/x-dsf;audio/x-dff;audio/x-mod;audio/x-xm;audio/x-it;audio/x-s3m;audio/x-rex;video/mp4;video/x-matroska;video/webm;

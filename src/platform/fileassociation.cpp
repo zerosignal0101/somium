@@ -47,6 +47,17 @@ constexpr AudioType kAudioTypes[] = {
     {"midi", "MIDI file", SOMIUM_ICON_MIDI},
     {"dsf", "DSD audio file", SOMIUM_ICON_DSD},
     {"dff", "DSD audio file", SOMIUM_ICON_DSD},
+    {"wv", "WavPack audio file", SOMIUM_ICON_AUDIO},
+    {"tta", "True Audio file", SOMIUM_ICON_AUDIO},
+    {"mod", "Tracker module", SOMIUM_ICON_MODULE},
+    {"xm", "Tracker module", SOMIUM_ICON_MODULE},
+    {"it", "Tracker module", SOMIUM_ICON_MODULE},
+    {"s3m", "Tracker module", SOMIUM_ICON_MODULE},
+    {"mp4", "MPEG-4 video", SOMIUM_ICON_VIDEO},
+    {"mkv", "Matroska video", SOMIUM_ICON_VIDEO},
+    {"webm", "WebM video", SOMIUM_ICON_VIDEO},
+    {"rex", "ReCycle loop file", SOMIUM_ICON_AUDIO},
+    {"rx2", "ReCycle loop file", SOMIUM_ICON_AUDIO},
 };
 
 const wchar_t *wide(const QString &value)

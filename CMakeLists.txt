@@ -11,7 +11,7 @@ if(WIN32)
 endif()
 
 find_package(Threads REQUIRED)
-find_package(Qt6 6.8 REQUIRED COMPONENTS Concurrent Multimedia Network Sql Widgets)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Concurrent Multimedia Network Sql Widgets LinguistTools)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     find_package(Qt6 6.8 REQUIRED COMPONENTS DBus)
     find_package(ALSA REQUIRED)
@@ -65,10 +65,13 @@ target_link_libraries(somium_audio_core PUBLIC Qt6::Core PRIVATE somium_ebur128 
 
 qt_add_executable(somium WIN32
     src/app/main.cpp
+    src/app/localization.cpp
+    src/app/log.cpp
     src/app/trace.cpp
     src/library/directory.cpp
     src/library/batchqueue.cpp
     src/platform/autostart.cpp
+    src/platform/appearance.cpp
     src/platform/clipdrops.cpp
     src/platform/fileassociation.cpp
     src/platform/filemanager.cpp
@@ -77,11 +80,13 @@ qt_add_executable(somium WIN32
     src/platform/libraryvolumes.cpp
     src/platform/midiinput.cpp
     src/search/query.cpp
+    src/search/pinyin.cpp
     src/search/libraryindex.cpp
     src/search/searchfields.cpp
     src/storage/profile.cpp
     src/storage/usertags.cpp
     src/ui/aboutdialog.cpp
+    src/ui/diagnosticsdialog.cpp
     src/ui/activitystatus.cpp
     src/ui/batchdock.cpp
     src/ui/channelmeter.cpp
@@ -114,6 +119,17 @@ target_include_directories(somium PRIVATE src)
 target_compile_features(somium PRIVATE cxx_std_20)
 set_target_properties(somium PROPERTIES CXX_EXTENSIONS OFF)
 target_link_libraries(somium PRIVATE somium_audio_core Qt6::Concurrent Qt6::Network Qt6::Sql Qt6::Widgets harfbuzz::harfbuzz)
+
+# Interface translations. lupdate keeps the catalogues in step with the tr()
+# calls, lrelease compiles them, and the .qm files are embedded under :/i18n
+# where app/localization installs the one the profile asks for. The catalogues
+# are deliberately partial: an untranslated message falls back to the English
+# source instead of blocking a release.
+qt_add_translations(somium
+    TS_FILES translations/somium_zh_CN.ts
+    RESOURCE_PREFIX "/i18n"
+    LUPDATE_OPTIONS -no-obsolete
+)
 # The About window reports the build it belongs to. The version comes from the
 # project() call and the configuration from the generator, so a release only
 # has to move one number.
@@ -140,14 +156,19 @@ if(WIN32)
         fileicons/aiff.ico
         fileicons/midi.ico
         fileicons/dsd.ico
+        fileicons/module.ico
+        fileicons/video.ico
     )
     set(SOMIUM_ICON_FILES "")
     foreach(icon IN LISTS SOMIUM_ICON_NAMES)
         list(APPEND SOMIUM_ICON_FILES "${CMAKE_CURRENT_SOURCE_DIR}/assets/${icon}")
     endforeach()
+    # VERSIONINFO and the manifest read the version from a generated header so
+    # the resource cannot drift from project(Somium VERSION ...).
+    configure_file(cmake/SomiumVersion.h.in "${CMAKE_CURRENT_BINARY_DIR}/SomiumVersion.h" @ONLY)
     set_source_files_properties(assets/somium.rc PROPERTIES
-        COMPILE_FLAGS "-I\"${CMAKE_CURRENT_SOURCE_DIR}\""
-        OBJECT_DEPENDS "${SOMIUM_ICON_FILES}")
+        COMPILE_FLAGS "-I\"${CMAKE_CURRENT_SOURCE_DIR}\" -I\"${CMAKE_CURRENT_BINARY_DIR}\""
+        OBJECT_DEPENDS "${SOMIUM_ICON_FILES};${CMAKE_CURRENT_SOURCE_DIR}/assets/somium.manifest;${CMAKE_CURRENT_BINARY_DIR}/SomiumVersion.h")
     target_sources(somium PRIVATE assets/somium.rc)
     target_link_libraries(somium PRIVATE user32 shell32 ole32 winmm ${SOMIUM_VOLUME_LIBS})
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
@@ -294,7 +315,7 @@ if(BUILD_TESTING)
     set_target_properties(somium_clipdrops_test PROPERTIES CXX_EXTENSIONS OFF)
     target_link_libraries(somium_clipdrops_test PRIVATE Qt6::Core)
 
-    add_executable(somium_preferences_test tests/preferences.cpp src/ui/shortcutconflicts.cpp)
+    add_executable(somium_preferences_test tests/preferences.cpp src/platform/libraryvolumes.cpp src/storage/profile.cpp src/ui/shortcutconflicts.cpp)
     target_include_directories(somium_preferences_test PRIVATE src)
     target_compile_features(somium_preferences_test PRIVATE cxx_std_20)
     set_target_properties(somium_preferences_test PROPERTIES CXX_EXTENSIONS OFF)
@@ -305,6 +326,10 @@ if(BUILD_TESTING)
     target_compile_features(somium_theme_test PRIVATE cxx_std_20)
     set_target_properties(somium_theme_test PROPERTIES CXX_EXTENSIONS OFF)
     target_link_libraries(somium_theme_test PRIVATE Qt6::Gui)
+
+    add_executable(somium_i18n_test tests/translations.cpp)
+    set_target_properties(somium_i18n_test PROPERTIES CXX_EXTENSIONS OFF)
+    target_link_libraries(somium_i18n_test PRIVATE Qt6::Core)
 
     add_executable(somium_metadata_test tests/metadata.cpp)
     set_target_properties(somium_metadata_test PROPERTIES CXX_EXTENSIONS OFF)
@@ -332,18 +357,19 @@ if(BUILD_TESTING)
     endif()
 
     add_executable(somium_search_test tests/search.cpp src/library/directory.cpp src/platform/libraryvolumes.cpp src/search/libraryindex.cpp
-        src/search/query.cpp src/search/searchfields.cpp src/storage/usertags.cpp src/ui/filefiltermodel.cpp
+        src/search/query.cpp src/search/pinyin.cpp src/search/searchfields.cpp src/storage/usertags.cpp src/ui/filefiltermodel.cpp
         src/ui/filemodel.cpp)
     set_target_properties(somium_search_test PROPERTIES CXX_EXTENSIONS OFF)
     target_link_libraries(somium_search_test PRIVATE somium_audio_core Qt6::Gui Qt6::Sql ${SOMIUM_VOLUME_LIBS})
     add_dependencies(somium_search_test somium_media)
 
     add_executable(somium_batch_test tests/batch.cpp src/library/batchqueue.cpp src/library/directory.cpp
-        src/platform/libraryvolumes.cpp src/search/query.cpp src/storage/profile.cpp src/storage/usertags.cpp)
+        src/platform/libraryvolumes.cpp src/search/query.cpp src/search/pinyin.cpp src/storage/profile.cpp src/storage/usertags.cpp)
     set_target_properties(somium_batch_test PROPERTIES CXX_EXTENSIONS OFF)
     target_link_libraries(somium_batch_test PRIVATE somium_audio_core Qt6::Sql ${SOMIUM_VOLUME_LIBS})
     add_dependencies(somium_batch_test somium_media)
 
+    add_test(NAME app.i18n COMMAND somium_i18n_test $<TARGET_FILE_DIR:somium>/somium_zh_CN.qm)
     add_test(NAME app.bootstrap COMMAND somium --smoke-test)
     add_test(NAME app.lifecycle COMMAND somium_lifecycle_test $<TARGET_FILE:somium>)
     add_test(NAME app.typography COMMAND somium_typography_test "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/locale-font.b64")
@@ -357,7 +383,7 @@ if(BUILD_TESTING)
     add_test(NAME app.usertags COMMAND somium_usertags_test)
     add_test(NAME app.clipdrops COMMAND somium_clipdrops_test)
     add_test(NAME app.batch COMMAND somium_batch_test)
-    set_tests_properties(app.bootstrap app.lifecycle app.typography app.preferences app.theme app.metadata app.audio
+    set_tests_properties(app.i18n app.bootstrap app.lifecycle app.typography app.preferences app.theme app.metadata app.audio
         app.media.ape_tracker app.search app.usertags app.clipdrops app.batch PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
         ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
@@ -401,5 +427,40 @@ if(MSVC)
         target_compile_options(somium_metadata_test PRIVATE /utf-8)
         target_compile_options(somium_audio_test PRIVATE /utf-8)
         target_compile_options(somium_search_test PRIVATE /utf-8)
+        target_compile_options(somium_i18n_test PRIVATE /utf-8)
     endif()
+endif()
+
+include(GNUInstallDirs)
+install(TARGETS somium RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+
+# The audio, media and MIDI modules are loaded by absolute path from beside the
+# executable (decoder.cpp, devices.cpp), so they install next to it rather than
+# into the system library directory.
+set(SOMIUM_RUNTIME_MODULES
+    somium_audio somium_media somium_midi
+    somium_alsa somium_pipewire somium_jack
+    somium_wasapi somium_directsound somium_asio)
+foreach(module IN LISTS SOMIUM_RUNTIME_MODULES)
+    if(TARGET ${module})
+        install(TARGETS ${module}
+            RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
+            LIBRARY DESTINATION "${CMAKE_INSTALL_BINDIR}")
+    endif()
+endforeach()
+
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    install(FILES assets/somium.desktop
+        DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
+    install(FILES assets/somium-icon.svg
+        DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps"
+        RENAME somium.svg)
+    install(FILES assets/somium-mime.xml
+        DESTINATION "${CMAKE_INSTALL_DATADIR}/mime/packages"
+        RENAME somium.xml)
+    # Without these the desktop file and the .wv/.tta/.rex globs only appear
+    # after the next logout. Failures are not fatal: a DESTDIR staging root
+    # usually has no caches to update, and the packager's scriptlet runs them.
+    install(CODE "execute_process(COMMAND update-mime-database \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_DATADIR}/mime\" OUTPUT_QUIET ERROR_QUIET)")
+    install(CODE "execute_process(COMMAND update-desktop-database \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_DATADIR}/applications\" OUTPUT_QUIET ERROR_QUIET)")
 endif()

@@ -1,5 +1,7 @@
 #include "ui/mainwindow.h"
 
+#include "app/localization.h"
+#include "ui/diagnosticsdialog.h"
 #include "app/trace.h"
 #include "audio/decoder.h"
 #include "audio/midifile.h"
@@ -8,6 +10,7 @@
 #include "metadata/filemetadata.h"
 #include "metadata/tagencoding.h"
 #include "platform/autostart.h"
+#include "platform/appearance.h"
 #include "platform/midiinput.h"
 #include "platform/filemanager.h"
 #include "search/searchfields.h"
@@ -64,6 +67,7 @@
 #include <QFormLayout>
 #include <QFrame>
 #include <QGridLayout>
+#include <QGuiApplication>
 #include <QHash>
 #include <QHeaderView>
 #include <QInputDialog>
@@ -93,7 +97,10 @@
 #include <QStackedWidget>
 #include <QStandardPaths>
 #include <QStatusBar>
+#include <QSysInfo>
 #include <QStyle>
+#include <QTextStream>
+#include <QStyleHints>
 #include <QSystemTrayIcon>
 #include <QTableView>
 #include <QTableWidget>
@@ -1229,6 +1236,15 @@ MainWindow::MainWindow(const Profile &profile, Session session, Preferences pref
     applyTheme();
     if (preferences_.borderlessWindow)
         setBorderlessWindow(true);
+    applyMotion();
+    if (auto *hints = QGuiApplication::styleHints()) {
+        // A desktop that flips between light and dark while Somium runs should
+        // not need a restart to be followed.
+        connect(hints, &QStyleHints::colorSchemeChanged, this, [this] {
+            if (preferences_.themeId == QStringLiteral("system"))
+                applyTheme();
+        });
+    }
     connect(files_, &QAbstractItemModel::modelReset, this, [this] {
         searchMetadata_.cancel();
         searchMetadata_.setFuture({});
@@ -2571,6 +2587,8 @@ void MainWindow::buildUi()
     helpMenu->addAction(tr("Search Syntax…"), this, [this] { showHelp(HelpDialog::Page::Search); });
     helpMenu->addAction(tr("What the Marks Mean…"), this, [this] { showHelp(HelpDialog::Page::Marks); });
     helpMenu->addSeparator();
+    helpMenu->addAction(tr("Diagnostics…"), this, [this] { showDiagnostics(); });
+    helpMenu->addSeparator();
     helpMenu->addAction(tr("About Somium"), this, [this] { showAbout(); });
     connect(selectionMenu, &QMenu::aboutToShow, this, [=, this] {
         const bool hasRange = waveform_->selection().valid();
@@ -2990,11 +3008,21 @@ void MainWindow::buildTransport(QVBoxLayout *layout, QWidget *content)
         position_ = position;
         if (clipped && isVisible())
             setClippedState(true);
+        // The transport redraws the playhead; at the decoder's tick rate that
+        // is a 50 Hz animation. Reduced motion keeps the clock but moves the
+        // playhead ten times a second, which reads as a jump, not a glide.
+        if (motionReduced(preferences_.motion) && progressClock_.isValid() && progressClock_.elapsed() < 100)
+            return;
+        progressClock_.restart();
         updateTransport();
     });
     connect(playback_, &Playback::channelPeaks, this, [this](quint64 request, const QList<float> &peaks) {
-        if (request == playback_->request())
-            channelMeter_->setLevels(peaks);
+        if (request != playback_->request())
+            return;
+        if (motionReduced(preferences_.motion) && meterClock_.isValid() && meterClock_.elapsed() < 100)
+            return;
+        meterClock_.restart();
+        channelMeter_->setLevels(peaks);
     });
     connect(playback_, &Playback::spectrumChanged, this, [this](quint64 request, const SpectrumFrame &spectrum) {
         if (request == playback_->request() && visualization_->currentWidget() == spectrum_ && isVisible() && !isMinimized())
@@ -4570,7 +4598,21 @@ void MainWindow::applyCanvasHeight()
 void MainWindow::applyTheme()
 {
     QString error;
-    auto theme = loadTheme(profile_.themeDirectory(), preferences_.themeId, error);
+    ThemePack theme;
+    if (preferences_.themeId == QStringLiteral("system")) {
+        // Follow System Colors resolves through the desktop every time, so the
+        // menu entry does not have to be re-picked after a scheme change.
+        const auto &appearance = systemAppearance();
+        const bool dark = appearance.colorScheme == Qt::ColorScheme::Dark;
+        if (appearance.highContrast) {
+            theme = highContrastTheme(dark);
+        } else {
+            theme = loadTheme(profile_.themeDirectory(),
+                              dark ? QStringLiteral("dark") : QStringLiteral("light"), error);
+        }
+    } else {
+        theme = loadTheme(profile_.themeDirectory(), preferences_.themeId, error);
+    }
     if (theme.name.isEmpty())
         theme = loadTheme(profile_.themeDirectory(), QStringLiteral("dark"), error);
     theme_ = std::move(theme);
@@ -4619,6 +4661,16 @@ void MainWindow::applyTheme()
     // typography back on top once the whole tree has seen the new sheet.
     if (batch_)
         applyFonts();
+}
+
+void MainWindow::applyMotion()
+{
+    // Only the two continuous animations the canvas and the meter own are
+    // governed here. The desktop effects are already off for every profile;
+    // turning them back on for "Full" would not restore anything inside the
+    // window, so the setting does not pretend to.
+    if (channelMeter_)
+        channelMeter_->setMotionReduced(motionReduced(preferences_.motion));
 }
 
 void MainWindow::setFolderSidebarVisible(bool visible)
@@ -4729,6 +4781,12 @@ void MainWindow::showThemeMenu(QMenu &menu)
         if (!profile_.savePreferences(preferences_))
             showStatusError(tr("Could not save the selected theme."));
     };
+    auto *system = menu.addAction(tr("Follow System Colors"), this,
+        [activate] { activate(QStringLiteral("system")); });
+    system->setCheckable(true);
+    system->setChecked(preferences_.themeId == QStringLiteral("system"));
+    system->setToolTip(tr("Use the desktop's light or dark direction, and its high-contrast preference"));
+    menu.addSeparator();
     for (const auto &id : availableThemes(directory)) {
         QString error;
         const auto theme = loadTheme(directory, id, error);
@@ -4811,6 +4869,16 @@ bool MainWindow::applyPreferences(const Preferences &candidate)
     for (qsizetype index = 0; index < shortcutBindings_.size(); ++index)
         shortcutActions_.at(index)->setShortcuts(shortcutKeys(shortcutBindings_.at(index), preferences_.shortcuts));
     applyTypography();
+    if (preferences_.motion != previous.motion)
+        applyMotion();
+    if (preferences_.themeId != previous.themeId)
+        applyTheme();
+    if (preferences_.language != previous.language) {
+        installTranslator(*qApp, preferences_.language);
+        // The menus and docks were built with the previous catalogue and are
+        // not rebuilt in place, so say plainly what is and is not relabelled.
+        statusBar()->showMessage(tr("Interface language saved. Restart Somium to relabel the main window."), 6000);
+    }
     updateMetadata();
     if (changedEncoding && (openingFiles_ || preferences_.folderScanMode != FolderScanMode::Cache)) {
         searchMetadata_.cancel();
@@ -5724,6 +5792,102 @@ void MainWindow::showAbout()
     about_->show();
     about_->raise();
     about_->activateWindow();
+}
+
+void MainWindow::showDiagnostics()
+{
+    if (!diagnostics_) {
+        diagnostics_ = new DiagnosticsDialog(
+            [this] { return diagnosticsReport(); },
+            [this] { resetLibraryIndex(); },
+            [this] { clearCaches(); }, profile_.identity(), this);
+        diagnostics_->setAttribute(Qt::WA_DeleteOnClose);
+    }
+    diagnostics_->show();
+    diagnostics_->raise();
+    diagnostics_->activateWindow();
+}
+
+QString MainWindow::diagnosticsReport() const
+{
+    QString text;
+    QTextStream out(&text);
+    const auto &appearance = systemAppearance();
+    out << "Somium " << QCoreApplication::applicationVersion();
+#ifdef SOMIUM_BUILD_TYPE
+    out << " (" << SOMIUM_BUILD_TYPE << ")";
+#endif
+    out << '\n';
+    out << "Qt " << qVersion() << " · " << QSysInfo::prettyProductName() << " ("
+        << QSysInfo::currentCpuArchitecture() << ") · " << QGuiApplication::platformName() << '\n';
+    out << "Interface " << interfaceLocale() << " · profile language " << preferences_.language << '\n';
+    out << "Theme " << preferences_.themeId << " · desktop scheme "
+        << (appearance.colorScheme == Qt::ColorScheme::Dark ? "dark"
+            : appearance.colorScheme == Qt::ColorScheme::Light ? "light" : "unknown")
+        << " · high contrast " << (appearance.highContrast ? "on" : "off") << " · motion "
+        << (motionReduced(preferences_.motion) ? "reduced" : "full") << '\n';
+    out << "Settings " << profile_.identity() << '\n';
+    out << "Cache " << profile_.cacheDirectory() << '\n';
+    const QFileInfo index(profile_.libraryIndex());
+    out << "Library index " << (index.exists() ? QString::number(index.size() / 1024.0, 'f', 1) + " KiB"
+                                             : QStringLiteral("not built"))
+        << " · " << preferences_.indexRoots.size() << " root(s) · global "
+        << (globalMode_ ? "on" : "off") << '\n';
+    out << "Folder " << session_.directory << " · " << filtered_->rowCount() << " row(s)";
+    if (!search_->text().trimmed().isEmpty())
+        out << " · filter " << search_->text().trimmed();
+    out << '\n';
+    return text;
+}
+
+void MainWindow::resetLibraryIndex()
+{
+    const auto answer = QMessageBox::warning(this, tr("Reset Library Index"),
+        tr("Delete the search index and rebuild it from the index folders? Metadata cached for folders that are "
+           "offline will be lost."),
+        QMessageBox::Reset | QMessageBox::Cancel, QMessageBox::Cancel);
+    if (answer != QMessageBox::Reset)
+        return;
+    indexState_.cancel();
+    if (!indexState_.isFinished())
+        indexState_.waitForFinished();
+    QStringList failed;
+    for (const auto &path : {profile_.libraryIndex(), profile_.libraryIndex() + QStringLiteral("-wal"),
+                             profile_.libraryIndex() + QStringLiteral("-shm")}) {
+        if (QFileInfo::exists(path) && !QFile::remove(path))
+            failed.append(QFileInfo(path).fileName());
+    }
+    if (!failed.isEmpty()) {
+        showStatusError(tr("Could not delete %1. Close other Somium windows and try again.")
+                            .arg(failed.join(QStringLiteral(", "))));
+        return;
+    }
+    rebuildIndex();
+    statusBar()->showMessage(tr("Library index reset. Rebuilding in the background."), 6000);
+}
+
+void MainWindow::clearCaches()
+{
+    const auto answer = QMessageBox::warning(this, tr("Clear Caches"),
+        tr("Delete the waveform and folder-listing caches? They are rebuilt as you browse; the index, tags and "
+           "preferences are kept."),
+        QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel);
+    if (answer != QMessageBox::Yes)
+        return;
+    QStringList failed;
+    QDir waveforms(profile_.waveformCache());
+    if (waveforms.exists() && !waveforms.removeRecursively())
+        failed.append(QFileInfo(profile_.waveformCache()).fileName());
+    for (const auto &path : {profile_.folderCache(), profile_.folderCache() + QStringLiteral("-wal"),
+                             profile_.folderCache() + QStringLiteral("-shm")}) {
+        if (QFileInfo::exists(path) && !QFile::remove(path))
+            failed.append(QFileInfo(path).fileName());
+    }
+    if (!failed.isEmpty()) {
+        showStatusError(tr("Could not delete %1.").arg(failed.join(QStringLiteral(", "))));
+        return;
+    }
+    statusBar()->showMessage(tr("Caches cleared."), 4000);
 }
 
 void MainWindow::updateScanModeTooltip()

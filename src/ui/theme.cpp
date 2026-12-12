@@ -423,6 +423,59 @@ QColor legibleFill(const QColor &fill, QColor *ink, double minimum)
     return tuned;
 }
 
+ThemePack highContrastTheme(bool dark)
+{
+    ThemeTokens tokens;
+    tokens.dark = dark;
+    const auto ink = dark ? QColor(0xFF, 0xFF, 0xFF) : QColor(0x00, 0x00, 0x00);
+    const auto shade = dark ? QColor(0x1C, 0x1C, 0x1C) : QColor(0xE8, 0xE8, 0xE8);
+    tokens.bgCanvas = dark ? QColor(0x00, 0x00, 0x00) : QColor(0xFF, 0xFF, 0xFF);
+    tokens.bgPrimary = tokens.bgCanvas;
+    tokens.bgSecondary = tokens.bgCanvas;
+    // Panels are separated by their full-strength outline, not by a tone, so
+    // the shading below stays light enough to keep the ink above 12:1.
+    tokens.bgElevated = shade;
+    tokens.bgFloating = dark ? QColor(0x24, 0x24, 0x24) : QColor(0xFF, 0xFF, 0xFF);
+    tokens.borderSubtle = ink;
+    tokens.borderStrong = ink;
+    tokens.borderFloating = ink;
+    tokens.borderControl = ink;
+    tokens.textPrimary = ink;
+    tokens.textSecondary = ink;
+    tokens.textMuted = ink;
+    tokens.textDimmed = dark ? QColor(0xC8, 0xC8, 0xC8) : QColor(0x4A, 0x4A, 0x4A);
+    // Yellow on black is the classic high-contrast pairing; the light sheet
+    // keeps navy so white ink still clears 7:1 on the selection fill.
+    tokens.accentPrimary = dark ? QColor(0xFF, 0xD7, 0x00) : QColor(0x00, 0x00, 0xC8);
+    tokens.accentAudio = dark ? QColor(0x00, 0xE5, 0xA8) : QColor(0x00, 0x60, 0x40);
+    tokens.rowHover = shade;
+    tokens.rowSelected = tokens.accentPrimary;
+    tokens.rowPlaying = dark ? QColor(0x00, 0x3A, 0x2E) : QColor(0xD8, 0xFF, 0xF0);
+    tokens.formatLossless = dark ? QColor(0x00, 0xE5, 0xA8) : QColor(0x00, 0x6B, 0x47);
+    tokens.formatLossy = dark ? QColor(0xFF, 0xB0, 0x00) : QColor(0x8A, 0x5A, 0x00);
+    tokens.formatMidi = dark ? QColor(0xFF, 0x8A, 0xD8) : QColor(0xA3, 0x16, 0x7A);
+    tokens.formatVideo = dark ? QColor(0x8F, 0xB8, 0xFF) : QColor(0x12, 0x40, 0x8F);
+    tokens.formatSpecial = ink;
+    tokens.wavePeak = ink;
+    tokens.waveRms = dark ? QColor(0xFF, 0xD7, 0x00) : QColor(0x00, 0x00, 0xC8);
+    tokens.waveGrid = QColor(0x80, 0x80, 0x80);
+    tokens.wavePlayhead = dark ? QColor(0xFF, 0x7A, 0x1A) : QColor(0xB3, 0x26, 0x1E);
+    tokens.wavePlayedFill = withAlpha(ink, dark ? 30 : 24);
+    tokens.waveSelectionFill = withAlpha(tokens.accentPrimary, 70);
+    tokens.waveSelectionEdge = tokens.accentPrimary;
+    tokens.waveDragHandle = tokens.accentPrimary;
+    tokens.waveMarker = dark ? QColor(0xFF, 0xD7, 0x00) : QColor(0x8A, 0x5A, 0x00);
+    tokens.waveSlice = dark ? QColor(0xFF, 0x9E, 0x64) : QColor(0xA2, 0x3E, 0x00);
+    tokens.meterLow = dark ? QColor(0x00, 0xE6, 0x76) : QColor(0x00, 0x70, 0x3C);
+    tokens.meterMid = dark ? QColor(0xFF, 0xD7, 0x00) : QColor(0x7A, 0x4F, 0x00);
+    tokens.meterHigh = dark ? QColor(0xFF, 0x91, 0x00) : QColor(0xA2, 0x3E, 0x00);
+    tokens.meterClip = dark ? QColor(0xFF, 0x52, 0x52) : QColor(0xB3, 0x26, 0x1E);
+    tokens.syntaxPrefix = dark ? QColor(0x7F, 0xD4, 0xFF) : QColor(0x00, 0x33, 0xB3);
+    tokens.syntaxOperator = dark ? QColor(0xFF, 0xD7, 0x00) : QColor(0x8A, 0x1F, 0x00);
+    const auto selectionInk = dark ? QColor(0x00, 0x00, 0x00) : QColor(0xFF, 0xFF, 0xFF);
+    return {tr("System High Contrast"), makePaletteFromTokens(tokens, selectionInk), tokens};
+}
+
 QStringList availableThemes(const QString &directory)
 {
     QStringList ids{u"light"_s, u"dark"_s};
