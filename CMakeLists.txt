@@ -477,7 +477,11 @@ if(MSVC)
 endif()
 
 include(GNUInstallDirs)
-install(TARGETS somium RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+# Everything Somium ships belongs to the Runtime component so packagers can run
+# `cmake --install --component Runtime` and get only the application. Without
+# the filter the install rules of FetchContent-built dependencies (harfbuzz)
+# would dump their headers, static libraries and CMake packages as well.
+install(TARGETS somium RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}" COMPONENT Runtime)
 
 # The audio, media and MIDI modules are loaded by absolute path from beside the
 # executable (decoder.cpp, devices.cpp), so they install next to it rather than
@@ -490,22 +494,26 @@ foreach(module IN LISTS SOMIUM_RUNTIME_MODULES)
     if(TARGET ${module})
         install(TARGETS ${module}
             RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
-            LIBRARY DESTINATION "${CMAKE_INSTALL_BINDIR}")
+            LIBRARY DESTINATION "${CMAKE_INSTALL_BINDIR}"
+            COMPONENT Runtime)
     endif()
 endforeach()
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     install(FILES assets/somium.desktop
-        DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
+        DESTINATION "${CMAKE_INSTALL_DATADIR}/applications"
+        COMPONENT Runtime)
     install(FILES assets/somium-icon.svg
         DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps"
-        RENAME somium.svg)
+        RENAME somium.svg
+        COMPONENT Runtime)
     install(FILES assets/somium-mime.xml
         DESTINATION "${CMAKE_INSTALL_DATADIR}/mime/packages"
-        RENAME somium.xml)
+        RENAME somium.xml
+        COMPONENT Runtime)
     # Without these the desktop file and the .wv/.tta/.rex globs only appear
     # after the next logout. Failures are not fatal: a DESTDIR staging root
     # usually has no caches to update, and the packager's scriptlet runs them.
-    install(CODE "execute_process(COMMAND update-mime-database \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_DATADIR}/mime\" OUTPUT_QUIET ERROR_QUIET)")
-    install(CODE "execute_process(COMMAND update-desktop-database \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_DATADIR}/applications\" OUTPUT_QUIET ERROR_QUIET)")
+    install(CODE "execute_process(COMMAND update-mime-database \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_DATADIR}/mime\" OUTPUT_QUIET ERROR_QUIET)" COMPONENT Runtime)
+    install(CODE "execute_process(COMMAND update-desktop-database \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_DATADIR}/applications\" OUTPUT_QUIET ERROR_QUIET)" COMPONENT Runtime)
 endif()

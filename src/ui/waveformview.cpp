@@ -436,7 +436,9 @@ QRectF WaveformView::navigatorPlot() const
     const auto band = navigatorHeight();
     if (band <= 0)
         return {};
-    return {6, height() - band + 3, qMax(1, width() - 12), qMax(1, band - 6)};
+    // Explicit constructor call: MSVC rejects the braced form here because the
+    // int arithmetic below would narrow to qreal.
+    return QRectF(6, height() - band + 3, qMax(1, width() - 12), qMax(1, band - 6));
 }
 
 // A rail pixel stands for a position in the file, not in the window. Mapping
