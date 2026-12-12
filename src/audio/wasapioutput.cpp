@@ -152,6 +152,47 @@ public:
 
     void setExclusive(bool exclusive) override { exclusive_ = exclusive; }
 
+    // The endpoint id is the Windows device interface path. Listing is a plain
+    // COM enumeration and opens no stream.
+    void setDevice(const QString &id) override { deviceId_ = id; }
+
+    static QList<AudioDevice> availableDevices()
+    {
+        QList<AudioDevice> devices;
+        const auto initialized = SUCCEEDED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED));
+        ComPtr<IMMDeviceEnumerator> enumerator;
+        if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_INPROC_SERVER,
+                                    IID_PPV_ARGS(enumerator.GetAddressOf())))) {
+            if (initialized)
+                CoUninitialize();
+            return devices;
+        }
+        QString defaultName;
+        ComPtr<IMMDevice> standard;
+        if (SUCCEEDED(enumerator->GetDefaultAudioEndpoint(eRender, eConsole, standard.GetAddressOf())))
+            defaultName = endpointName(standard.Get());
+        devices.append({QString{}, defaultName.isEmpty() ? text("Default render endpoint")
+                                                         : text("Default endpoint · %1").arg(defaultName)});
+        ComPtr<IMMDeviceCollection> collection;
+        if (SUCCEEDED(enumerator->EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, collection.GetAddressOf()))) {
+            UINT count = 0;
+            if (SUCCEEDED(collection->GetCount(&count))) {
+                for (UINT index = 0; index < count; ++index) {
+                    ComPtr<IMMDevice> endpoint;
+                    LPWSTR id = nullptr;
+                    if (FAILED(collection->Item(index, endpoint.GetAddressOf()))
+                        || FAILED(endpoint->GetId(&id)) || !id)
+                        continue;
+                    devices.append({QString::fromWCharArray(id), endpointName(endpoint.Get())});
+                    CoTaskMemFree(id);
+                }
+            }
+        }
+        if (initialized)
+            CoUninitialize();
+        return devices;
+    }
+
     int start(int sourceRate, int sourceChannels, quint32 directMask, QString &error) override
     {
         reset();
@@ -163,14 +204,21 @@ public:
         if (SUCCEEDED(result))
             result = CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_INPROC_SERVER,
                 IID_PPV_ARGS(enumerator_.GetAddressOf()));
-        if (SUCCEEDED(result))
+        if (SUCCEEDED(result) && !deviceId_.isEmpty()
+            && FAILED(enumerator_->GetDevice(reinterpret_cast<LPCWSTR>(deviceId_.utf16()), endpoint_.GetAddressOf()))) {
+            error = text("The selected WASAPI endpoint is unavailable. Choose another output device in Playback preferences.");
+            reset();
+            return 0;
+        }
+        if (SUCCEEDED(result) && !endpoint_.Get())
             result = enumerator_->GetDefaultAudioEndpoint(eRender, eConsole, endpoint_.GetAddressOf());
+        if (SUCCEEDED(result))
+            name_ = readEndpointName();
         if (SUCCEEDED(result))
             result = activate();
         if (FAILED(result))
             return openError(result, sourceRate, error);
 
-        name_ = readEndpointName();
         result = negotiate(sourceRate, sourceChannels, directMask);
         if (FAILED(result))
             return openError(result, sourceRate, error);
@@ -280,10 +328,12 @@ private:
                                    reinterpret_cast<void **>(client_.GetAddressOf()));
     }
 
-    QString readEndpointName() const
+    static QString endpointName(IMMDevice *endpoint)
     {
+        if (!endpoint)
+            return {};
         ComPtr<IPropertyStore> store;
-        if (SUCCEEDED(endpoint_->OpenPropertyStore(STGM_READ, store.GetAddressOf()))) {
+        if (SUCCEEDED(endpoint->OpenPropertyStore(STGM_READ, store.GetAddressOf()))) {
             PROPVARIANT value{};
             const auto status = store->GetValue(deviceFriendlyName, &value);
             const auto name = SUCCEEDED(status) && value.vt == VT_LPWSTR ? QString::fromWCharArray(value.pwszVal) : QString{};
@@ -291,7 +341,13 @@ private:
             if (!name.isEmpty())
                 return name;
         }
-        return text("Default render endpoint");
+        return {};
+    }
+
+    QString readEndpointName() const
+    {
+        const auto name = endpointName(endpoint_.Get());
+        return name.isEmpty() ? text("Default render endpoint") : name;
     }
 
     int openError(HRESULT result, int sourceRate, QString &error)
@@ -484,6 +540,7 @@ private:
     QTimer routeTimer_;
     std::function<void(bool)> routeChanged_;
     Format format_;
+    QString deviceId_;
     QString name_;
     int channels_ = 0;
     UINT32 bufferFrames_ = 0;
@@ -501,4 +558,9 @@ private:
 extern "C" Q_DECL_EXPORT somium::AudioOutput *somium_create_output()
 {
     return new somium::WasapiOutput;
+}
+
+extern "C" Q_DECL_EXPORT QList<somium::AudioDevice> somium_list_output_devices()
+{
+    return somium::WasapiOutput::availableDevices();
 }

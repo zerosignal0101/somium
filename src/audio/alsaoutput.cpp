@@ -1,6 +1,8 @@
 #include "audio/output.h"
 
 #include <QCoreApplication>
+#include <QSet>
+#include <QStringList>
 
 #include <alsa/asoundlib.h>
 
@@ -23,12 +25,98 @@ constexpr std::array<unsigned int, 18> waveSpeakers{
 
 QString text(const char *message) { return QCoreApplication::translate("AlsaOutput", message); }
 
+// Hint strings are owned by ALSA's device-name enumeration.
+QString takeHint(void *hint, const char *key)
+{
+    char *value = snd_device_name_get_hint(hint, key);
+    const auto result = value ? QString::fromLocal8Bit(value) : QString{};
+    std::free(value);
+    return result;
+}
+
+// Every playback PCM the cards expose, as hw:card,device. These are the names
+// that open hardware directly, so they lead the list.
+void appendHardware(QList<AudioDevice> &devices, QSet<QString> &seen)
+{
+    int card = -1;
+    while (snd_card_next(&card) == 0 && card >= 0) {
+        char *name = nullptr;
+        const auto cardName = snd_card_get_name(card, &name) == 0 && name ? QString::fromLocal8Bit(name) : QString{};
+        std::free(name);
+        const auto controlName = QByteArray("hw:") + QByteArray::number(card);
+        snd_ctl_t *control = nullptr;
+        if (snd_ctl_open(&control, controlName.constData(), 0) < 0)
+            continue;
+        int device = -1;
+        while (snd_ctl_pcm_next_device(control, &device) == 0 && device >= 0) {
+            snd_pcm_info_t *info;
+            snd_pcm_info_alloca(&info);
+            snd_pcm_info_set_device(info, device);
+            snd_pcm_info_set_subdevice(info, 0);
+            snd_pcm_info_set_stream(info, SND_PCM_STREAM_PLAYBACK);
+            if (snd_ctl_pcm_info(control, info) < 0)
+                continue;
+            const auto pcm = QStringLiteral("hw:%1,%2").arg(card).arg(device);
+            if (seen.contains(pcm))
+                continue;
+            seen.insert(pcm);
+            QStringList parts;
+            if (!cardName.isEmpty())
+                parts.append(cardName);
+            const auto deviceName = QString::fromLocal8Bit(snd_pcm_info_get_name(info));
+            if (!deviceName.isEmpty())
+                parts.append(deviceName);
+            devices.append({pcm, parts.isEmpty() ? pcm : pcm + QStringLiteral(" · ") + parts.join(QStringLiteral(" · "))});
+        }
+        snd_ctl_close(control);
+    }
+}
+
+// Named PCMs from the configuration: plugins such as default, pulse, pipewire
+// and jack, plus any custom names a user has defined.
+void appendHints(QList<AudioDevice> &devices, QSet<QString> &seen)
+{
+    void **hints = nullptr;
+    if (snd_device_name_hint(-1, "pcm", &hints) != 0 || !hints)
+        return;
+    for (void **hint = hints; *hint; ++hint) {
+        const auto name = takeHint(*hint, "NAME");
+        if (name.isEmpty() || name.contains(QChar::Null) || seen.contains(name)
+            || takeHint(*hint, "IOID") == QLatin1StringView("Input"))
+            continue;
+        seen.insert(name);
+        auto description = takeHint(*hint, "DESC");
+        description.replace(u'\n', u' ');
+        description.replace(u'\t', u' ');
+        description = description.simplified();
+        devices.append({name, description.isEmpty() ? name : name + QStringLiteral(" · ") + description});
+    }
+    snd_device_name_free_hint(hints);
+}
+
 class AlsaOutput final : public AudioOutput
 {
 public:
     ~AlsaOutput() override { reset(); }
 
     void setDevice(const QString &device) override { device_ = device; }
+
+    // Direct hardware PCMs come first because this backend opens hardware
+    // without rate, format or channel conversion, then every named PCM the
+    // configuration offers. The empty setting opens the first card, which is
+    // what the leading entry names.
+    static QList<AudioDevice> availableDevices()
+    {
+        QList<AudioDevice> devices;
+        QSet<QString> seen;
+        int card = -1;
+        const auto firstCard = snd_card_next(&card) == 0 && card >= 0 ? card : -1;
+        appendHardware(devices, seen);
+        appendHints(devices, seen);
+        devices.prepend({QString{}, firstCard >= 0 ? text("First hardware card · hw:%1").arg(firstCard)
+                                                   : text("First hardware card")});
+        return devices;
+    }
 
     int start(int sourceRate, int sourceChannels, quint32 directSpeakerMask, QString &error) override
     {
@@ -292,4 +380,9 @@ private:
 extern "C" Q_DECL_EXPORT somium::AudioOutput *somium_create_output()
 {
     return new somium::AlsaOutput;
+}
+
+extern "C" Q_DECL_EXPORT QList<somium::AudioDevice> somium_list_output_devices()
+{
+    return somium::AlsaOutput::availableDevices();
 }

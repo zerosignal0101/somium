@@ -1,13 +1,10 @@
 #include "ui/preferencesdialog.h"
 
+#include "audio/devices.h"
 #include "metadata/export.h"
 #include "platform/globalshortcut.h"
 #include "ui/metrics.h"
 #include "ui/typography.h"
-
-#ifdef SOMIUM_HAS_ASIO
-#include "audio/asiodrivers.h"
-#endif
 
 #include <QAbstractItemModel>
 #include <QApplication>
@@ -492,34 +489,51 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
     backend->addItem(QStringLiteral("Qt Multimedia"), static_cast<int>(AudioBackend::Qt));
     selectData(*backend, static_cast<int>(preferences.audioOutput.backend));
     playbackSettings->addRow(tr("Audio backend"), backend);
-#endif
-#ifdef SOMIUM_HAS_ASIO
-    auto *asioDriver = new QComboBox(playbackPage);
-    asioDriver->addItem(tr("First available driver"), QString{});
-    const auto registry = asioDriverRegistry();
-    for (const auto &driver : registry.childGroups())
-        asioDriver->addItem(asioDriverDescription(registry, driver), driver);
-    const auto &savedDriver = preferences.audioOutput.asioDriver;
-    if (!savedDriver.isEmpty() && asioDriver->findData(savedDriver) < 0)
-        asioDriver->addItem(tr("%1 (unavailable)").arg(savedDriver), savedDriver);
-    selectData(*asioDriver, savedDriver);
-    playbackSettings->addRow(tr("ASIO driver"), asioDriver);
-    const auto showAsioDriver = [playbackSettings, backend, asioDriver] {
-        playbackSettings->setRowVisible(asioDriver, backend->currentData().toInt() == static_cast<int>(AudioBackend::Asio));
+
+    // One row covers every backend: the module names its own devices, and its
+    // first entry is whatever an empty choice opens. Enumeration can open a
+    // client (PipeWire, JACK) and take a moment, so the list waits until the
+    // reader actually looks at this page and this backend.
+    auto *outputDevice = new QComboBox(playbackPage);
+    outputDevice->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    outputDevice->setMinimumContentsLength(28);
+    playbackSettings->addRow(tr("Output device"), outputDevice);
+    QHash<int, QList<AudioDevice>> deviceLists;
+    QSet<int> listedBackends;
+    const auto fillDevices = [&, outputDevice] {
+        const int chosen = backend->currentData().toInt();
+        const QSignalBlocker block(outputDevice);
+        outputDevice->clear();
+        outputDevice->setEditable(chosen == static_cast<int>(AudioBackend::Alsa));
+        outputDevice->setInsertPolicy(QComboBox::NoInsert);
+        if (!deviceLists.contains(chosen))
+            deviceLists.insert(chosen, listOutputDevices(static_cast<AudioBackend>(chosen)));
+        // A module that could not answer leaves the saved name alone.
+        if (!deviceLists.value(chosen).isEmpty())
+            listedBackends.insert(chosen);
+        const auto saved = preferences.audioOutput.device(static_cast<AudioBackend>(chosen));
+        for (const auto &device : deviceLists.value(chosen))
+            outputDevice->addItem(device.label, device.id);
+        if (!saved.isEmpty() && outputDevice->findData(saved) < 0)
+            outputDevice->addItem(tr("%1 (unavailable)").arg(saved), saved);
+        selectData(*outputDevice, saved);
+        if (outputDevice->currentIndex() < 0)
+            outputDevice->setCurrentIndex(0);
     };
-    QObject::connect(backend, &QComboBox::currentIndexChanged, playbackPage, showAsioDriver);
-    showAsioDriver();
-#endif
-#ifdef Q_OS_LINUX
-    auto *pcm = new QLineEdit(preferences.audioOutput.alsaPcm, playbackPage);
-    pcm->setPlaceholderText(tr("First ALSA hardware card"));
-    pcm->setMaxLength(512);
-    playbackSettings->addRow(tr("ALSA PCM"), pcm);
-    const auto showPcm = [playbackSettings, backend, pcm] {
-        playbackSettings->setRowVisible(pcm, backend->currentData().toInt() == static_cast<int>(AudioBackend::Alsa));
+    const auto showOutputDevice = [&, playbackSettings] {
+        const bool listed = backend->currentData().toInt() != static_cast<int>(AudioBackend::Automatic);
+        playbackSettings->setRowVisible(outputDevice, listed);
+        if (listed && !deviceLists.contains(backend->currentData().toInt()))
+            fillDevices();
     };
-    QObject::connect(backend, &QComboBox::currentIndexChanged, playbackPage, showPcm);
-    showPcm();
+    playbackSettings->setRowVisible(outputDevice, backend->currentData().toInt() != static_cast<int>(AudioBackend::Automatic));
+    QObject::connect(backend, &QComboBox::currentIndexChanged, playbackPage, showOutputDevice);
+    QObject::connect(tabs, &QTabWidget::currentChanged, playbackPage, [&](int index) {
+        if (tabs->widget(index) == playbackPage)
+            showOutputDevice();
+    });
+    if (page == PreferencesPage::Playback)
+        showOutputDevice();
 #endif
     auto *soundFont = new QLabel(playbackPage);
     soundFont->setTextFormat(Qt::PlainText);
@@ -863,13 +877,15 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
         Preferences next = preferences;
         next.pathAliases = std::move(aliases);
 #if defined(Q_OS_LINUX) || defined(Q_OS_WIN)
-        next.audioOutput.backend = static_cast<AudioBackend>(backend->currentData().toInt());
-#endif
-#ifdef Q_OS_LINUX
-        next.audioOutput.alsaPcm = pcm->text().trimmed();
-#endif
-#ifdef SOMIUM_HAS_ASIO
-        next.audioOutput.asioDriver = asioDriver->currentData().toString();
+        const auto chosenBackend = static_cast<AudioBackend>(backend->currentData().toInt());
+        next.audioOutput.backend = chosenBackend;
+        // Only a list the reader has seen says anything about the device; an
+        // unvisited row must not erase the saved choice.
+        if (listedBackends.contains(int(chosenBackend))) {
+            const auto typed = outputDevice->currentData().isValid() ? outputDevice->currentData().toString()
+                                                                     : outputDevice->currentText().trimmed();
+            next.audioOutput.setDevice(chosenBackend, typed);
+        }
 #endif
         if (recall->isEnabled())
             next.recallShortcut = recall->keySequence().toString(QKeySequence::PortableText);
@@ -1063,13 +1079,9 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
         folderEncoding->setCurrentIndex(0);
         globalEncoding->setCurrentIndex(globalEncoding->findData(static_cast<int>(defaults.tagEncoding)));
 #if defined(Q_OS_LINUX) || defined(Q_OS_WIN)
+        preferences.audioOutput = defaults.audioOutput;
         selectData(*backend, static_cast<int>(defaults.audioOutput.backend));
-#endif
-#ifdef Q_OS_LINUX
-        pcm->clear();
-#endif
-#ifdef SOMIUM_HAS_ASIO
-        selectData(*asioDriver, defaults.audioOutput.asioDriver);
+        showOutputDevice();
 #endif
         preferences.midiSoundFont.clear();
         showSoundFont();

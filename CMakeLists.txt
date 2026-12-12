@@ -29,6 +29,7 @@ add_library(somium_audio_core STATIC
     src/audio/acoustics.cpp
     src/audio/clip.cpp
     src/audio/decoder.cpp
+    src/audio/devices.cpp
     src/audio/loudness.cpp
     src/audio/midifile.cpp
     src/audio/monitor.cpp
@@ -344,7 +345,7 @@ if(BUILD_TESTING)
     if(TARGET somium_alsa)
         add_test(NAME app.audio.alsa COMMAND somium_audio_test --alsa-output)
         set_tests_properties(app.audio.alsa PROPERTIES
-            ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>;SOMIUM_AUDIO_BACKEND=unset:;SOMIUM_ALSA_PCM=unset:"
+            ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>;SOMIUM_AUDIO_BACKEND=unset:;SOMIUM_AUDIO_DEVICE=unset:"
             TIMEOUT 10
         )
     endif()

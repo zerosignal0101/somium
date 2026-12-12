@@ -21,7 +21,7 @@ This specification assigns behavior and verification to milestones M0–M4. The 
 | --- | --- | --- |
 | Window and native rendering | Per-Monitor DPI Awareness v2 | Wayland fractional scaling and X11 scaling |
 | IPC and tray | Per-user named pipe and native notification area | User-private Unix-domain socket and StatusNotifierItem/AppIndicator where available |
-| Audio | WASAPI shared first. Exclusive WASAPI and DirectSound compatibility in Player, ASIO in Pro. | PipeWire preferred, with PulseAudio and ALSA compatibility. Add qualified direct ALSA and JACK paths by the corresponding playback gates. |
+| Audio | WASAPI shared first. Exclusive WASAPI and DirectSound compatibility in Player, ASIO in Pro. Each backend offers its own output devices and remembers the choice per backend. | PipeWire preferred, with PulseAudio and ALSA compatibility. Add qualified direct ALSA and JACK paths by the corresponding playback gates. |
 | Monitoring and locate | `ReadDirectoryChangesW`, with optional USN acceleration. `SHOpenFolderAndSelectItems` for file selection. | `inotify`. `org.freedesktop.FileManager1.ShowItems`, with `xdg-open` for opening the containing folder when selection is unavailable. |
 | Pro extraction drag-out | OLE with file-drop or delayed-rendered payload | X11 XDND or Wayland data transfer with URI lists and temporary extracted files |
 | Storage and autostart | `%APPDATA%/Somium` for settings, `%LOCALAPPDATA%/Somium` for caches. Per-user startup item. | XDG config and cache directories, defaulting to `~/.config/somium` and `~/.cache/somium`. XDG Autostart. |

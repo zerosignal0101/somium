@@ -82,6 +82,28 @@ bool exerciseLifecycle(const QString &executable)
         || !writeFixture(recursive) || !writeFixture(unrelated))
         return false;
 
+    // A profile from before devices were selectable keeps one name per backend.
+    // Reading it must fold those names into the per-backend device map.
+    const auto legacyDir = root.filePath(QStringLiteral("legacy"));
+    if (!root.mkpath(QStringLiteral("legacy")))
+        return false;
+    QFile legacy(root.filePath(QStringLiteral("legacy/preferences.json")));
+    const auto legacyBody = QByteArray(R"({"version":1,"audio_backend":"asio",)"
+        R"("alsa_pcm":"hw:3,0","asio_driver":"ESI MAYA44"})");
+    if (!legacy.open(QIODevice::WriteOnly) || legacy.write(legacyBody) != legacyBody.size())
+        return false;
+    legacy.close();
+    {
+        const Profile old(legacyDir);
+        const auto migrated = old.loadPreferences().audioOutput;
+        if (migrated.device(AudioBackend::Alsa) != QStringLiteral("hw:3,0")
+            || migrated.device(AudioBackend::Asio) != QStringLiteral("ESI MAYA44")
+            || migrated.backend != AudioBackend::Asio) {
+            qCritical("Legacy audio settings did not migrate to the device map.");
+            return false;
+        }
+    }
+
     const Profile profile(profileDir);
     Session seed;
     seed.directory = sourceDir;
@@ -89,7 +111,10 @@ bool exerciseLifecycle(const QString &executable)
     seed.recursive = true;
     seed.cachedRows = {{tape, 7, 0}, {cachedOnly, 256, 0}, {recursive, 7, 0}};
     Preferences preferences{false, false};
-    preferences.audioOutput = {.backend = AudioBackend::Asio, .asioDriver = QStringLiteral("ASIO 测试")};
+    preferences.audioOutput = {.backend = AudioBackend::Asio,
+                               .devices = {{AudioBackend::Alsa, QStringLiteral("hw:1,0")},
+                                           {AudioBackend::Asio, QStringLiteral("ASIO 测试")},
+                                           {AudioBackend::PipeWire, QStringLiteral("sink-studio")}}};
     if (!profile.saveSession(seed) || !profile.savePreferences(preferences)
         || profile.loadPreferences().audioOutput != preferences.audioOutput)
         return false;

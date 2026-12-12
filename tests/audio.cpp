@@ -1,5 +1,6 @@
 #include "audio/clip.h"
 #include "audio/decoder.h"
+#include "audio/devices.h"
 #include "audio/midifile.h"
 #include "audio/peaks.h"
 #include "audio/playback.h"
@@ -16,6 +17,7 @@
 #include <QFileInfo>
 #include <QFuture>
 #include <QProcess>
+#include <QSet>
 #include <QTemporaryDir>
 #include <QTimer>
 #include <QtEndian>
@@ -1163,7 +1165,9 @@ bool exerciseAlsaOutput(const QDir &root)
         return false;
     configuration.close();
     qputenv("ALSA_CONFIG_PATH", QFile::encodeName(configuration.fileName()));
-    if (!exerciseTriggeredSlice(source, {AudioBackend::Alsa, QStringLiteral("somium_fixture")}, QStringLiteral("ALSA")))
+    if (!exerciseTriggeredSlice(source, {.backend = AudioBackend::Alsa,
+                                         .devices = {{AudioBackend::Alsa, QStringLiteral("somium_fixture")}}},
+                                QStringLiteral("ALSA")))
         return false;
 
     QFile output(capture);
@@ -1189,6 +1193,46 @@ bool exerciseWindowsOutput(const QDir &root, somium::AudioBackend backend, const
         && exerciseTriggeredSlice(source, {.backend = backend}, expectedBackend);
 }
 #endif
+
+// Prints what a backend module offers so the list can be checked against the
+// machine's own view. The module must open its default entry first, name it,
+// and give every other entry a stable id.
+bool exerciseOutputDevices(const QString &option)
+{
+    using namespace somium;
+    const auto backends = std::array{
+        std::tuple{"qt", AudioBackend::Qt},
+        std::tuple{"pipewire", AudioBackend::PipeWire},
+        std::tuple{"alsa", AudioBackend::Alsa},
+        std::tuple{"jack", AudioBackend::Jack},
+        std::tuple{"wasapi-shared", AudioBackend::WasapiShared},
+        std::tuple{"wasapi-exclusive", AudioBackend::WasapiExclusive},
+        std::tuple{"directsound", AudioBackend::DirectSound},
+        std::tuple{"asio", AudioBackend::Asio},
+    };
+    for (const auto &[name, backend] : backends) {
+        if (option != QLatin1StringView(name))
+            continue;
+        const auto devices = listOutputDevices(backend);
+        if (devices.isEmpty() || !devices.first().id.isEmpty() || devices.first().label.isEmpty()) {
+            qCritical("The %s module returned no default device entry.", name);
+            return false;
+        }
+        QSet<QString> ids;
+        for (const auto &device : devices) {
+            if (device.label.isEmpty() || ids.contains(device.id)
+                || (!device.id.isEmpty() && device.id.contains(QChar::Null))) {
+                qCritical("The %s device list is malformed.", name);
+                return false;
+            }
+            ids.insert(device.id);
+            qInfo().noquote() << QStringLiteral("%1\t%2").arg(device.id.isEmpty() ? QStringLiteral("(default)")
+                                                                                  : device.id, device.label);
+        }
+        return true;
+    }
+    return false;
+}
 
 bool exerciseLoudness()
 {
@@ -1826,6 +1870,15 @@ int main(int argc, char *argv[])
         return 1;
     }
 #endif
+    const int outputDevices = arguments.indexOf(QStringLiteral("--output-devices"));
+    if (outputDevices >= 0) {
+        if (outputDevices + 1 >= arguments.size()
+            || !exerciseOutputDevices(arguments.at(outputDevices + 1))) {
+            qCritical("Output device listing failed. Specify qt, pipewire, alsa, jack, wasapi-shared, wasapi-exclusive, directsound, or asio.");
+            return 1;
+        }
+        return 0;
+    }
     const int apeTracker = arguments.indexOf(QStringLiteral("--ape-tracker"));
     if (apeTracker >= 0) {
         if (!directory.isValid() || apeTracker + 1 >= arguments.size()

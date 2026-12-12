@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <optional>
 
 namespace somium {
 namespace {
@@ -154,6 +155,58 @@ template <typename Enum, std::size_t count>
 QString writeChoice(Enum value, const std::array<const char *, count> &names)
 {
     return QString::fromLatin1(names.at(static_cast<std::size_t>(value)));
+}
+
+std::optional<AudioBackend> readBackend(const QString &name)
+{
+    for (std::size_t index = 0; index < audioBackendNames.size(); ++index) {
+        if (name == QLatin1StringView(audioBackendNames[index]))
+            return static_cast<AudioBackend>(index);
+    }
+    return std::nullopt;
+}
+
+// Device names differ in kind between backends: an endpoint path, a node name,
+// a PCM name, a port name, or a driver key. The profile only bounds the text.
+constexpr qsizetype maxDeviceNameLength = 1024;
+
+AudioOutputSettings readAudioOutput(const QJsonObject &object)
+{
+    AudioOutputSettings result;
+    result.backend = readChoice(object.value(QStringLiteral("audio_backend")), audioBackendNames,
+                                AudioBackend::Automatic);
+    const auto devices = object.value(QStringLiteral("audio_devices")).toObject();
+    for (auto entry = devices.begin(); entry != devices.end(); ++entry) {
+        const auto backend = readBackend(entry.key());
+        const auto name = entry.value().toString();
+        if (!backend || *backend == AudioBackend::Automatic || name.size() > maxDeviceNameLength
+            || name.contains(QChar::Null))
+            continue;
+        result.setDevice(*backend, name);
+    }
+    // Older profiles kept one name per backend. Fold those into the shared map
+    // so an upgrade keeps the PCM or driver the reader had chosen.
+    if (result.device(AudioBackend::Alsa).isEmpty()) {
+        const auto pcm = object.value(QStringLiteral("alsa_pcm")).toString().trimmed();
+        if (pcm.size() <= 512 && !pcm.contains(QChar::Null))
+            result.setDevice(AudioBackend::Alsa, pcm);
+    }
+    if (result.device(AudioBackend::Asio).isEmpty()) {
+        const auto driver = object.value(QStringLiteral("asio_driver")).toString();
+        if (driver.size() <= 255 && !driver.contains(QChar::Null))
+            result.setDevice(AudioBackend::Asio, driver);
+    }
+    return result;
+}
+
+QJsonObject writeAudioDevices(const AudioOutputSettings &settings)
+{
+    QJsonObject devices;
+    for (auto entry = settings.devices.cbegin(); entry != settings.devices.cend(); ++entry) {
+        if (!entry.value().isEmpty() && entry.key() != AudioBackend::Automatic)
+            devices.insert(writeChoice(entry.key(), audioBackendNames), entry.value());
+    }
+    return devices;
 }
 
 } // namespace
@@ -303,14 +356,7 @@ Preferences Profile::loadPreferences() const
     preferences.doubleClickAuditions = object.value(QStringLiteral("double_click_auditions")).toBool();
     preferences.keepPlaybackPosition = object.value(QStringLiteral("keep_playback_position")).toBool();
     preferences.midiSoundFont = absolutePath(object.value(QStringLiteral("midi_soundfont")), aliases);
-    preferences.audioOutput.backend = readChoice(object.value(QStringLiteral("audio_backend")), audioBackendNames,
-                                                 AudioBackend::Automatic);
-    const auto pcm = object.value(QStringLiteral("alsa_pcm")).toString().trimmed();
-    if (pcm.size() <= 512 && !pcm.contains(QChar::Null))
-        preferences.audioOutput.alsaPcm = pcm;
-    const auto asioDriver = object.value(QStringLiteral("asio_driver")).toString();
-    if (asioDriver.size() <= 255 && !asioDriver.contains(QChar::Null))
-        preferences.audioOutput.asioDriver = asioDriver;
+    preferences.audioOutput = readAudioOutput(object);
     preferences.separateWaveformChannels = object.value(QStringLiteral("separate_waveform_channels")).toBool(true);
     preferences.foldersSidebarVisible = object.value(QStringLiteral("folders_sidebar_visible")).toBool(true);
     preferences.loudnessPanelVisible = object.value(QStringLiteral("loudness_panel_visible")).toBool(false);
@@ -511,8 +557,7 @@ bool Profile::savePreferences(const Preferences &preferences) const
         {QStringLiteral("keep_playback_position"), preferences.keepPlaybackPosition},
         {QStringLiteral("midi_soundfont"), preferences.midiSoundFont},
         {QStringLiteral("audio_backend"), writeChoice(preferences.audioOutput.backend, audioBackendNames)},
-        {QStringLiteral("alsa_pcm"), preferences.audioOutput.alsaPcm},
-        {QStringLiteral("asio_driver"), preferences.audioOutput.asioDriver},
+        {QStringLiteral("audio_devices"), writeAudioDevices(preferences.audioOutput)},
         {QStringLiteral("dim_nonmatches"), preferences.dimNonmatches},
         {QStringLiteral("metadata_export_headers"), preferences.metadataExportHeaders},
         {QStringLiteral("metadata_copy_format"), writeChoice(preferences.metadataCopyFormat, metadataFormatNames)},

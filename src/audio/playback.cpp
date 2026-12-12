@@ -1,6 +1,7 @@
 #include "audio/playback.h"
 
 #include "audio/decoder.h"
+#include "audio/devices.h"
 #include "audio/output.h"
 
 #include <QCoreApplication>
@@ -58,22 +59,6 @@ AudioBackend backendOverride(AudioBackend setting)
     Q_UNUSED(setting);
 #endif
     return AudioBackend::Automatic;
-}
-
-QString outputModule(AudioBackend backend)
-{
-    switch (backend) {
-    case AudioBackend::Alsa: return QStringLiteral("somium_alsa");
-    case AudioBackend::Jack: return QStringLiteral("somium_jack");
-    case AudioBackend::PipeWire: return QStringLiteral("somium_pipewire");
-    case AudioBackend::WasapiShared:
-    case AudioBackend::WasapiExclusive: return QStringLiteral("somium_wasapi");
-    case AudioBackend::DirectSound: return QStringLiteral("somium_directsound");
-    case AudioBackend::Asio: return QStringLiteral("somium_asio");
-    case AudioBackend::Automatic:
-    case AudioBackend::Qt: return QStringLiteral("somium_audio");
-    }
-    return {};
 }
 
 qint64 framesAt(qint64 milliseconds, const AudioStream &stream)
@@ -420,7 +405,7 @@ private:
         if (output_ && activeBackend_ == backend)
             return true;
         output_.reset();
-        const auto path = QDir(QCoreApplication::applicationDirPath()).filePath(outputModule(backend));
+        const auto path = QDir(QCoreApplication::applicationDirPath()).filePath(outputModuleName(backend));
         library_.setFileName(path);
         const auto factory = reinterpret_cast<CreateAudioOutput>(library_.resolve("somium_create_output"));
         if (!factory) {
@@ -429,10 +414,7 @@ private:
         }
         output_.reset(factory());
         activeBackend_ = backend;
-        if (backend == AudioBackend::Alsa)
-            output_->setDevice(qEnvironmentVariable("SOMIUM_ALSA_PCM", outputSettings_.alsaPcm));
-        if (backend == AudioBackend::Asio)
-            output_->setDevice(qEnvironmentVariable("SOMIUM_ASIO_DRIVER", outputSettings_.asioDriver));
+        output_->setDevice(qEnvironmentVariable("SOMIUM_AUDIO_DEVICE", openDevice_));
         if (backend == AudioBackend::WasapiExclusive)
             output_->setExclusive(true);
         output_->onRouteChanged([this, source = output_.get()](bool reopen) {
@@ -489,6 +471,9 @@ private:
         QString error;
         sinkRate_ = 0;
         const auto requested = backendOverride(outputSettings_.backend);
+        // A device choice belongs to the backend it was made for; Automatic
+        // hands the choice to the desktop, so it opens the system default.
+        openDevice_ = requested == AudioBackend::Automatic ? QString{} : outputSettings_.device(requested);
         if (requested == AudioBackend::Automatic) {
 #if defined(Q_OS_WIN)
             constexpr auto preferred = AudioBackend::WasapiShared;
@@ -983,6 +968,7 @@ private:
     std::unique_ptr<AudioOutput> output_;
     AudioOutputSettings outputSettings_;
     AudioBackend activeBackend_ = AudioBackend::Qt;
+    QString openDevice_;
     QString fallbackReason_;
     std::unique_ptr<AudioDecoder> decoder_;
     AudioStream stream_;

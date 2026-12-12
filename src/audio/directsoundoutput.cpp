@@ -36,6 +36,10 @@ public:
     {
         routeTimer_.setInterval(500);
         QObject::connect(&routeTimer_, &QTimer::timeout, &routeTimer_, [this] {
+            // Only a chosen default follows the system endpoint; an explicit
+            // device keeps playing until it fails.
+            if (!deviceId_.isEmpty())
+                return;
             GUID current{};
             if (FAILED(GetDeviceID(&DSDEVID_DefaultPlayback, &current)))
                 current = {};
@@ -46,12 +50,48 @@ public:
 
     ~DirectSoundOutput() override { reset(); }
 
+    // The choice is the device GUID DirectSound enumerates, so the stored text
+    // survives reordering and replugging of the other endpoints.
+    void setDevice(const QString &id) override { deviceId_ = id; }
+
+    static QList<AudioDevice> availableDevices()
+    {
+        DeviceQuery query;
+        if (SUCCEEDED(GetDeviceID(&DSDEVID_DefaultPlayback, &query.match))) {
+            query.hasMatch = true;
+            DirectSoundEnumerateW(collectDevice, &query);
+        }
+        QList<AudioDevice> devices{{QString{}, query.matchName.isEmpty()
+            ? text("Default playback device") : text("Default device · %1").arg(query.matchName)}};
+        devices.append(query.devices);
+        return devices;
+    }
+
     int start(int sourceRate, int, quint32, QString &error) override
     {
         reset();
-        const auto hasEndpoint = SUCCEEDED(GetDeviceID(&DSDEVID_DefaultPlayback, &endpoint_));
-        if (hasEndpoint)
-            DirectSoundEnumerateW(findEndpointName, this);
+        auto hasEndpoint = false;
+        if (!deviceId_.isEmpty()) {
+            const auto saved = QUuid(deviceId_);
+            if (!saved.isNull()) {
+                endpoint_ = saved;
+                hasEndpoint = true;
+            }
+        }
+        if (!hasEndpoint && SUCCEEDED(GetDeviceID(&DSDEVID_DefaultPlayback, &endpoint_)))
+            hasEndpoint = true;
+        if (hasEndpoint) {
+            DeviceQuery query{};
+            query.match = endpoint_;
+            query.hasMatch = true;
+            DirectSoundEnumerateW(collectDevice, &query);
+            name_ = query.matchName;
+        }
+        if (!deviceId_.isEmpty() && name_.isEmpty()) {
+            error = text("The selected DirectSound device is unavailable. Choose another output device in Playback preferences.");
+            reset();
+            return 0;
+        }
         auto result = DirectSoundCreate8(hasEndpoint ? &endpoint_ : nullptr, device_.GetAddressOf(), nullptr);
         if (SUCCEEDED(result))
             result = device_->SetCooperativeLevel(GetDesktopWindow(), DSSCL_NORMAL);
@@ -154,13 +194,24 @@ public:
     void onRouteChanged(std::function<void(bool)> handler) override { routeChanged_ = std::move(handler); }
 
 private:
-    static BOOL CALLBACK findEndpointName(LPGUID id, LPCWSTR description, LPCWSTR, LPVOID data)
+    struct DeviceQuery
     {
-        auto &self = *static_cast<DirectSoundOutput *>(data);
-        if (!id || *id != self.endpoint_)
+        QList<AudioDevice> devices;
+        GUID match{};
+        QString matchName;
+        bool hasMatch = false;
+    };
+
+    static BOOL CALLBACK collectDevice(LPGUID id, LPCWSTR description, LPCWSTR, LPVOID data)
+    {
+        auto &query = *static_cast<DeviceQuery *>(data);
+        if (!id)
             return TRUE;
-        self.name_ = QString::fromWCharArray(description);
-        return FALSE;
+        const auto name = QString::fromWCharArray(description);
+        if (query.hasMatch && *id == query.match)
+            query.matchName = name;
+        query.devices.append({QUuid(*id).toString(), name});
+        return TRUE;
     }
 
     HRESULT openBuffer(int sourceRate)
@@ -288,6 +339,7 @@ private:
     ComPtr<IDirectSound8> device_;
     ComPtr<IDirectSoundBuffer> buffer_;
     GUID endpoint_{};
+    QString deviceId_;
     QString name_;
     QTimer routeTimer_;
     std::function<void(bool)> routeChanged_;
@@ -314,4 +366,9 @@ private:
 extern "C" Q_DECL_EXPORT somium::AudioOutput *somium_create_output()
 {
     return new somium::DirectSoundOutput;
+}
+
+extern "C" Q_DECL_EXPORT QList<somium::AudioDevice> somium_list_output_devices()
+{
+    return somium::DirectSoundOutput::availableDevices();
 }

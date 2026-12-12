@@ -18,12 +18,17 @@ namespace {
 class QtOutput final : public AudioOutput
 {
 public:
+    void setDevice(const QString &id) override { deviceId_ = id; }
+
     int start(int sourceRate, int sourceChannels, quint32 directSpeakerMask, QString &error) override
     {
         reset();
-        const auto device = QMediaDevices::defaultAudioOutput();
+        const auto device = selectedDevice();
         if (device.isNull()) {
-            error = QCoreApplication::translate("AudioOutput", "No default audio output is available.");
+            error = deviceId_.isEmpty()
+                ? QCoreApplication::translate("AudioOutput", "No default audio output is available.")
+                : QCoreApplication::translate("AudioOutput", "The selected audio output is no longer available. "
+                                                             "Choose another output device in Playback preferences.");
             return 0;
         }
 
@@ -58,7 +63,8 @@ public:
                     format.setChannelCount(2);
             }
             if (!device.isFormatSupported(format)) {
-                error = QCoreApplication::translate("AudioOutput", "The default audio device has no compatible mono or stereo format.");
+                error = QCoreApplication::translate("AudioOutput", "%1 has no compatible mono or stereo format.")
+                    .arg(device.description());
                 return 0;
             }
         }
@@ -154,7 +160,32 @@ public:
                          [handler = std::move(handler)] { handler(true); }, Qt::QueuedConnection);
     }
 
+    // Qt identifies a device with the platform's own byte string, so the choice
+    // is stored as its base64 form and decoded before the next comparison.
+    static QList<AudioDevice> availableDevices()
+    {
+        const auto standard = QMediaDevices::defaultAudioOutput();
+        QList<AudioDevice> devices{{QString{}, standard.isNull()
+            ? QCoreApplication::translate("AudioOutput", "No audio output")
+            : QCoreApplication::translate("AudioOutput", "Default output · %1").arg(standard.description())}};
+        for (const auto &device : QMediaDevices::audioOutputs())
+            devices.append({QString::fromLatin1(device.id().toBase64()), device.description()});
+        return devices;
+    }
+
 private:
+    QAudioDevice selectedDevice() const
+    {
+        if (deviceId_.isEmpty())
+            return QMediaDevices::defaultAudioOutput();
+        const auto wanted = QByteArray::fromBase64(deviceId_.toLatin1());
+        for (const auto &device : QMediaDevices::audioOutputs()) {
+            if (device.id() == wanted)
+                return device;
+        }
+        return {};
+    }
+
     bool open(const QAudioDevice &device, QAudioFormat format)
     {
         sink_ = std::make_unique<QAudioSink>(device, format);
@@ -176,6 +207,7 @@ private:
     std::unique_ptr<QAudioSink> sink_;
     QIODevice *device_ = nullptr;
     QAudioFormat format_;
+    QString deviceId_;
     QString deviceName_;
     qint64 submittedFrames_ = 0;
     std::vector<qint32> buffer_;
@@ -187,4 +219,9 @@ private:
 extern "C" Q_DECL_EXPORT somium::AudioOutput *somium_create_output()
 {
     return new somium::QtOutput;
+}
+
+extern "C" Q_DECL_EXPORT QList<somium::AudioDevice> somium_list_output_devices()
+{
+    return somium::QtOutput::availableDevices();
 }

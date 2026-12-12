@@ -78,9 +78,33 @@ public:
 
     ~PipeWireOutput() override { disconnect(); }
 
+    void setDevice(const QString &device) override { device_ = device; }
+
+    // Sinks are named by the graph, so the choice is the node name and survives
+    // restarts of the server. Listing needs the registry, not a stream: connect,
+    // wait for the initial globals, and read the sink nodes.
+    static QList<AudioDevice> availableDevices()
+    {
+        QList<AudioDevice> devices;
+        PipeWireOutput output;
+        if (!output.connectServer())
+            return devices;
+        {
+            const LoopLock lock(output.loop_);
+            output.waitForSync();
+            for (const auto &[id, node] : output.nodes_) {
+                Q_UNUSED(id);
+                if (node.mediaClass == "Audio/Sink")
+                    devices.append({QString::fromUtf8(node.name), node.label});
+            }
+        }
+        devices.prepend({QString{}, text("Default sink")});
+        return devices;
+    }
+
     int start(int sourceRate, int sourceChannels, quint32 directSpeakerMask, QString &error) override
     {
-        const auto target = std::exchange(nextTarget_, {});
+        const auto target = nextTarget_.isEmpty() ? device_.toUtf8() : std::exchange(nextTarget_, {});
         reset();
         if (sourceChannels > 2 && (directSpeakerMask >> waveSpeakers.size()) == 0
             && std::popcount(directSpeakerMask) == sourceChannels)
@@ -193,6 +217,7 @@ public:
 private:
     struct Node {
         QByteArray name;
+        QByteArray mediaClass;
         QString label;
     };
 
@@ -257,6 +282,24 @@ private:
             return false;
         }
         return true;
+    }
+
+    // Waits until the server has answered a core sync, which means every global
+    // before it has been delivered to the registry listener. The caller holds
+    // the loop lock.
+    void waitForSync()
+    {
+        if (!core_)
+            return;
+        syncAnswered_ = false;
+        pw_core_sync(core_, PW_ID_CORE, 0);
+        timespec deadline{};
+        if (pw_thread_loop_get_time(loop_, &deadline, 2000 * SPA_NSEC_PER_MSEC) < 0)
+            return;
+        while (!syncAnswered_ && !serverFailed_) {
+            if (pw_thread_loop_timed_wait_full(loop_, &deadline) < 0)
+                return;
+        }
     }
 
     void disconnect()
@@ -333,6 +376,13 @@ private:
             if (state_ == PW_STREAM_STATE_STREAMING && formatReady_) {
                 const auto node = destination();
                 if (node != PW_ID_ANY) {
+                    // The server drops an unknown target and connects the
+                    // default instead, which would play to an interface the
+                    // reader did not choose.
+                    if (!target.isEmpty() && nodes_.at(node).name != target) {
+                        streamError_ = text("The selected sink is unavailable. Choose another output device in Playback preferences.");
+                        return false;
+                    }
                     setDestination(node);
                     return true;
                 }
@@ -442,7 +492,9 @@ private:
         if (is(type, PW_TYPE_INTERFACE_Node)) {
             const char *label = spa_dict_lookup(properties, PW_KEY_NODE_DESCRIPTION);
             const char *name = spa_dict_lookup(properties, PW_KEY_NODE_NAME);
-            nodes_.emplace(id, Node{QByteArray(name), QString::fromUtf8(label ? label : name)});
+            const char *mediaClass = spa_dict_lookup(properties, PW_KEY_MEDIA_CLASS);
+            nodes_.emplace(id, Node{QByteArray(name), QByteArray(mediaClass),
+                                    QString::fromUtf8(label ? label : name)});
         } else if (is(type, PW_TYPE_INTERFACE_Port)
                    && is(spa_dict_lookup(properties, PW_KEY_PORT_DIRECTION), "in")) {
             const auto *channel = spa_dict_lookup(properties, PW_KEY_AUDIO_CHANNEL);
@@ -494,6 +546,7 @@ private:
     std::map<uint32_t, Link> links_;
     uint32_t openedDestination_ = PW_ID_ANY;
     QByteArray nextTarget_;
+    QString device_;
     QString destinationName_;
     QString streamError_;
     std::vector<float> buffer_;
@@ -509,6 +562,7 @@ private:
     mutable qint64 graphQueued_ = 0;
     bool openedLayoutMatches_ = false;
     bool formatReady_ = false;
+    bool syncAnswered_ = false;
     bool failed_ = false;
     bool serverFailed_ = false;
     bool paused_ = false;
@@ -518,6 +572,13 @@ private:
 
 const pw_core_events PipeWireOutput::coreEvents_{
     .version = PW_VERSION_CORE_EVENTS,
+    .done = [](void *data, uint32_t id, int) {
+        auto &output = *static_cast<PipeWireOutput *>(data);
+        if (id != PW_ID_CORE)
+            return;
+        output.syncAnswered_ = true;
+        pw_thread_loop_signal(output.loop_, false);
+    },
     .error = [](void *data, uint32_t id, int, int result, const char *) {
         auto &output = *static_cast<PipeWireOutput *>(data);
         if (id == PW_ID_CORE && result == -EPIPE) {
@@ -570,4 +631,9 @@ const pw_stream_events PipeWireOutput::streamEvents_{
 extern "C" Q_DECL_EXPORT somium::AudioOutput *somium_create_output()
 {
     return new somium::PipeWireOutput;
+}
+
+extern "C" Q_DECL_EXPORT QList<somium::AudioDevice> somium_list_output_devices()
+{
+    return somium::PipeWireOutput::availableDevices();
 }

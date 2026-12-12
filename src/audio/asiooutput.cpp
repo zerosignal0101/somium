@@ -109,6 +109,17 @@ public:
 
     void setDevice(const QString &name) override { requestedDriver_ = name; }
 
+    // Registered drivers come from the ASIO key in the registry, which is where
+    // each driver's installer puts its CLSID and description.
+    static QList<AudioDevice> availableDevices()
+    {
+        QList<AudioDevice> devices{{QString{}, text("First available driver")}};
+        const auto registry = asioDriverRegistry();
+        for (const auto &driver : registry.childGroups())
+            devices.append({driver, asioDriverDescription(registry, driver)});
+        return devices;
+    }
+
     int start(int sourceRate, int, quint32, QString &error) override
     {
         reset();
@@ -459,4 +470,9 @@ private:
 extern "C" Q_DECL_EXPORT somium::AudioOutput *somium_create_output()
 {
     return new somium::AsioOutput;
+}
+
+extern "C" Q_DECL_EXPORT QList<somium::AudioDevice> somium_list_output_devices()
+{
+    return somium::AsioOutput::availableDevices();
 }

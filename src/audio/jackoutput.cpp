@@ -1,6 +1,7 @@
 #include "audio/output.h"
 
 #include <QCoreApplication>
+#include <QSet>
 #include <QStringList>
 #include <QTimer>
 
@@ -36,6 +37,38 @@ public:
 
     ~JackOutput() override { reset(); }
 
+    // The choice is the first playback port, conventionally a numbered port of
+    // a client's playback bank, and the right channel follows it.
+    void setDevice(const QString &port) override { device_ = port; }
+
+    static QList<AudioDevice> availableDevices()
+    {
+        QList<AudioDevice> devices{{QString{}, text("First physical playback ports")}};
+        jack_status_t status{};
+        auto *client = jack_client_open("Somium Devices", JackNoStartServer, &status);
+        if (!client)
+            return devices;
+        QSet<QByteArray> seen;
+        const auto append = [&devices, &seen](const char **ports) {
+            for (auto **port = ports; port && *port; ++port) {
+                if (seen.contains(QByteArray(*port)))
+                    continue;
+                seen.insert(QByteArray(*port));
+                devices.append({QString::fromLocal8Bit(*port), QString::fromLocal8Bit(*port)});
+            }
+        };
+        if (const char **physical = jack_get_ports(client, nullptr, JACK_DEFAULT_AUDIO_TYPE, JackPortIsPhysical | JackPortIsInput)) {
+            append(physical);
+            jack_free(physical);
+        }
+        if (const char **inputs = jack_get_ports(client, nullptr, JACK_DEFAULT_AUDIO_TYPE, JackPortIsInput)) {
+            append(inputs);
+            jack_free(inputs);
+        }
+        jack_client_close(client);
+        return devices;
+    }
+
     int start(int, int, quint32, QString &error) override
     {
         reset();
@@ -46,12 +79,7 @@ public:
             return 0;
         }
 
-        std::array<QList<QByteArray>, 2> destinations;
-        if (const char **ports = jack_get_ports(client_, nullptr, JACK_DEFAULT_AUDIO_TYPE, JackPortIsPhysical | JackPortIsInput)) {
-            for (int channel = 0; channel < 2 && ports[channel]; ++channel)
-                destinations[channel].append(ports[channel]);
-            jack_free(ports);
-        }
+        const auto destinations = device_.isEmpty() ? physicalDestinations() : selectedDestinations(device_.toLocal8Bit());
 
         rate_ = jack_get_sample_rate(client_);
         channels_ = destinations[0].isEmpty() || !destinations[1].isEmpty() ? 2 : 1;
@@ -137,6 +165,48 @@ public:
     void onRouteChanged(std::function<void(bool)> handler) override { routeChanged_ = std::move(handler); }
 
 private:
+    std::array<QList<QByteArray>, 2> physicalDestinations()
+    {
+        std::array<QList<QByteArray>, 2> destinations;
+        if (const char **ports = jack_get_ports(client_, nullptr, JACK_DEFAULT_AUDIO_TYPE, JackPortIsPhysical | JackPortIsInput)) {
+            for (int channel = 0; channel < 2 && ports[channel]; ++channel)
+                destinations[channel].append(ports[channel]);
+            jack_free(ports);
+        }
+        return destinations;
+    }
+
+    std::array<QList<QByteArray>, 2> selectedDestinations(const QByteArray &port) const
+    {
+        std::array<QList<QByteArray>, 2> destinations;
+        destinations[0].append(port);
+        if (const auto next = nextPort(port); !next.isEmpty())
+            destinations[1].append(next);
+        return destinations;
+    }
+
+    // A numbered playback bank names its channels with a trailing number, so
+    // the right channel is the next name in that bank when the server has it.
+    QByteArray nextPort(const QByteArray &port) const
+    {
+        auto digits = port.size();
+        while (digits > 0 && std::isdigit(static_cast<unsigned char>(port.at(digits - 1))))
+            --digits;
+        bool numbered = false;
+        const auto number = port.mid(digits).toInt(&numbered);
+        if (!numbered)
+            return {};
+        const auto next = port.left(digits)
+            + QByteArray::number(number + 1).rightJustified(port.size() - digits, '0');
+        bool exists = false;
+        if (const char **ports = jack_get_ports(client_, nullptr, JACK_DEFAULT_AUDIO_TYPE, JackPortIsInput)) {
+            for (auto **name = ports; name && *name; ++name)
+                exists = exists || next == *name;
+            jack_free(ports);
+        }
+        return exists ? next : QByteArray{};
+    }
+
     bool openPorts(const std::array<QList<QByteArray>, 2> &destinations)
     {
         for (int channel = 0; channel < channels_; ++channel) {
@@ -248,6 +318,7 @@ private:
     std::atomic<bool> paused_{false};
     std::atomic<bool> shutdown_{false};
     jack_client_t *client_ = nullptr;
+    QString device_;
     int rate_ = 0;
     int channels_ = 0;
     int previousChannels_ = 0;
@@ -265,4 +336,9 @@ private:
 extern "C" Q_DECL_EXPORT somium::AudioOutput *somium_create_output()
 {
     return new somium::JackOutput;
+}
+
+extern "C" Q_DECL_EXPORT QList<somium::AudioDevice> somium_list_output_devices()
+{
+    return somium::JackOutput::availableDevices();
 }
