@@ -65,3 +65,11 @@ ctest --test-dir build/release -C Release --output-on-failure
 ```
 
 Keep the built `somium_*.dll` modules in the same directory as `somium.exe`. See [Building, Packaging & Testing](docs/maintenance/building-and-testing.md) for optional ASIO builds, packaging details, and opt-in hardware/benchmark suites.
+
+## Links
+
+- [LINUX DO](https://linux.do)
+
+## License
+
+Somium is licensed under the [GNU General Public License, version 3](LICENSE) or (at your option) any later version.
