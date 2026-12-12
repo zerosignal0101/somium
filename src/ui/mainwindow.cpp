@@ -1500,7 +1500,9 @@ void MainWindow::buildUi()
     auto *searchContainer = new QWidget(content);
     searchContainer->setProperty("surface", QStringLiteral("secondary"));
     auto *searchOuter = new QVBoxLayout(searchContainer);
-    searchOuter->setContentsMargins(8, 6, 8, 6);
+    // No left inset: the field is the head of the list it filters, so its frame
+    // has to start on the same pixel column as the table's rows.
+    searchOuter->setContentsMargins(0, 6, 8, 6);
     searchOuter->setSpacing(5);
 
     search_ = new SearchLineEdit(searchContainer);
@@ -1614,8 +1616,10 @@ void MainWindow::buildUi()
     searchError_->hide();
     searchOuter->addWidget(searchError_);
 
-    layout->addWidget(searchContainer);
-    layout->addWidget(makeDivider(Qt::Horizontal, content));
+    // The filter belongs to the list it filters, not to the window: it moves
+    // into the right pane so its left edge lines up with the table, and the
+    // folder tree, which lives in the other pane, grows up into the row the bar
+    // used to occupy across the full width.
 
     connect(dimMatches_, &QPushButton::toggled, this, [this](bool enabled) {
         preferences_.dimNonmatches = enabled;
@@ -1741,6 +1745,10 @@ void MainWindow::buildUi()
     auto *tablePaneLayout = new QVBoxLayout(tablePane);
     tablePaneLayout->setContentsMargins(0, 0, 0, 0);
     tablePaneLayout->setSpacing(0);
+    // The filter travels with the table; the divider under it is the same
+    // hairline the shell used to draw between the bar and the workspace.
+    tablePaneLayout->addWidget(searchContainer);
+    tablePaneLayout->addWidget(makeDivider(Qt::Horizontal, tablePane));
 
     auto *dirStrip = new QWidget(tablePane);
     dirStrip->setProperty("surface", QStringLiteral("secondary"));
