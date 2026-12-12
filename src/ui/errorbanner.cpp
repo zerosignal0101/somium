@@ -3,6 +3,7 @@
 #include <QHBoxLayout>
 #include <QIcon>
 #include <QLabel>
+#include <QSize>
 #include <QToolButton>
 
 namespace somium {
@@ -28,11 +29,18 @@ ErrorBanner::ErrorBanner(QWidget *parent)
     close_ = new QToolButton(this);
     close_->setAutoRaise(true);
     close_->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    close_->setIconSize(QSize(16, 16));
+    // A bare glyph on the danger fill. The generic control rule would give the
+    // button an elevated background, which hides the white close mark, so the
+    // frame keeps a fixed footprint and the style sheet clears that fill.
+    close_->setFixedSize(24, 24);
     close_->setAccessibleName(tr("Dismiss Error"));
     close_->setToolTip(tr("Dismiss"));
-    layout->addWidget(icon_, 0, Qt::AlignTop);
+    // The row is tall enough for the close target, so pinning the marks to the
+    // top would leave them above the single line of prose; share its centre.
+    layout->addWidget(icon_, 0, Qt::AlignVCenter);
     layout->addWidget(text_, 1);
-    layout->addWidget(close_, 0, Qt::AlignTop);
+    layout->addWidget(close_, 0, Qt::AlignVCenter);
     connect(close_, &QToolButton::clicked, this, [this] {
         clearError();
         emit dismissed();

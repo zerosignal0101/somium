@@ -681,10 +681,13 @@ QFrame[role="errorBanner"] QLabel {
     color: #ffffff;
 }
 QFrame[role="errorBanner"] QToolButton {
+    /* The generic control rule would paint the elevated surface behind the
+       white glyph; only the hover wash may appear on the danger fill. */
+    background: transparent;
     color: #ffffff;
     border: none;
     border-radius: 3px;
-    padding: 1px;
+    padding: 0px;
 }
 QFrame[role="errorBanner"] QToolButton:hover {
     background-color: rgba(255, 255, 255, 0.16);
