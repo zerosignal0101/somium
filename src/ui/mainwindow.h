@@ -208,6 +208,10 @@ private:
     void showIndexRoots(const QPoint &position);
     void rebuildIndex();
     void watchIndexPaths();
+    // The folder view is not the index: an unindexed folder needs its own watch
+    // so files that other applications add or change show up without a manual
+    // refresh.
+    void watchBrowsedFolder(const QStringList &subdirectories);
     void requestIndexPage();
     void applyIndexPage();
     void showFileMenu(const QPoint &position);
@@ -439,6 +443,8 @@ private:
     QTimer *trayPoll_;
     QTimer *columnSave_;
     QFileSystemWatcher *indexWatcher_;
+    QFileSystemWatcher *folderWatcher_;
+    QTimer *folderWatchDebounce_;
     QTimer *indexChanges_;
     QTimer *indexReconcile_;
     QTimer *indexVolumePoll_;

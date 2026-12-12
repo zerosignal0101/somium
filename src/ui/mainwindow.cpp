@@ -151,14 +151,20 @@ private:
 
 // QFileSystemModel reports every directory as having children, even when it
 // holds no subdirectories, so QTreeView paints a branch indicator that expands
-// to nothing. Scan on demand and cache the answer; watcher signals drop the
-// cached entry so a directory that gains or loses subdirectories updates.
+// to nothing. Answer from a cache filled by background probes instead: the tree
+// asks once per visible row, and listing a directory here would run a scan on
+// the GUI thread, which freezes the window on a sleeping disk or a network
+// share. An unknown folder answers "yes" so the arrow shows at once, and the
+// row is repainted when the probe settles. Watcher signals drop the cached
+// entry so a directory that gains or loses subdirectories updates.
 class FolderFileSystemModel final : public QFileSystemModel
 {
 public:
     explicit FolderFileSystemModel(QObject *parent = nullptr)
         : QFileSystemModel(parent)
     {
+        probes_.setMaxThreadCount(2);
+        probes_.setExpiryTimeout(-1);
         const auto forget = [this](const QModelIndex &parent, int, int) {
             hasChildrenCache_.remove(filePath(parent));
         };
@@ -171,6 +177,15 @@ public:
         });
     }
 
+    ~FolderFileSystemModel() override
+    {
+        // A probe only reads a directory, but it can be parked in a mount that
+        // never answers, so drain the lane instead of letting it report to a
+        // half-destroyed model.
+        probes_.clear();
+        probes_.waitForDone();
+    }
+
     bool hasChildren(const QModelIndex &parent = QModelIndex()) const override
     {
         if (parent.column() > 0)
@@ -181,18 +196,40 @@ public:
         if (!info.isDir())
             return false;
         const auto path = info.absoluteFilePath();
-        const auto cached = hasChildrenCache_.constFind(path);
-        if (cached != hasChildrenCache_.cend())
+        if (const auto cached = hasChildrenCache_.constFind(path); cached != hasChildrenCache_.cend())
             return *cached;
-        const bool hasDirs = QDirIterator(path, QDir::Dirs | QDir::NoDotAndDotDot
-                                                   | QDir::Hidden | QDir::System)
-                                 .hasNext();
-        hasChildrenCache_.insert(path, hasDirs);
-        return hasDirs;
+        const_cast<FolderFileSystemModel *>(this)->probe(path);
+        return true;
     }
 
 private:
-    mutable QHash<QString, bool> hasChildrenCache_;
+    void probe(const QString &path)
+    {
+        if (pending_.contains(path))
+            return;
+        // The cache holds one bool per visited folder, and the tree is unbounded;
+        // a full reset costs a few repaints and keeps the map from growing with
+        // every folder the user has ever opened.
+        if (hasChildrenCache_.size() > 20000)
+            hasChildrenCache_.clear();
+        pending_.insert(path);
+        auto *watcher = new QFutureWatcher<bool>(this);
+        connect(watcher, &QFutureWatcher<bool>::finished, this, [this, watcher, path] {
+            pending_.remove(path);
+            hasChildrenCache_.insert(path, watcher->result());
+            const auto item = index(path);
+            if (item.isValid())
+                emit dataChanged(item, item);
+            watcher->deleteLater();
+        });
+        watcher->setFuture(QtConcurrent::run(&probes_, [path] {
+            return QDirIterator(path, QDir::Dirs | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System).hasNext();
+        }));
+    }
+
+    QThreadPool probes_;
+    QSet<QString> pending_;
+    QHash<QString, bool> hasChildrenCache_;
 };
 
 class PitchSpinBox final : public QSpinBox
@@ -1154,6 +1191,8 @@ MainWindow::MainWindow(const Profile &profile, Session session, Preferences pref
       tray_(new QSystemTrayIcon(this)),
       trayPoll_(new QTimer(this)),
       indexWatcher_(new QFileSystemWatcher(this)),
+      folderWatcher_(new QFileSystemWatcher(this)),
+      folderWatchDebounce_(new QTimer(this)),
       indexChanges_(new QTimer(this)),
       indexReconcile_(new QTimer(this)),
       indexVolumePoll_(new QTimer(this))
@@ -1291,7 +1330,23 @@ MainWindow::MainWindow(const Profile &profile, Session session, Preferences pref
     indexChanges_->setSingleShot(true);
     indexChanges_->setInterval(180);
     indexReconcile_->setInterval(60'000);
-    indexVolumePoll_->setInterval(1500);
+    // Mount discovery reads the mount table, never the mounted trees, so the
+    // poll stays cheap; it only has to be fast enough to notice a remount while
+    // the user is looking at an offline root.
+    indexVolumePoll_->setInterval(5000);
+    // One save or copy produces a burst of directory notifications, so the
+    // browsed folder refreshes once the burst settles. A change made by another
+    // application is news in Cache mode too, so this path rescans instead of
+    // re-reading the snapshot the change has just invalidated.
+    folderWatchDebounce_->setSingleShot(true);
+    folderWatchDebounce_->setInterval(250);
+    connect(folderWatcher_, &QFileSystemWatcher::directoryChanged, folderWatchDebounce_,
+            qOverload<>(&QTimer::start));
+    connect(folderWatchDebounce_, &QTimer::timeout, this, [this] {
+        if (globalMode_ || scansPaused_ || openingFiles_)
+            return;
+        refreshFolder(false);
+    });
     const auto scheduleIndexRefresh = [this] { indexChanges_->start(); };
     connect(indexWatcher_, &QFileSystemWatcher::directoryChanged, this, scheduleIndexRefresh);
     connect(indexWatcher_, &QFileSystemWatcher::fileChanged, this, scheduleIndexRefresh);
@@ -5436,6 +5491,7 @@ void MainWindow::applyListing()
         return;
 
     auto result = future.result();
+    const auto subdirectories = result.subdirectories;
     directoryUnavailable_ = result.unavailable;
     folderCacheMissing_ = result.fromCache && !result.cacheHit;
     folderListingReady_ = !result.fromCache && !result.unavailable;
@@ -5450,6 +5506,7 @@ void MainWindow::applyListing()
         indexChanges_->start();
     }
     if (globalMode_) {
+        watchBrowsedFolder({});
         folderMetadataRefreshPending_ = refreshCache;
         if (!result.unavailable && !folderCacheMissing_)
             savedFolder_ = std::move(result);
@@ -5465,6 +5522,7 @@ void MainWindow::applyListing()
         restoreSelection(selected);
         persistSession();
     }
+    watchBrowsedFolder(folderListed_ ? subdirectories : QStringList{});
     updateStatus();
     updateTrayIcon();
     trace(QStringLiteral("library.scan_finished"), files_->rowCount());
@@ -6068,6 +6126,39 @@ void MainWindow::watchIndexPaths()
         indexVolumePoll_->start();
     else if (!currentIndexState_.tracksVolumes)
         indexVolumePoll_->stop();
+}
+
+void MainWindow::watchBrowsedFolder(const QStringList &subdirectories)
+{
+    // The folder view answers from its own watcher rather than the index, so an
+    // unindexed folder notices files another application adds or rewrites. A
+    // recursive view also watches the subfolders it lists, up to a small budget;
+    // anything deeper needs the index or a manual refresh.
+    constexpr int watchBudget = 512;
+    QStringList wanted;
+    if (!globalMode_ && !scansPaused_ && !session_.directory.isEmpty()) {
+        wanted.append(session_.directory);
+        for (const auto &path : subdirectories) {
+            if (wanted.size() >= watchBudget)
+                break;
+            wanted.append(path);
+        }
+    }
+    const auto existing = folderWatcher_->directories() + folderWatcher_->files();
+    const QSet<QString> needed(wanted.cbegin(), wanted.cend());
+    const QSet<QString> known(existing.cbegin(), existing.cend());
+    QStringList obsolete;
+    for (const auto &path : existing) {
+        if (!needed.contains(path))
+            obsolete.append(path);
+    }
+    if (!obsolete.isEmpty())
+        folderWatcher_->removePaths(obsolete);
+    wanted.removeIf([&known](const QString &path) { return known.contains(path); });
+    // A refused watch is not fatal: the folder still refreshes on F5, and the
+    // index watcher covers the same paths when they are indexed.
+    if (!wanted.isEmpty())
+        folderWatcher_->addPaths(wanted);
 }
 
 void MainWindow::requestIndexPage()

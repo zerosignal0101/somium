@@ -83,7 +83,7 @@ void listDirectory(QPromise<DirectoryListing> &promise, const QString &path, boo
     ScanCheckpoint scan(promise, throttle);
     if (scan.stop())
         return;
-    auto listing = enumerateDirectory(path, recursive, false, [&scan] { return scan.stop(); });
+    auto listing = enumerateDirectory(path, recursive, recursive, [&scan] { return scan.stop(); });
     if (!scan.stop())
         promise.addResult(std::move(listing));
 }
