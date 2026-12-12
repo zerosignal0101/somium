@@ -1,3 +1,5 @@
+#include <windows.h>
+
 #include "src/platform/fileiconids.h"
 
 SOMIUM_ICON_APP ICON "somium.ico"
