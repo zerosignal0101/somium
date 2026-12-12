@@ -339,6 +339,21 @@ QPixmap renderUiIcon(UiIcon kind, const QColor &color, int size, qreal dpr, bool
         p.drawPath(path);
         break;
     }
+    case UiIcon::Sidebar: {
+        // Panel glyph: the frame reads as the window, the rail as the sidebar.
+        // The rail fills while the sidebar is on, so the state survives without
+        // a colour change or a lit background.
+        p.drawRect(QRectF(2.5, 3.5, 11.0, 9.0));
+        if (filled) {
+            p.setPen(Qt::NoPen);
+            p.setBrush(color);
+            p.drawRect(QRectF(3.3, 4.3, 3.0, 7.4));
+            p.setPen(stroke);
+            p.setBrush(Qt::NoBrush);
+        }
+        p.drawLine(QPointF(7.6, 3.5), QPointF(7.6, 12.5));
+        break;
+    }
     case UiIcon::Search: {
         p.drawEllipse(QPointF(6.8, 6.8), 4.0, 4.0);
         p.drawLine(QPointF(9.8, 9.8), QPointF(13.5, 13.5));

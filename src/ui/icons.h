@@ -35,6 +35,7 @@ enum class UiIcon
     Facets,
     Favorites,
     SavedSearch,
+    Sidebar,
     Copy,
     SearchPlus,
     Check,

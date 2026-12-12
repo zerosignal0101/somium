@@ -1618,12 +1618,18 @@ void MainWindow::buildUi()
     recursive_->setChecked(session_.recursive);
     // The sidebar collapses to nothing, so its own header cannot be the way
     // back; this toggle stays on the table side where it is always reachable.
+    // It belongs to the strip's glyph row, so it stays an icon: a text label
+    // stood taller than the crumbs beside it and owned more width than the
+    // control deserves.
     sidebarToggle_ = new QToolButton(dirStrip);
-    sidebarToggle_->setText(tr("Folders"));
-    sidebarToggle_->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    sidebarToggle_->setProperty("sidebarToggle", true);
+    sidebarToggle_->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    sidebarToggle_->setAccessibleName(tr("Folders Sidebar"));
     sidebarToggle_->setCheckable(true);
     sidebarToggle_->setChecked(preferences_.foldersSidebarVisible);
-    sidebarToggle_->setToolTip(tr("Show or hide the folder sidebar  (Ctrl+B)"));
+    sidebarToggle_->setToolTip(preferences_.foldersSidebarVisible
+        ? tr("Hide the folder sidebar  (Ctrl+B)")
+        : tr("Show the folder sidebar  (Ctrl+B)"));
     connect(sidebarToggle_, &QToolButton::clicked, this, &MainWindow::setFolderSidebarVisible);
 
     // The path strip keeps the whole visit history reachable: back and forward
@@ -4079,7 +4085,7 @@ void MainWindow::refreshIcons()
         winClose_->setIcon(uiIcon(UiIcon::WindowClose, t.textSecondary, 14));
     if (sidebarToggle_) {
         const bool shown = sidebarToggle_->isChecked();
-        sidebarToggle_->setIcon(uiIcon(UiIcon::Folder, shown ? onPrimary : t.textSecondary, 14));
+        sidebarToggle_->setIcon(uiIcon(UiIcon::Sidebar, shown ? t.textPrimary : t.textSecondary, 14, shown));
     }
     if (backButton_)
         backButton_->setIcon(uiIcon(UiIcon::NavigateBack, t.textSecondary, 14));
@@ -4305,9 +4311,18 @@ void MainWindow::setFolderSidebarVisible(bool visible)
     // the remembered sizes are untouched and apply again on the way back.
     if (navigation_)
         navigation_->setVisible(visible);
-    if (sidebarToggle_ && sidebarToggle_->isChecked() != visible) {
-        const QSignalBlocker blocked(sidebarToggle_);
-        sidebarToggle_->setChecked(visible);
+    if (sidebarToggle_) {
+        {
+            const QSignalBlocker blocked(sidebarToggle_);
+            sidebarToggle_->setChecked(visible);
+        }
+        // The glyph carries the state (rail filled, brighter ink) instead of a
+        // lit background, and the baked colour has to follow the toggle here
+        // because only a theme change otherwise repaints the strip.
+        sidebarToggle_->setIcon(uiIcon(UiIcon::Sidebar,
+            visible ? theme_.tokens.textPrimary : theme_.tokens.textSecondary, 14, visible));
+        sidebarToggle_->setToolTip(visible ? tr("Hide the folder sidebar  (Ctrl+B)")
+                                           : tr("Show the folder sidebar  (Ctrl+B)"));
     }
     if (foldersSidebarAction_ && foldersSidebarAction_->isChecked() != visible) {
         const QSignalBlocker blocked(foldersSidebarAction_);

@@ -801,6 +801,24 @@ QPushButton[flatAction="true"]:checked, QToolButton[flatAction="true"]:checked {
     border-color: @accentFill;
     color: @accentText;
 }
+/* The sidebar toggle is one glyph in the path strip, and the open sidebar is
+   its own evidence. A checked state that reaches for the accent fill stays lit
+   for the whole session and competes with the files, so the rail inside the
+   glyph reports the state instead and the button keeps its flat footprint. */
+QToolButton[sidebarToggle="true"],
+QToolButton[sidebarToggle="true"]:checked {
+    background-color: transparent;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    padding: 2px;
+    min-width: 18px;
+    min-height: 18px;
+}
+QToolButton[sidebarToggle="true"]:hover,
+QToolButton[sidebarToggle="true"]:checked:hover {
+    background-color: @btnHover;
+    border-color: @borderControl;
+}
 QToolButton[chip="true"] {
     background-color: @chipBg;
     color: @textPrimary;
