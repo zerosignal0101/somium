@@ -51,10 +51,11 @@
 namespace somium {
 namespace {
 
-QString tr(const char *text)
-{
-    return QCoreApplication::translate("Preferences", text);
-}
+// The preference pages are built by free functions, so they translate through
+// a class that declares the context lupdate records the messages under.
+struct PreferencesText {
+    Q_DECLARE_TR_FUNCTIONS(Preferences)
+};
 
 void selectData(QComboBox &box, const QVariant &value)
 {
@@ -80,10 +81,10 @@ QComboBox *fontControl(QWidget *parent, const QStringList &fonts, const QString 
 
 void addEncodingChoices(QComboBox &box)
 {
-    box.addItem(tr("Automatic"), static_cast<int>(TagEncoding::Automatic));
-    box.addItem(tr("GBK"), static_cast<int>(TagEncoding::Gbk));
-    box.addItem(tr("Shift-JIS"), static_cast<int>(TagEncoding::ShiftJis));
-    box.addItem(tr("Latin-1"), static_cast<int>(TagEncoding::Latin1));
+    box.addItem(PreferencesText::tr("Automatic"), static_cast<int>(TagEncoding::Automatic));
+    box.addItem(PreferencesText::tr("GBK"), static_cast<int>(TagEncoding::Gbk));
+    box.addItem(PreferencesText::tr("Shift-JIS"), static_cast<int>(TagEncoding::ShiftJis));
+    box.addItem(PreferencesText::tr("Latin-1"), static_cast<int>(TagEncoding::Latin1));
 }
 
 // A sample of the file table drawn with the settings above it. It exists so a
@@ -98,7 +99,7 @@ public:
         , typography_(font())
     {
         setProperty("surface", QStringLiteral("secondary"));
-        setAccessibleName(tr("Typography preview"));
+        setAccessibleName(PreferencesText::tr("Typography preview"));
         setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     }
 
@@ -134,7 +135,8 @@ protected:
         };
 
         painter.setPen(palette().color(QPalette::PlaceholderText));
-        const QStringList headers{tr("Name"), tr("Duration"), tr("Rate"), tr("Description")};
+        const QStringList headers{PreferencesText::tr("Name"), PreferencesText::tr("Duration"),
+                                  PreferencesText::tr("Rate"), PreferencesText::tr("Description")};
         for (int column = 0; column < 4; ++column) {
             auto box = cell(column);
             box.moveTop(area.top());
@@ -174,7 +176,7 @@ std::optional<MetadataExportPreset> editMetadataPreset(QWidget *parent, Metadata
                                                         const QList<MetadataExportPreset> &existing, int editing)
 {
     QDialog dialog(parent);
-    dialog.setWindowTitle(tr("Metadata Export Preset"));
+    dialog.setWindowTitle(PreferencesText::tr("Metadata Export Preset"));
     auto *form = new QFormLayout(&dialog);
     auto *name = new QLineEdit(preset.name, &dialog);
     name->setMaxLength(100);
@@ -184,17 +186,18 @@ std::optional<MetadataExportPreset> editMetadataPreset(QWidget *parent, Metadata
     format->addItem(metadataFormatName(MetadataFormat::Template), static_cast<int>(MetadataFormat::Template));
     selectData(*format, static_cast<int>(preset.format));
     auto *fields = new QLineEdit(preset.fields.join(QStringLiteral(", ")), &dialog);
-    fields->setPlaceholderText(tr("Use visible columns"));
-    fields->setToolTip(tr("Enter comma-separated metadata keys in output order, such as file_name, hz, description, full_path."));
+    fields->setPlaceholderText(PreferencesText::tr("Use visible columns"));
+    fields->setToolTip(PreferencesText::tr("Enter comma-separated metadata keys in output order, such as "
+                                           "file_name, hz, description, full_path."));
     auto *pattern = new QPlainTextEdit(preset.pattern, &dialog);
-    pattern->setPlaceholderText(tr("{file_name} | {hz} Hz | {duration} s | {description} | {full_path}"));
+    pattern->setPlaceholderText(PreferencesText::tr("{file_name} | {hz} Hz | {duration} s | {description} | {full_path}"));
     auto *error = new QLabel(&dialog);
     error->setTextFormat(Qt::PlainText);
     error->setWordWrap(true);
-    form->addRow(tr("&Name"), name);
-    form->addRow(tr("&Format"), format);
-    form->addRow(tr("&Field keys"), fields);
-    form->addRow(tr("&Template"), pattern);
+    form->addRow(PreferencesText::tr("&Name"), name);
+    form->addRow(PreferencesText::tr("&Format"), format);
+    form->addRow(PreferencesText::tr("&Field keys"), fields);
+    form->addRow(PreferencesText::tr("&Template"), pattern);
     form->addRow(error);
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel, &dialog);
     form->addRow(buttons);
@@ -210,12 +213,12 @@ std::optional<MetadataExportPreset> editMetadataPreset(QWidget *parent, Metadata
     QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, [&] {
         preset.name = name->text().trimmed();
         if (preset.name.isEmpty()) {
-            error->setText(tr("Enter a preset name."));
+            error->setText(PreferencesText::tr("Enter a preset name."));
             return;
         }
         for (int index = 0; index < existing.size(); ++index) {
             if (index != editing && preset.name.compare(existing[index].name, Qt::CaseInsensitive) == 0) {
-                error->setText(tr("Choose a unique preset name."));
+                error->setText(PreferencesText::tr("Choose a unique preset name."));
                 return;
             }
         }
@@ -237,7 +240,7 @@ std::optional<MetadataExportPreset> editMetadataPreset(QWidget *parent, Metadata
             }
             if (preset.fields.size() > 64 || std::any_of(preset.fields.cbegin(), preset.fields.cend(),
                                                         [](const QString &key) { return key.size() > 100; })) {
-                error->setText(tr("Enter up to 64 field keys of at most 100 characters each."));
+                error->setText(PreferencesText::tr("Enter up to 64 field keys of at most 100 characters each."));
                 return;
             }
         }
@@ -251,22 +254,22 @@ void editMetadataPresets(QWidget *parent, Preferences &preferences)
 {
     auto presets = preferences.metadataExportPresets;
     QDialog dialog(parent);
-    dialog.setWindowTitle(tr("Metadata Export Presets"));
+    dialog.setWindowTitle(PreferencesText::tr("Metadata Export Presets"));
     auto *layout = new QVBoxLayout(&dialog);
     auto *list = new QListWidget(&dialog);
-    list->setAccessibleName(tr("Saved metadata presets"));
+    list->setAccessibleName(PreferencesText::tr("Saved metadata presets"));
     layout->addWidget(list);
     auto *actions = new QHBoxLayout;
-    auto *add = new QPushButton(tr("Add…"), &dialog);
-    auto *edit = new QPushButton(tr("Edit…"), &dialog);
-    auto *remove = new QPushButton(tr("Remove"), &dialog);
+    auto *add = new QPushButton(PreferencesText::tr("Add…"), &dialog);
+    auto *edit = new QPushButton(PreferencesText::tr("Edit…"), &dialog);
+    auto *remove = new QPushButton(PreferencesText::tr("Remove"), &dialog);
     for (auto *button : {add, edit, remove})
         actions->addWidget(button);
     actions->addStretch();
     layout->addLayout(actions);
     auto *options = new QFormLayout;
     auto *quickCopy = new QComboBox(&dialog);
-    options->addRow(tr("&Quick copy"), quickCopy);
+    options->addRow(PreferencesText::tr("&Quick copy"), quickCopy);
     layout->addLayout(options);
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel, &dialog);
     layout->addWidget(buttons);
@@ -275,9 +278,10 @@ void editMetadataPresets(QWidget *parent, Preferences &preferences)
         list->clear();
         quickCopy->clear();
         for (const auto format : batchFormats)
-            quickCopy->addItem(tr("Visible Columns (%1)").arg(metadataFormatName(format)), static_cast<int>(format));
+            quickCopy->addItem(PreferencesText::tr("Visible Columns (%1)").arg(metadataFormatName(format)),
+                               static_cast<int>(format));
         for (const auto &preset : presets) {
-            list->addItem(tr("%1 (%2)").arg(preset.name, metadataFormatName(preset.format)));
+            list->addItem(PreferencesText::tr("%1 (%2)").arg(preset.name, metadataFormatName(preset.format)));
             quickCopy->addItem(preset.name, preset.name);
         }
         selectData(*quickCopy, choice);
@@ -343,7 +347,7 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
                                             const std::function<bool(const Preferences &)> &apply)
 {
     QDialog dialog(parent);
-    dialog.setWindowTitle(tr("Somium Preferences"));
+    dialog.setWindowTitle(PreferencesText::tr("Somium Preferences"));
     dialog.setFont(parent->font());
     // The shortcut table and the path aliases both need room to be scannable;
     // the tab widget grows with the largest page, and the initial size follows
@@ -359,61 +363,61 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
     installed.removeIf([](const QString &family) { return QFontDatabase::isPrivateFamily(family); });
 
     const auto &saved = preferences.typography;
-    auto *family = fontControl(fontsPage, installed, saved.family, tr("System UI font"));
-    auto *numeric = fontControl(fontsPage, installed, saved.numericFamily, tr("Automatic tabular font"));
+    auto *family = fontControl(fontsPage, installed, saved.family, PreferencesText::tr("System UI font"));
+    auto *numeric = fontControl(fontsPage, installed, saved.numericFamily, PreferencesText::tr("Automatic tabular font"));
     auto *weight = new QComboBox(fontsPage);
-    weight->addItem(tr("System"), 0);
-    weight->addItem(tr("Thin"), QFont::Thin);
-    weight->addItem(tr("Extra Light"), QFont::ExtraLight);
-    weight->addItem(tr("Light"), QFont::Light);
-    weight->addItem(tr("Normal"), QFont::Normal);
-    weight->addItem(tr("Medium"), QFont::Medium);
-    weight->addItem(tr("Demi Bold"), QFont::DemiBold);
-    weight->addItem(tr("Bold"), QFont::Bold);
-    weight->addItem(tr("Extra Bold"), QFont::ExtraBold);
-    weight->addItem(tr("Black"), QFont::Black);
+    weight->addItem(PreferencesText::tr("System"), 0);
+    weight->addItem(PreferencesText::tr("Thin"), QFont::Thin);
+    weight->addItem(PreferencesText::tr("Extra Light"), QFont::ExtraLight);
+    weight->addItem(PreferencesText::tr("Light"), QFont::Light);
+    weight->addItem(PreferencesText::tr("Normal"), QFont::Normal);
+    weight->addItem(PreferencesText::tr("Medium"), QFont::Medium);
+    weight->addItem(PreferencesText::tr("Demi Bold"), QFont::DemiBold);
+    weight->addItem(PreferencesText::tr("Bold"), QFont::Bold);
+    weight->addItem(PreferencesText::tr("Extra Bold"), QFont::ExtraBold);
+    weight->addItem(PreferencesText::tr("Black"), QFont::Black);
     selectData(*weight, saved.weight);
 
     auto *size = new QDoubleSpinBox(fontsPage);
     size->setRange(5.5, 64);
     size->setDecimals(1);
     size->setSingleStep(0.5);
-    size->setSuffix(tr(" pt"));
-    size->setSpecialValueText(tr("System"));
+    size->setSuffix(PreferencesText::tr(" pt"));
+    size->setSpecialValueText(PreferencesText::tr("System"));
     size->setValue(saved.pointSize > 0 ? saved.pointSize : size->minimum());
 
     auto *density = new QComboBox(fontsPage);
-    density->addItem(tr("Compact"), static_cast<int>(Density::Compact));
-    density->addItem(tr("Standard"), static_cast<int>(Density::Standard));
-    density->addItem(tr("Comfortable"), static_cast<int>(Density::Comfortable));
+    density->addItem(PreferencesText::tr("Compact"), static_cast<int>(Density::Compact));
+    density->addItem(PreferencesText::tr("Standard"), static_cast<int>(Density::Standard));
+    density->addItem(PreferencesText::tr("Comfortable"), static_cast<int>(Density::Comfortable));
     selectData(*density, static_cast<int>(saved.density));
 
     auto *language = new QComboBox(fontsPage);
-    language->addItem(tr("System language"), static_cast<int>(CjkLanguage::System));
-    language->addItem(tr("Simplified Chinese"), static_cast<int>(CjkLanguage::SimplifiedChinese));
-    language->addItem(tr("Traditional Chinese"), static_cast<int>(CjkLanguage::TraditionalChinese));
-    language->addItem(tr("Japanese"), static_cast<int>(CjkLanguage::Japanese));
-    language->addItem(tr("Korean"), static_cast<int>(CjkLanguage::Korean));
+    language->addItem(PreferencesText::tr("System language"), static_cast<int>(CjkLanguage::System));
+    language->addItem(PreferencesText::tr("Simplified Chinese"), static_cast<int>(CjkLanguage::SimplifiedChinese));
+    language->addItem(PreferencesText::tr("Traditional Chinese"), static_cast<int>(CjkLanguage::TraditionalChinese));
+    language->addItem(PreferencesText::tr("Japanese"), static_cast<int>(CjkLanguage::Japanese));
+    language->addItem(PreferencesText::tr("Korean"), static_cast<int>(CjkLanguage::Korean));
     selectData(*language, static_cast<int>(saved.cjkLanguage));
 
     auto *interfaceLanguage = new QComboBox(fontsPage);
-    interfaceLanguage->addItem(tr("Follow system"), QStringLiteral("system"));
+    interfaceLanguage->addItem(PreferencesText::tr("Follow system"), QStringLiteral("system"));
     interfaceLanguage->addItem(QStringLiteral("English"), QStringLiteral("en"));
     interfaceLanguage->addItem(QStringLiteral("简体中文"), QStringLiteral("zh_CN"));
-    interfaceLanguage->setToolTip(tr("Catalogues ship with the build. Windows opened after the change use the new "
+    interfaceLanguage->setToolTip(PreferencesText::tr("Catalogues ship with the build. Windows opened after the change use the new "
                                      "language; restart Somium to relabel the main window."));
     selectData(*interfaceLanguage, preferences.language);
 
     auto *fallback = new QListWidget(fontsPage);
     fallback->setDragDropMode(QAbstractItemView::InternalMove);
-    fallback->setAccessibleName(tr("Font fallback order"));
+    fallback->setAccessibleName(PreferencesText::tr("Font fallback order"));
     fallback->addItems(saved.fallbackFamilies);
     auto *addFamily = fontControl(fontsPage, installed, {}, {});
-    addFamily->setAccessibleName(tr("Fallback font to add"));
-    auto *add = new QPushButton(tr("Add"), fontsPage);
-    auto *remove = new QPushButton(tr("Remove"), fontsPage);
-    auto *up = new QPushButton(tr("Move Up"), fontsPage);
-    auto *down = new QPushButton(tr("Move Down"), fontsPage);
+    addFamily->setAccessibleName(PreferencesText::tr("Fallback font to add"));
+    auto *add = new QPushButton(PreferencesText::tr("Add"), fontsPage);
+    auto *remove = new QPushButton(PreferencesText::tr("Remove"), fontsPage);
+    auto *up = new QPushButton(PreferencesText::tr("Move Up"), fontsPage);
+    auto *down = new QPushButton(PreferencesText::tr("Move Down"), fontsPage);
     auto *verbs = new QHBoxLayout;
     verbs->addWidget(addFamily, 1);
     for (auto *button : {add, remove, up, down})
@@ -439,18 +443,18 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
     QObject::connect(up, &QPushButton::clicked, fallback, [move] { move(-1); });
     QObject::connect(down, &QPushButton::clicked, fallback, [move] { move(1); });
 
-    fontSettings->addRow(tr("UI font"), family);
-    fontSettings->addRow(tr("Weight"), weight);
-    fontSettings->addRow(tr("Size"), size);
-    fontSettings->addRow(tr("Row density"), density);
-    fontSettings->addRow(tr("Numeric font"), numeric);
-    fontSettings->addRow(tr("CJK glyphs"), language);
-    fontSettings->addRow(tr("Interface language"), interfaceLanguage);
-    fontSettings->addRow(tr("Font fallback order"), fallback);
+    fontSettings->addRow(PreferencesText::tr("UI font"), family);
+    fontSettings->addRow(PreferencesText::tr("Weight"), weight);
+    fontSettings->addRow(PreferencesText::tr("Size"), size);
+    fontSettings->addRow(PreferencesText::tr("Row density"), density);
+    fontSettings->addRow(PreferencesText::tr("Numeric font"), numeric);
+    fontSettings->addRow(PreferencesText::tr("CJK glyphs"), language);
+    fontSettings->addRow(PreferencesText::tr("Interface language"), interfaceLanguage);
+    fontSettings->addRow(PreferencesText::tr("Font fallback order"), fallback);
     fontSettings->addRow(verbs);
     auto *preview = new TypographyPreview(fontsPage);
-    fontSettings->addRow(tr("Preview"), preview);
-    const int fontsTab = tabs->addTab(fontsPage, tr("Typography"));
+    fontSettings->addRow(PreferencesText::tr("Preview"), preview);
+    const int fontsTab = tabs->addTab(fontsPage, PreferencesText::tr("Typography"));
 
     auto *metadataPage = new QWidget(tabs);
     auto *metadataSettings = new QFormLayout(metadataPage);
@@ -458,7 +462,7 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
     addEncodingChoices(*globalEncoding);
     selectData(*globalEncoding, static_cast<int>(preferences.tagEncoding));
     auto *folderEncoding = new QComboBox(metadataPage);
-    folderEncoding->addItem(tr("Use global setting"), -1);
+    folderEncoding->addItem(PreferencesText::tr("Use global setting"), -1);
     addEncodingChoices(*folderEncoding);
     if (preferences.folderEncodings.contains(directory))
         selectData(*folderEncoding, static_cast<int>(preferences.folderEncodings.value(directory)));
@@ -466,22 +470,22 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
     path->setTextFormat(Qt::PlainText);
     path->setWordWrap(true);
     path->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    metadataSettings->addRow(tr("Global fallback"), globalEncoding);
-    metadataSettings->addRow(tr("Current folder"), path);
-    metadataSettings->addRow(tr("Folder fallback"), folderEncoding);
-    auto *metadataPresets = new QPushButton(tr("Metadata Export Presets…"), metadataPage);
+    metadataSettings->addRow(PreferencesText::tr("Global fallback"), globalEncoding);
+    metadataSettings->addRow(PreferencesText::tr("Current folder"), path);
+    metadataSettings->addRow(PreferencesText::tr("Folder fallback"), folderEncoding);
+    auto *metadataPresets = new QPushButton(PreferencesText::tr("Metadata Export Presets…"), metadataPage);
     metadataSettings->addRow(metadataPresets);
     QObject::connect(metadataPresets, &QPushButton::clicked, metadataPage, [&] { editMetadataPresets(&dialog, preferences); });
-    const int metadataTab = tabs->addTab(metadataPage, tr("Metadata"));
+    const int metadataTab = tabs->addTab(metadataPage, PreferencesText::tr("Metadata"));
 
     auto *playbackPage = new QWidget(tabs);
     auto *playbackSettings = new QFormLayout(playbackPage);
 #if defined(Q_OS_LINUX) || defined(Q_OS_WIN)
     auto *backend = new QComboBox(playbackPage);
-    backend->addItem(tr("Automatic"), static_cast<int>(AudioBackend::Automatic));
+    backend->addItem(PreferencesText::tr("Automatic"), static_cast<int>(AudioBackend::Automatic));
 #ifdef Q_OS_WIN
-    backend->addItem(tr("WASAPI shared"), static_cast<int>(AudioBackend::WasapiShared));
-    backend->addItem(tr("WASAPI exclusive"), static_cast<int>(AudioBackend::WasapiExclusive));
+    backend->addItem(PreferencesText::tr("WASAPI shared"), static_cast<int>(AudioBackend::WasapiShared));
+    backend->addItem(PreferencesText::tr("WASAPI exclusive"), static_cast<int>(AudioBackend::WasapiExclusive));
     backend->addItem(QStringLiteral("DirectSound"), static_cast<int>(AudioBackend::DirectSound));
 #ifdef SOMIUM_HAS_ASIO
     backend->addItem(QStringLiteral("ASIO"), static_cast<int>(AudioBackend::Asio));
@@ -490,14 +494,14 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
 #ifdef SOMIUM_HAS_PIPEWIRE
     backend->addItem(QStringLiteral("PipeWire"), static_cast<int>(AudioBackend::PipeWire));
 #endif
-    backend->addItem(tr("ALSA (direct)"), static_cast<int>(AudioBackend::Alsa));
+    backend->addItem(PreferencesText::tr("ALSA (direct)"), static_cast<int>(AudioBackend::Alsa));
 #ifdef SOMIUM_HAS_JACK
     backend->addItem(QStringLiteral("JACK"), static_cast<int>(AudioBackend::Jack));
 #endif
 #endif
     backend->addItem(QStringLiteral("Qt Multimedia"), static_cast<int>(AudioBackend::Qt));
     selectData(*backend, static_cast<int>(preferences.audioOutput.backend));
-    playbackSettings->addRow(tr("Audio backend"), backend);
+    playbackSettings->addRow(PreferencesText::tr("Audio backend"), backend);
 
     // One row covers every backend: the module names its own devices, and its
     // first entry is whatever an empty choice opens. Enumeration can open a
@@ -506,7 +510,7 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
     auto *outputDevice = new QComboBox(playbackPage);
     outputDevice->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
     outputDevice->setMinimumContentsLength(28);
-    playbackSettings->addRow(tr("Output device"), outputDevice);
+    playbackSettings->addRow(PreferencesText::tr("Output device"), outputDevice);
     QHash<int, QList<AudioDevice>> deviceLists;
     QSet<int> listedBackends;
     const auto fillDevices = [&, outputDevice] {
@@ -524,7 +528,7 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
         for (const auto &device : deviceLists.value(chosen))
             outputDevice->addItem(device.label, device.id);
         if (!saved.isEmpty() && outputDevice->findData(saved) < 0)
-            outputDevice->addItem(tr("%1 (unavailable)").arg(saved), saved);
+            outputDevice->addItem(PreferencesText::tr("%1 (unavailable)").arg(saved), saved);
         selectData(*outputDevice, saved);
         if (outputDevice->currentIndex() < 0)
             outputDevice->setCurrentIndex(0);
@@ -548,19 +552,20 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
     soundFont->setTextFormat(Qt::PlainText);
     soundFont->setWordWrap(true);
     soundFont->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    auto *chooseSoundFont = new QPushButton(tr("Choose SoundFont…"), playbackPage);
-    auto *resetSoundFont = new QPushButton(tr("Use Default"), playbackPage);
+    auto *chooseSoundFont = new QPushButton(PreferencesText::tr("Choose SoundFont…"), playbackPage);
+    auto *resetSoundFont = new QPushButton(PreferencesText::tr("Use Default"), playbackPage);
     auto *soundFontButtons = new QHBoxLayout;
     soundFontButtons->addWidget(chooseSoundFont);
     soundFontButtons->addWidget(resetSoundFont);
     const auto showSoundFont = [&] {
-        soundFont->setText(preferences.midiSoundFont.isEmpty() ? tr("Automatic") : preferences.midiSoundFont);
+        soundFont->setText(preferences.midiSoundFont.isEmpty() ? PreferencesText::tr("Automatic") : preferences.midiSoundFont);
         resetSoundFont->setEnabled(!preferences.midiSoundFont.isEmpty());
     };
     showSoundFont();
     QObject::connect(chooseSoundFont, &QPushButton::clicked, playbackPage, [&] {
-        const auto selected = QFileDialog::getOpenFileName(&dialog, tr("Choose MIDI SoundFont"),
-            preferences.midiSoundFont.isEmpty() ? directory : preferences.midiSoundFont, tr("SoundFont files (*.sf2)"));
+        const auto selected = QFileDialog::getOpenFileName(&dialog, PreferencesText::tr("Choose MIDI SoundFont"),
+            preferences.midiSoundFont.isEmpty() ? directory : preferences.midiSoundFont,
+            PreferencesText::tr("SoundFont files (*.sf2)"));
         if (!selected.isEmpty()) {
             preferences.midiSoundFont = selected;
             showSoundFont();
@@ -570,16 +575,16 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
         preferences.midiSoundFont.clear();
         showSoundFont();
     });
-    playbackSettings->addRow(tr("MIDI SoundFont"), soundFont);
+    playbackSettings->addRow(PreferencesText::tr("MIDI SoundFont"), soundFont);
     playbackSettings->addRow(soundFontButtons);
-    const int playbackTab = tabs->addTab(playbackPage, tr("Playback"));
+    const int playbackTab = tabs->addTab(playbackPage, PreferencesText::tr("Playback"));
 
     auto *shortcutPage = new QWidget(tabs);
     auto *shortcutLayout = new QVBoxLayout(shortcutPage);
     auto *shortcutFilter = new QLineEdit(shortcutPage);
-    shortcutFilter->setPlaceholderText(tr("Search commands or shortcuts"));
+    shortcutFilter->setPlaceholderText(PreferencesText::tr("Search commands or shortcuts"));
     shortcutFilter->setClearButtonEnabled(true);
-    shortcutFilter->setAccessibleName(tr("Search shortcuts"));
+    shortcutFilter->setAccessibleName(PreferencesText::tr("Search shortcuts"));
     shortcutLayout->addWidget(shortcutFilter);
 
     // Order rows by command name so the whole list can be scanned at once; the
@@ -591,11 +596,12 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
     });
 
     auto *shortcutTable = new QTableWidget(int(order.size()), 3, shortcutPage);
-    shortcutTable->setAccessibleName(tr("Keyboard shortcuts"));
-    shortcutTable->setHorizontalHeaderLabels({tr("Command"), tr("Shortcut"), tr("Default")});
+    shortcutTable->setAccessibleName(PreferencesText::tr("Keyboard shortcuts"));
+    shortcutTable->setHorizontalHeaderLabels(
+        {PreferencesText::tr("Command"), PreferencesText::tr("Shortcut"), PreferencesText::tr("Default")});
     for (int column = 0; column < 3; ++column)
         shortcutTable->horizontalHeaderItem(column)->setTextAlignment(Qt::AlignLeft | Qt::AlignVCenter);
-    shortcutTable->horizontalHeaderItem(2)->setToolTip(tr("The keys used while a command is not customized."));
+    shortcutTable->horizontalHeaderItem(2)->setToolTip(PreferencesText::tr("The keys used while a command is not customized."));
     shortcutTable->verticalHeader()->hide();
     shortcutTable->setShowGrid(false);
     shortcutTable->setSelectionBehavior(QAbstractItemView::SelectRows);
@@ -613,7 +619,7 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
         QStringList labels;
         for (const auto &key : binding.defaults)
             labels.append(key.toString(QKeySequence::NativeText));
-        return labels.isEmpty() ? tr("Unassigned") : labels.join(QStringLiteral(", "));
+        return labels.isEmpty() ? PreferencesText::tr("Unassigned") : labels.join(QStringLiteral(", "));
     };
     QVector<QKeySequenceEdit *> editors(bindings.size());
     QHash<const QWidget *, int> editorRow;
@@ -632,7 +638,7 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
         editor->setMaximumSequenceLength(1);
         editor->setClearButtonEnabled(true);
         editor->setKeySequence(shortcutKeys(binding, preferences.shortcuts).value(0));
-        editor->setToolTip(tr("Press the keys to use. Clear the field to leave %1 unassigned.").arg(binding.label));
+        editor->setToolTip(PreferencesText::tr("Press the keys to use. Clear the field to leave %1 unassigned.").arg(binding.label));
         shortcutTable->setCellWidget(row, 1, editor);
         editors[index] = editor;
         editorRow.insert(editor, row);
@@ -642,7 +648,7 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
     shortcutLayout->addWidget(shortcutTable, 1);
 
     auto *shortcutActions = new QHBoxLayout;
-    auto *restore = new QPushButton(tr("Restore Default"), shortcutPage);
+    auto *restore = new QPushButton(PreferencesText::tr("Restore Default"), shortcutPage);
     restore->setEnabled(false);
     shortcutActions->addWidget(restore);
     shortcutActions->addStretch();
@@ -654,15 +660,15 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
     recall->setClearButtonEnabled(true);
     recall->setKeySequence(QKeySequence::fromString(preferences.recallShortcut, QKeySequence::PortableText));
     recall->setEnabled(GlobalShortcut::supported());
-    globalSettings->addRow(tr("Global recall"), recall);
+    globalSettings->addRow(PreferencesText::tr("Global recall"), recall);
     shortcutLayout->addLayout(globalSettings);
     if (!recall->isEnabled() || QGuiApplication::platformName().startsWith(u"wayland")) {
-        auto *desktop = new QLabel(tr("Configure Somium --toggle in your desktop keyboard settings."), shortcutPage);
+        auto *desktop = new QLabel(PreferencesText::tr("Configure Somium --toggle in your desktop keyboard settings."), shortcutPage);
         desktop->setProperty("role", QStringLiteral("muted"));
         desktop->setWordWrap(true);
         shortcutLayout->addWidget(desktop);
     }
-    const int shortcutsTab = tabs->addTab(shortcutPage, tr("Shortcuts"));
+    const int shortcutsTab = tabs->addTab(shortcutPage, PreferencesText::tr("Shortcuts"));
 
     // Everything that used to live only behind View, Playback, Selection, the
     // status-bar scan menu and the file menu is collected here as well, so the
@@ -670,60 +676,60 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
     // it. The menus keep their one-click items and link back to this page.
     auto *workspacePage = new QWidget(tabs);
     auto *workspaceLayout = new QVBoxLayout(workspacePage);
-    auto *windowBox = new QGroupBox(tr("Window"), workspacePage);
+    auto *windowBox = new QGroupBox(PreferencesText::tr("Window"), workspacePage);
     auto *windowForm = new QFormLayout(windowBox);
-    auto *borderless = new QCheckBox(tr("Borderless window"), windowBox);
-    borderless->setToolTip(tr("Hide the platform title bar and draw the frame edge and resize handles instead."));
-    auto *keepInTray = new QCheckBox(tr("Keep running in the tray"), windowBox);
-    keepInTray->setToolTip(tr("Closing the window hides it; Quit Completely ends the process."));
-    auto *escapeHides = new QCheckBox(tr("Escape hides the window"), windowBox);
+    auto *borderless = new QCheckBox(PreferencesText::tr("Borderless window"), windowBox);
+    borderless->setToolTip(PreferencesText::tr("Hide the platform title bar and draw the frame edge and resize handles instead."));
+    auto *keepInTray = new QCheckBox(PreferencesText::tr("Keep running in the tray"), windowBox);
+    keepInTray->setToolTip(PreferencesText::tr("Closing the window hides it; Quit Completely ends the process."));
+    auto *escapeHides = new QCheckBox(PreferencesText::tr("Escape hides the window"), windowBox);
     auto *motion = new QComboBox(windowBox);
-    for (const auto &[setting, label] : {std::pair{MotionSetting::System, tr("Follow system")},
-            std::pair{MotionSetting::Reduced, tr("Reduced")},
-            std::pair{MotionSetting::Full, tr("Full")}})
+    for (const auto &[setting, label] : {std::pair{MotionSetting::System, PreferencesText::tr("Follow system")},
+            std::pair{MotionSetting::Reduced, PreferencesText::tr("Reduced")},
+            std::pair{MotionSetting::Full, PreferencesText::tr("Full")}})
         motion->addItem(label, static_cast<int>(setting));
-    motion->setToolTip(tr("Reduced stops the meter decay and moves the playhead in coarse steps instead of every frame."));
+    motion->setToolTip(PreferencesText::tr("Reduced stops the meter decay and moves the playhead in coarse steps instead of every frame."));
     selectData(*motion, static_cast<int>(preferences.motion));
     windowForm->addRow(borderless);
     windowForm->addRow(keepInTray);
     windowForm->addRow(escapeHides);
-    windowForm->addRow(tr("Motion"), motion);
+    windowForm->addRow(PreferencesText::tr("Motion"), motion);
     workspaceLayout->addWidget(windowBox);
 
-    auto *layoutBox = new QGroupBox(tr("Layout"), workspacePage);
+    auto *layoutBox = new QGroupBox(PreferencesText::tr("Layout"), workspacePage);
     auto *layoutForm = new QFormLayout(layoutBox);
-    auto *foldersSidebar = new QCheckBox(tr("Folders sidebar"), layoutBox);
-    auto *separateChannels = new QCheckBox(tr("Separate waveform channels"), layoutBox);
+    auto *foldersSidebar = new QCheckBox(PreferencesText::tr("Folders sidebar"), layoutBox);
+    auto *separateChannels = new QCheckBox(PreferencesText::tr("Separate waveform channels"), layoutBox);
     layoutForm->addRow(foldersSidebar);
     layoutForm->addRow(separateChannels);
     workspaceLayout->addWidget(layoutBox);
 
-    auto *browsingBox = new QGroupBox(tr("Browsing and playback"), workspacePage);
+    auto *browsingBox = new QGroupBox(PreferencesText::tr("Browsing and playback"), workspacePage);
     auto *browsingForm = new QFormLayout(browsingBox);
     auto *scanMode = new QComboBox(browsingBox);
-    scanMode->addItem(tr("Detail"), static_cast<int>(FolderScanMode::Detail));
-    scanMode->addItem(tr("Cache"), static_cast<int>(FolderScanMode::Cache));
-    scanMode->addItem(tr("Bullet"), static_cast<int>(FolderScanMode::Bullet));
-    scanMode->setToolTip(tr("Detail reads tags as rows appear, Cache reuses the folder snapshot, Bullet defers metadata."));
+    scanMode->addItem(PreferencesText::tr("Detail"), static_cast<int>(FolderScanMode::Detail));
+    scanMode->addItem(PreferencesText::tr("Cache"), static_cast<int>(FolderScanMode::Cache));
+    scanMode->addItem(PreferencesText::tr("Bullet"), static_cast<int>(FolderScanMode::Bullet));
+    scanMode->setToolTip(PreferencesText::tr("Detail reads tags as rows appear, Cache reuses the folder snapshot, Bullet defers metadata."));
     selectData(*scanMode, static_cast<int>(preferences.folderScanMode));
-    auto *throttle = new QCheckBox(tr("Throttle background scans"), browsingBox);
-    auto *doubleClick = new QCheckBox(tr("Double-click auditions"), browsingBox);
-    doubleClick->setToolTip(tr("When off, a double-click only selects; playback starts from the transport or the keyboard."));
-    auto *keepPosition = new QCheckBox(tr("Keep position when switching files"), browsingBox);
+    auto *throttle = new QCheckBox(PreferencesText::tr("Throttle background scans"), browsingBox);
+    auto *doubleClick = new QCheckBox(PreferencesText::tr("Double-click auditions"), browsingBox);
+    doubleClick->setToolTip(PreferencesText::tr("When off, a double-click only selects; playback starts from the transport or the keyboard."));
+    auto *keepPosition = new QCheckBox(PreferencesText::tr("Keep position when switching files"), browsingBox);
     auto *afterTrack = new QComboBox(browsingBox);
-    for (const auto &[mode, label] : {std::pair{PlaybackMode::PlayOne, tr("Stop")},
-            std::pair{PlaybackMode::Sequential, tr("Play Next")},
-            std::pair{PlaybackMode::RepeatList, tr("Repeat List")},
-            std::pair{PlaybackMode::Shuffle, tr("Shuffle")}})
+    for (const auto &[mode, label] : {std::pair{PlaybackMode::PlayOne, PreferencesText::tr("Stop")},
+            std::pair{PlaybackMode::Sequential, PreferencesText::tr("Play Next")},
+            std::pair{PlaybackMode::RepeatList, PreferencesText::tr("Repeat List")},
+            std::pair{PlaybackMode::Shuffle, PreferencesText::tr("Shuffle")}})
         afterTrack->addItem(label, static_cast<int>(mode));
     selectData(*afterTrack, static_cast<int>(preferences.playbackMode));
     auto *snap = new QComboBox(browsingBox);
-    for (const auto &[mode, label] : {std::pair{WaveformSnap::Off, tr("Off")},
-            std::pair{WaveformSnap::ZeroCrossing, tr("Zero Crossing")},
-            std::pair{WaveformSnap::Transient, tr("Transient")}})
+    for (const auto &[mode, label] : {std::pair{WaveformSnap::Off, PreferencesText::tr("Off")},
+            std::pair{WaveformSnap::ZeroCrossing, PreferencesText::tr("Zero Crossing")},
+            std::pair{WaveformSnap::Transient, PreferencesText::tr("Transient")}})
         snap->addItem(label, static_cast<int>(mode));
     selectData(*snap, static_cast<int>(preferences.waveformSnap));
-    auto *exportHeaders = new QCheckBox(tr("Include column headers when exporting metadata"), browsingBox);
+    auto *exportHeaders = new QCheckBox(PreferencesText::tr("Include column headers when exporting metadata"), browsingBox);
     borderless->setChecked(preferences.borderlessWindow);
     keepInTray->setChecked(preferences.keepInTray);
     escapeHides->setChecked(preferences.escapeHides);
@@ -733,25 +739,25 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
     doubleClick->setChecked(preferences.doubleClickAuditions);
     keepPosition->setChecked(preferences.keepPlaybackPosition);
     exportHeaders->setChecked(preferences.metadataExportHeaders);
-    browsingForm->addRow(tr("Folder scan mode"), scanMode);
+    browsingForm->addRow(PreferencesText::tr("Folder scan mode"), scanMode);
     browsingForm->addRow(throttle);
     browsingForm->addRow(doubleClick);
     browsingForm->addRow(keepPosition);
-    browsingForm->addRow(tr("After a track ends"), afterTrack);
-    browsingForm->addRow(tr("Snap selection to"), snap);
+    browsingForm->addRow(PreferencesText::tr("After a track ends"), afterTrack);
+    browsingForm->addRow(PreferencesText::tr("Snap selection to"), snap);
     browsingForm->addRow(exportHeaders);
     workspaceLayout->addWidget(browsingBox);
     workspaceLayout->addStretch(1);
-    const int workspaceTab = tabs->addTab(workspacePage, tr("Workspace"));
+    const int workspaceTab = tabs->addTab(workspacePage, PreferencesText::tr("Workspace"));
 
     auto *pathsPage = new QWidget(tabs);
     auto *pathsLayout = new QVBoxLayout(pathsPage);
-    auto *pathInfo = new QLabel(tr("Aliases map saved folders when a profile opens on another operating system."), pathsPage);
+    auto *pathInfo = new QLabel(PreferencesText::tr("Aliases map saved folders when a profile opens on another operating system."), pathsPage);
     pathInfo->setWordWrap(true);
     pathsLayout->addWidget(pathInfo);
     auto *pathTable = new QTableWidget(0, 3, pathsPage);
-    pathTable->setAccessibleName(tr("Path aliases"));
-    pathTable->setHorizontalHeaderLabels({tr("Alias"), tr("Windows root"), tr("Ubuntu root")});
+    pathTable->setAccessibleName(PreferencesText::tr("Path aliases"));
+    pathTable->setHorizontalHeaderLabels({PreferencesText::tr("Alias"), PreferencesText::tr("Windows root"), PreferencesText::tr("Ubuntu root")});
     pathTable->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
     pathTable->verticalHeader()->hide();
     pathTable->setSelectionBehavior(QAbstractItemView::SelectRows);
@@ -766,8 +772,8 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
     for (const auto &alias : std::as_const(preferences.pathAliases))
         appendAlias(alias);
     auto *pathButtons = new QHBoxLayout;
-    auto *addAlias = new QPushButton(tr("Add Alias"), pathsPage);
-    auto *removeAlias = new QPushButton(tr("Remove Alias"), pathsPage);
+    auto *addAlias = new QPushButton(PreferencesText::tr("Add Alias"), pathsPage);
+    auto *removeAlias = new QPushButton(PreferencesText::tr("Remove Alias"), pathsPage);
     pathButtons->addWidget(addAlias);
     pathButtons->addWidget(removeAlias);
     pathButtons->addStretch();
@@ -789,7 +795,7 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
     pathError->setWordWrap(true);
     pathError->hide();
     pathsLayout->addWidget(pathError);
-    const int pathTab = tabs->addTab(pathsPage, tr("Path Aliases"));
+    const int pathTab = tabs->addTab(pathsPage, PreferencesText::tr("Path Aliases"));
 
     // A dialog-level banner rather than a label on one page: a conflict blocks
     // saving from any tab, so its reason and the way back to the field travel
@@ -806,22 +812,22 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
     bannerText->setWordWrap(true);
     bannerText->setTextInteractionFlags(Qt::TextSelectableByMouse);
     bannerText->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-    auto *review = new QPushButton(tr("Review"), conflictBanner);
-    review->setToolTip(tr("Show the conflicting fields on the Shortcuts page."));
+    auto *review = new QPushButton(PreferencesText::tr("Review"), conflictBanner);
+    review->setToolTip(PreferencesText::tr("Show the conflicting fields on the Shortcuts page."));
     bannerLayout->addWidget(bannerText, 1);
     bannerLayout->addWidget(review, 0, Qt::AlignTop);
     conflictBanner->hide();
     layout->addWidget(conflictBanner);
 
     auto *footer = new QHBoxLayout;
-    auto *restoreAll = new QPushButton(tr("Restore All Defaults"), &dialog);
-    restoreAll->setToolTip(tr("Reset the typography, encoding, playback, workspace and shortcut settings. "
+    auto *restoreAll = new QPushButton(PreferencesText::tr("Restore All Defaults"), &dialog);
+    restoreAll->setToolTip(PreferencesText::tr("Reset the typography, encoding, playback, workspace and shortcut settings. "
                               "The theme, path aliases, export presets, indexed folders and favorites are kept."));
     auto *appliedNote = new QLabel(&dialog);
     appliedNote->setProperty("role", QStringLiteral("muted"));
     appliedNote->hide();
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel, &dialog);
-    auto *applyButton = buttons->addButton(tr("Apply"), QDialogButtonBox::ApplyRole);
+    auto *applyButton = buttons->addButton(PreferencesText::tr("Apply"), QDialogButtonBox::ApplyRole);
     footer->addWidget(restoreAll);
     footer->addSpacing(8);
     footer->addWidget(appliedNote, 1);
@@ -878,7 +884,7 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
             const auto windowsKey = alias.windowsRoot.toCaseFolded();
             if (!validPathAlias(alias) || names.contains(nameKey) || windowsRoots.contains(windowsKey)
                 || ubuntuRoots.contains(alias.ubuntuRoot)) {
-                pathError->setText(tr("Row %1 needs a unique name and unique absolute roots, such as D:/Sounds and /media/Sounds.")
+                pathError->setText(PreferencesText::tr("Row %1 needs a unique name and unique absolute roots, such as D:/Sounds and /media/Sounds.")
                     .arg(row + 1));
                 pathError->show();
                 tabs->setCurrentIndex(pathTab);
@@ -938,7 +944,7 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
         const auto recallKey = recall->keySequence();
         if (recall->isEnabled() && !recallKey.isEmpty() && !GlobalShortcut::valid(recallKey)) {
             problems.append({ShortcutProblemKind::RecallDuplicate, recallKey, {},
-                             tr("For global recall, use Ctrl, Alt, or the system key with a letter, number, Space, or F1–F11.")});
+                             PreferencesText::tr("For global recall, use Ctrl, Alt, or the system key with a letter, number, Space, or F1–F11.")});
         }
         QStringList messages;
         blockedBindings.clear();
@@ -953,7 +959,7 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
         const bool valid = problems.isEmpty();
         buttons->button(QDialogButtonBox::Save)->setEnabled(valid);
         applyButton->setEnabled(valid && bool(apply));
-        tabs->setTabText(shortcutsTab, valid ? tr("Shortcuts") : tr("Shortcuts (%1)").arg(problems.size()));
+        tabs->setTabText(shortcutsTab, valid ? PreferencesText::tr("Shortcuts") : PreferencesText::tr("Shortcuts (%1)").arg(problems.size()));
         for (int row = 0; row < int(order.size()); ++row) {
             const auto &binding = bindings.at(order.at(row));
             auto *name = shortcutTable->item(row, 0);
@@ -961,7 +967,7 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
                 continue;
             const bool bad = blockedBindings.contains(binding.id);
             name->setIcon(bad ? warningIcon : QIcon{});
-            name->setToolTip(bad ? tr("This command shares its key; change it or clear the field.") : QString{});
+            name->setToolTip(bad ? PreferencesText::tr("This command shares its key; change it or clear the field.") : QString{});
         }
     };
     QObject::connect(review, &QPushButton::clicked, &dialog, [&] {
@@ -1058,11 +1064,11 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
         if (!next)
             return;
         if (apply && !apply(*next)) {
-            bannerText->setText(tr("These settings could not be saved."));
+            bannerText->setText(PreferencesText::tr("These settings could not be saved."));
             conflictBanner->show();
             return;
         }
-        appliedNote->setText(tr("Applied."));
+        appliedNote->setText(PreferencesText::tr("Applied."));
         appliedNote->show();
         appliedTimer.start();
     });
@@ -1070,10 +1076,10 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
     QObject::connect(restoreAll, &QPushButton::clicked, &dialog, [&] {
         QMessageBox box(&dialog);
         box.setIcon(QMessageBox::Question);
-        box.setWindowTitle(tr("Restore All Defaults"));
-        box.setText(tr("Reset the typography, encoding, playback, workspace and shortcut settings? "
+        box.setWindowTitle(PreferencesText::tr("Restore All Defaults"));
+        box.setText(PreferencesText::tr("Reset the typography, encoding, playback, workspace and shortcut settings? "
                        "Path aliases, export presets, indexed folders, favorites and the theme are kept."));
-        auto *restoreButton = box.addButton(tr("Restore Defaults"), QMessageBox::DestructiveRole);
+        auto *restoreButton = box.addButton(PreferencesText::tr("Restore Defaults"), QMessageBox::DestructiveRole);
         box.addButton(QMessageBox::Cancel);
         box.exec();
         if (box.clickedButton() != restoreButton)
@@ -1165,31 +1171,31 @@ std::optional<Preferences> editPreferences(QWidget *parent, Preferences preferen
 std::optional<ClipPreset> editClipPreset(QWidget *parent, ClipPreset preset)
 {
     QDialog dialog(parent);
-    dialog.setWindowTitle(tr("WAV Export Preset"));
+    dialog.setWindowTitle(PreferencesText::tr("WAV Export Preset"));
     auto *form = new QFormLayout(&dialog);
     auto *encoding = new QComboBox(&dialog);
-    encoding->addItem(tr("16-bit PCM"), static_cast<int>(ClipEncoding::Pcm16));
-    encoding->addItem(tr("24-bit PCM"), static_cast<int>(ClipEncoding::Pcm24));
-    encoding->addItem(tr("32-bit float"), static_cast<int>(ClipEncoding::Float32));
+    encoding->addItem(PreferencesText::tr("16-bit PCM"), static_cast<int>(ClipEncoding::Pcm16));
+    encoding->addItem(PreferencesText::tr("24-bit PCM"), static_cast<int>(ClipEncoding::Pcm24));
+    encoding->addItem(PreferencesText::tr("32-bit float"), static_cast<int>(ClipEncoding::Float32));
     selectData(*encoding, static_cast<int>(preset.encoding));
-    form->addRow(tr("&Encoding"), encoding);
+    form->addRow(PreferencesText::tr("&Encoding"), encoding);
 
     auto *rate = new QComboBox(&dialog);
-    rate->addItem(tr("Same as source"), 0);
+    rate->addItem(PreferencesText::tr("Same as source"), 0);
     for (const int hz : {8000, 16000, 22050, 24000, 32000, 44100, 48000, 88200, 96000, 176400, 192000, 352800, 384000})
-        rate->addItem(tr("%1 Hz").arg(QLocale().toString(hz)), hz);
+        rate->addItem(PreferencesText::tr("%1 Hz").arg(QLocale().toString(hz)), hz);
     if (preset.sampleRate > 0 && rate->findData(preset.sampleRate) < 0)
-        rate->addItem(tr("%1 Hz").arg(QLocale().toString(preset.sampleRate)), preset.sampleRate);
+        rate->addItem(PreferencesText::tr("%1 Hz").arg(QLocale().toString(preset.sampleRate)), preset.sampleRate);
     selectData(*rate, preset.sampleRate);
-    form->addRow(tr("Sample &rate"), rate);
+    form->addRow(PreferencesText::tr("Sample &rate"), rate);
 
     auto *channels = new QComboBox(&dialog);
-    channels->addItem(tr("Same as source"), static_cast<int>(ClipChannels::Source));
-    channels->addItem(tr("Mono"), static_cast<int>(ClipChannels::Mono));
-    channels->addItem(tr("Stereo"), static_cast<int>(ClipChannels::Stereo));
+    channels->addItem(PreferencesText::tr("Same as source"), static_cast<int>(ClipChannels::Source));
+    channels->addItem(PreferencesText::tr("Mono"), static_cast<int>(ClipChannels::Mono));
+    channels->addItem(PreferencesText::tr("Stereo"), static_cast<int>(ClipChannels::Stereo));
     selectData(*channels, static_cast<int>(preset.channels));
-    form->addRow(tr("&Channels"), channels);
-    auto *metadata = new QCheckBox(tr("Retain supported &tags and cues"), &dialog);
+    form->addRow(PreferencesText::tr("&Channels"), channels);
+    auto *metadata = new QCheckBox(PreferencesText::tr("Retain supported &tags and cues"), &dialog);
     metadata->setChecked(preset.retainMetadata);
     form->addRow(metadata);
 

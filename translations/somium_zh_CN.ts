@@ -547,6 +547,839 @@
     </message>
 </context>
 <context>
+    <name>Preferences</name>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="84" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="482" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="558" />
+        <source>Automatic</source>
+        <translation>自动</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="85" />
+        <source>GBK</source>
+        <translation>GBK</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="86" />
+        <source>Shift-JIS</source>
+        <translation>Shift-JIS</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="87" />
+        <source>Latin-1</source>
+        <translation>Latin-1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="102" />
+        <source>Typography preview</source>
+        <translation>字体预览</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="138" />
+        <source>Name</source>
+        <translation>名称</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="138" />
+        <source>Duration</source>
+        <translation>时长</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="138" />
+        <source>Rate</source>
+        <translation>速率</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="138" />
+        <source>Description</source>
+        <translation>描述</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="178" />
+        <source>Metadata Export Preset</source>
+        <translation>元数据导出预设</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="188" />
+        <source>Use visible columns</source>
+        <translation>使用可见列</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="189" />
+        <source>Enter comma-separated metadata keys in output order, such as file_name, hz, description, full_path.</source>
+        <translation>按输出顺序输入以逗号分隔的元数据键，例如 file_name, hz, description, full_path。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="191" />
+        <source>{file_name} | {hz} Hz | {duration} s | {description} | {full_path}</source>
+        <translation>{file_name} | {hz} Hz | {duration} s | {description} | {full_path}</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="195" />
+        <source>&amp;Name</source>
+        <translation>名称(&amp;N)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="196" />
+        <source>&amp;Format</source>
+        <translation>格式(&amp;F)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="197" />
+        <source>&amp;Field keys</source>
+        <translation>字段键(&amp;F)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="198" />
+        <source>&amp;Template</source>
+        <translation>模板(&amp;T)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="214" />
+        <source>Enter a preset name.</source>
+        <translation>请输入预设名称。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="219" />
+        <source>Choose a unique preset name.</source>
+        <translation>请选择唯一的预设名称。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="241" />
+        <source>Enter up to 64 field keys of at most 100 characters each.</source>
+        <translation>最多输入 64 个字段键，每个不超过 100 个字符。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="255" />
+        <source>Metadata Export Presets</source>
+        <translation>元数据导出预设</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="258" />
+        <source>Saved metadata presets</source>
+        <translation>已保存的元数据预设</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="261" />
+        <source>Add…</source>
+        <translation>添加…</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="262" />
+        <source>Edit…</source>
+        <translation>编辑…</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="263" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="415" />
+        <source>Remove</source>
+        <translation>移除</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="270" />
+        <source>&amp;Quick copy</source>
+        <translation>快速复制(&amp;Q)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="279" />
+        <source>Visible Columns (%1)</source>
+        <translation>可见列 (%1)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="281" />
+        <source>%1 (%2)</source>
+        <translation>%1 (%2)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="347" />
+        <source>Somium Preferences</source>
+        <translation>Somium 首选项</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="363" />
+        <source>System UI font</source>
+        <translation>系统界面字体</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="364" />
+        <source>Automatic tabular font</source>
+        <translation>自动等宽字体</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="366" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="383" />
+        <source>System</source>
+        <translation>系统</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="367" />
+        <source>Thin</source>
+        <translation>极细</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="368" />
+        <source>Extra Light</source>
+        <translation>超细</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="369" />
+        <source>Light</source>
+        <translation>细体</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="370" />
+        <source>Normal</source>
+        <translation>常规</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="371" />
+        <source>Medium</source>
+        <translation>中等</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="372" />
+        <source>Demi Bold</source>
+        <translation>半粗</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="373" />
+        <source>Bold</source>
+        <translation>粗体</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="374" />
+        <source>Extra Bold</source>
+        <translation>特粗</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="375" />
+        <source>Black</source>
+        <translation>黑体</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="382" />
+        <source> pt</source>
+        <translation>pt</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="387" />
+        <source>Compact</source>
+        <translation>紧凑</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="388" />
+        <source>Standard</source>
+        <translation>标准</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="389" />
+        <source>Comfortable</source>
+        <translation>舒适</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="393" />
+        <source>System language</source>
+        <translation>系统语言</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="394" />
+        <source>Simplified Chinese</source>
+        <translation>简体中文</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="395" />
+        <source>Traditional Chinese</source>
+        <translation>繁体中文</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="396" />
+        <source>Japanese</source>
+        <translation>日语</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="397" />
+        <source>Korean</source>
+        <translation>韩语</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="401" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="682" />
+        <source>Follow system</source>
+        <translation>跟随系统</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="404" />
+        <source>Catalogues ship with the build. Windows opened after the change use the new language; restart Somium to relabel the main window.</source>
+        <translation>翻译目录随构建一起发布。更改后新打开的窗口会使用新语言；重启 Somium 可重新标记主窗口。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="410" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="450" />
+        <source>Font fallback order</source>
+        <translation>字体回退顺序</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="413" />
+        <source>Fallback font to add</source>
+        <translation>要添加的后备字体</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="414" />
+        <source>Add</source>
+        <translation>添加</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="416" />
+        <source>Move Up</source>
+        <translation>上移</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="417" />
+        <source>Move Down</source>
+        <translation>下移</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="443" />
+        <source>UI font</source>
+        <translation>界面字体</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="444" />
+        <source>Weight</source>
+        <translation>字重</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="445" />
+        <source>Size</source>
+        <translation>字号</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="446" />
+        <source>Row density</source>
+        <translation>行密度</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="447" />
+        <source>Numeric font</source>
+        <translation>数字字体</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="448" />
+        <source>CJK glyphs</source>
+        <translation>中日韩字形</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="449" />
+        <source>Interface language</source>
+        <translation>界面语言</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="453" />
+        <source>Preview</source>
+        <translation>预览</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="454" />
+        <source>Typography</source>
+        <translation>排版</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="462" />
+        <source>Use global setting</source>
+        <translation>使用全局设置</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="470" />
+        <source>Global fallback</source>
+        <translation>全局后备</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="471" />
+        <source>Current folder</source>
+        <translation>当前文件夹</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="472" />
+        <source>Folder fallback</source>
+        <translation>文件夹后备</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="473" />
+        <source>Metadata Export Presets…</source>
+        <translation>元数据导出预设…</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="476" />
+        <source>Metadata</source>
+        <translation>元数据</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="484" />
+        <source>WASAPI shared</source>
+        <translation>WASAPI 共享</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="485" />
+        <source>WASAPI exclusive</source>
+        <translation>WASAPI 独占</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="494" />
+        <source>ALSA (direct)</source>
+        <translation>ALSA（直接）</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="501" />
+        <source>Audio backend</source>
+        <translation>音频后端</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="510" />
+        <source>Output device</source>
+        <translation>输出设备</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="528" />
+        <source>%1 (unavailable)</source>
+        <translation>%1（不可用）</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="552" />
+        <source>Choose SoundFont…</source>
+        <translation>选择 SoundFont…</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="553" />
+        <source>Use Default</source>
+        <translation>使用默认</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="563" />
+        <source>Choose MIDI SoundFont</source>
+        <translation>选择 MIDI SoundFont</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="564" />
+        <source>SoundFont files (*.sf2)</source>
+        <translation>SoundFont 文件 (*.sf2)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="574" />
+        <source>MIDI SoundFont</source>
+        <translation>MIDI SoundFont</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="576" />
+        <source>Playback</source>
+        <translation>播放</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="581" />
+        <source>Search commands or shortcuts</source>
+        <translation>搜索命令或快捷键</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="583" />
+        <source>Search shortcuts</source>
+        <translation>搜索快捷键</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="595" />
+        <source>Keyboard shortcuts</source>
+        <translation>键盘快捷键</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="596" />
+        <source>Command</source>
+        <translation>命令</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="596" />
+        <source>Shortcut</source>
+        <translation>快捷键</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="596" />
+        <source>Default</source>
+        <translation>默认</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="599" />
+        <source>The keys used while a command is not customized.</source>
+        <translation>命令未自定义时使用的按键。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="617" />
+        <source>Unassigned</source>
+        <translation>未分配</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="636" />
+        <source>Press the keys to use. Clear the field to leave %1 unassigned.</source>
+        <translation>按下要使用的按键。清空该字段可让 %1 保持未分配。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="646" />
+        <source>Restore Default</source>
+        <translation>恢复默认</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="658" />
+        <source>Global recall</source>
+        <translation>全局唤起</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="661" />
+        <source>Configure Somium --toggle in your desktop keyboard settings.</source>
+        <translation>请在桌面键盘设置中配置 Somium --toggle。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="666" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="957" />
+        <source>Shortcuts</source>
+        <translation>快捷键</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="674" />
+        <source>Window</source>
+        <translation>窗口</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="676" />
+        <source>Borderless window</source>
+        <translation>无边框窗口</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="677" />
+        <source>Hide the platform title bar and draw the frame edge and resize handles instead.</source>
+        <translation>隐藏系统标题栏，改由应用绘制边框和缩放手柄。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="678" />
+        <source>Keep running in the tray</source>
+        <translation>驻留托盘</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="679" />
+        <source>Closing the window hides it; Quit Completely ends the process.</source>
+        <translation>关闭窗口只会隐藏窗口；“彻底退出”才会结束进程。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="680" />
+        <source>Escape hides the window</source>
+        <translation>按 Esc 隐藏窗口</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="683" />
+        <source>Reduced</source>
+        <translation>减弱</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="684" />
+        <source>Full</source>
+        <translation>完整</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="686" />
+        <source>Reduced stops the meter decay and moves the playhead in coarse steps instead of every frame.</source>
+        <translation>“减弱”会关闭电平表回落动画，并让播放头以较粗的步长移动，而不是逐帧刷新。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="691" />
+        <source>Motion</source>
+        <translation>动效</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="694" />
+        <source>Layout</source>
+        <translation>布局</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="696" />
+        <source>Folders sidebar</source>
+        <translation>文件夹侧栏</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="697" />
+        <source>Separate waveform channels</source>
+        <translation>分离波形声道</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="702" />
+        <source>Browsing and playback</source>
+        <translation>浏览与播放</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="705" />
+        <source>Detail</source>
+        <translation>详细</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="706" />
+        <source>Cache</source>
+        <translation>缓存</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="707" />
+        <source>Bullet</source>
+        <translation>速览</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="708" />
+        <source>Detail reads tags as rows appear, Cache reuses the folder snapshot, Bullet defers metadata.</source>
+        <translation>详细模式在行出现时读取标签，缓存模式复用文件夹快照，速览模式延后读取元数据。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="710" />
+        <source>Throttle background scans</source>
+        <translation>限制后台扫描速度</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="711" />
+        <source>Double-click auditions</source>
+        <translation>双击试听</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="712" />
+        <source>When off, a double-click only selects; playback starts from the transport or the keyboard.</source>
+        <translation>关闭时，双击仅选择文件；播放需通过传输控件或键盘启动。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="713" />
+        <source>Keep position when switching files</source>
+        <translation>切换文件时保持位置</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="715" />
+        <source>Stop</source>
+        <translation>停止</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="716" />
+        <source>Play Next</source>
+        <translation>播放下一首</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="717" />
+        <source>Repeat List</source>
+        <translation>列表循环</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="718" />
+        <source>Shuffle</source>
+        <translation>随机播放</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="722" />
+        <source>Off</source>
+        <translation>关闭</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="723" />
+        <source>Zero Crossing</source>
+        <translation>过零点</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="724" />
+        <source>Transient</source>
+        <translation>瞬态</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="727" />
+        <source>Include column headers when exporting metadata</source>
+        <translation>导出元数据时包含列标题</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="737" />
+        <source>Folder scan mode</source>
+        <translation>文件夹扫描模式</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="741" />
+        <source>After a track ends</source>
+        <translation>曲目结束后</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="742" />
+        <source>Snap selection to</source>
+        <translation>选择吸附到</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="746" />
+        <source>Workspace</source>
+        <translation>工作区</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="750" />
+        <source>Aliases map saved folders when a profile opens on another operating system.</source>
+        <translation>当配置在其他操作系统上打开时，别名用于映射已保存的文件夹。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="754" />
+        <source>Path aliases</source>
+        <translation>路径别名</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="755" />
+        <source>Alias</source>
+        <translation>别名</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="755" />
+        <source>Windows root</source>
+        <translation>Windows 根路径</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="755" />
+        <source>Ubuntu root</source>
+        <translation>Ubuntu 根路径</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="770" />
+        <source>Add Alias</source>
+        <translation>添加别名</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="771" />
+        <source>Remove Alias</source>
+        <translation>移除别名</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="793" />
+        <source>Path Aliases</source>
+        <translation>路径别名</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="810" />
+        <source>Review</source>
+        <translation>检查</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="811" />
+        <source>Show the conflicting fields on the Shortcuts page.</source>
+        <translation>在快捷键页面显示冲突的字段。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="818" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="1074" />
+        <source>Restore All Defaults</source>
+        <translation>恢复所有默认值</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="819" />
+        <source>Reset the typography, encoding, playback, workspace and shortcut settings. The theme, path aliases, export presets, indexed folders and favorites are kept.</source>
+        <translation>重置字体、编码、播放、工作区和快捷键设置。主题、路径别名、导出预设、索引文件夹和收藏会保留。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="825" />
+        <source>Apply</source>
+        <translation>应用</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="882" />
+        <source>Row %1 needs a unique name and unique absolute roots, such as D:/Sounds and /media/Sounds.</source>
+        <translation>第 %1 行需要唯一名称和唯一的绝对根路径，例如 D:/Sounds 和 /media/Sounds。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="942" />
+        <source>For global recall, use Ctrl, Alt, or the system key with a letter, number, Space, or F1–F11.</source>
+        <translation>全局唤起请使用 Ctrl、Alt 或系统键配合字母、数字、空格或 F1–F11。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="957" />
+        <source>Shortcuts (%1)</source>
+        <translation>快捷键 (%1)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="965" />
+        <source>This command shares its key; change it or clear the field.</source>
+        <translation>此命令的按键与其他命令冲突；请更改或清空该字段。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="1062" />
+        <source>These settings could not be saved.</source>
+        <translation>这些设置无法保存。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="1066" />
+        <source>Applied.</source>
+        <translation>已应用。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="1075" />
+        <source>Reset the typography, encoding, playback, workspace and shortcut settings? Path aliases, export presets, indexed folders, favorites and the theme are kept.</source>
+        <translation>要重置字体、编码、播放、工作区和快捷键设置吗？路径别名、导出预设、索引文件夹、收藏和主题会保留。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="1077" />
+        <source>Restore Defaults</source>
+        <translation>恢复默认</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="1169" />
+        <source>WAV Export Preset</source>
+        <translation>WAV 导出预设</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="1172" />
+        <source>16-bit PCM</source>
+        <translation>16 位 PCM</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="1173" />
+        <source>24-bit PCM</source>
+        <translation>24 位 PCM</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="1174" />
+        <source>32-bit float</source>
+        <translation>32 位浮点</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="1176" />
+        <source>&amp;Encoding</source>
+        <translation>编码(&amp;E)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="1179" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="1188" />
+        <source>Same as source</source>
+        <translation>与源相同</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="1181" />
+        <location filename="../src/ui/preferencesdialog.cpp" line="1183" />
+        <source>%1 Hz</source>
+        <translation>%1 Hz</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="1185" />
+        <source>Sample &amp;rate</source>
+        <translation>采样率(&amp;R)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="1189" />
+        <source>Mono</source>
+        <translation>单声道</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="1190" />
+        <source>Stereo</source>
+        <translation>立体声</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="1192" />
+        <source>&amp;Channels</source>
+        <translation>声道(&amp;C)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/preferencesdialog.cpp" line="1193" />
+        <source>Retain supported &amp;tags and cues</source>
+        <translation>保留受支持的标签和提示点(&amp;T)</translation>
+    </message>
+</context>
+<context>
     <name>TagWrite</name>
     <message>
         <location filename="../src/metadata/id3edits.cpp" line="24" />
@@ -1568,782 +2401,13 @@
         <source>Naming &amp;template</source>
         <translation>命名模板(&amp;T)</translation>
     </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="83" />
-        <location filename="../src/ui/preferencesdialog.cpp" line="481" />
-        <location filename="../src/ui/preferencesdialog.cpp" line="557" />
-        <source>Automatic</source>
-        <translation>自动</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="84" />
-        <source>GBK</source>
-        <translation>GBK</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="85" />
-        <source>Shift-JIS</source>
-        <translation>Shift-JIS</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="86" />
-        <source>Latin-1</source>
-        <translation>Latin-1</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="177" />
-        <source>Metadata Export Preset</source>
-        <translation>元数据导出预设</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="187" />
-        <source>Use visible columns</source>
-        <translation>使用可见列</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="188" />
-        <source>Enter comma-separated metadata keys in output order, such as file_name, hz, description, full_path.</source>
-        <translation>按输出顺序输入以逗号分隔的元数据键，例如 file_name, hz, description, full_path。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="190" />
-        <source>{file_name} | {hz} Hz | {duration} s | {description} | {full_path}</source>
-        <translation>{file_name} | {hz} Hz | {duration} s | {description} | {full_path}</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="196" />
-        <source>&amp;Field keys</source>
-        <translation>字段键(&amp;F)</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="197" />
-        <source>&amp;Template</source>
-        <translation>模板(&amp;T)</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="213" />
-        <source>Enter a preset name.</source>
-        <translation>请输入预设名称。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="218" />
-        <source>Choose a unique preset name.</source>
-        <translation>请选择唯一的预设名称。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="240" />
-        <source>Enter up to 64 field keys of at most 100 characters each.</source>
-        <translation>最多输入 64 个字段键，每个不超过 100 个字符。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="254" />
-        <source>Metadata Export Presets</source>
-        <translation>元数据导出预设</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="257" />
-        <source>Saved metadata presets</source>
-        <translation>已保存的元数据预设</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="260" />
-        <source>Add…</source>
-        <translation>添加…</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="261" />
-        <source>Edit…</source>
-        <translation>编辑…</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="262" />
-        <location filename="../src/ui/preferencesdialog.cpp" line="414" />
-        <source>Remove</source>
-        <translation>移除</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="269" />
-        <source>&amp;Quick copy</source>
-        <translation>快速复制(&amp;Q)</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="278" />
-        <source>Visible Columns (%1)</source>
-        <translation>可见列 (%1)</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="280" />
-        <source>%1 (%2)</source>
-        <translation>%1 (%2)</translation>
-    </message>
-    <message>
+                                                                                        <message>
         <location filename="../src/ui/preferencesdialog.cpp" line="346" />
         <location filename="../tests/translations.cpp" line="24" />
         <source>Somium Preferences</source>
         <translation>Somium 首选项</translation>
     </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="362" />
-        <source>System UI font</source>
-        <translation>系统界面字体</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="363" />
-        <source>Automatic tabular font</source>
-        <translation>自动等宽字体</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="365" />
-        <location filename="../src/ui/preferencesdialog.cpp" line="382" />
-        <source>System</source>
-        <translation>系统</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="366" />
-        <source>Thin</source>
-        <translation>极细</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="367" />
-        <source>Extra Light</source>
-        <translation>超细</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="368" />
-        <source>Light</source>
-        <translation>细体</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="369" />
-        <source>Normal</source>
-        <translation>常规</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="370" />
-        <source>Medium</source>
-        <translation>中等</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="371" />
-        <source>Demi Bold</source>
-        <translation>半粗</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="372" />
-        <source>Bold</source>
-        <translation>粗体</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="373" />
-        <source>Extra Bold</source>
-        <translation>特粗</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="374" />
-        <source>Black</source>
-        <translation>黑体</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="381" />
-        <source> pt</source>
-        <translation> pt</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="386" />
-        <source>Compact</source>
-        <translation>紧凑</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="387" />
-        <source>Standard</source>
-        <translation>标准</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="388" />
-        <source>Comfortable</source>
-        <translation>舒适</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="392" />
-        <source>System language</source>
-        <translation>系统语言</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="393" />
-        <source>Simplified Chinese</source>
-        <translation>简体中文</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="394" />
-        <source>Traditional Chinese</source>
-        <translation>繁体中文</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="395" />
-        <source>Japanese</source>
-        <translation>日语</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="396" />
-        <source>Korean</source>
-        <translation>韩语</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="400" />
-        <location filename="../src/ui/preferencesdialog.cpp" line="681" />
-        <source>Follow system</source>
-        <translation>跟随系统</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="403" />
-        <source>Catalogues ship with the build. Windows opened after the change use the new language; restart Somium to relabel the main window.</source>
-        <translation>翻译目录随构建一起发布。更改后新打开的窗口会使用新语言；重启 Somium 可重新标记主窗口。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="409" />
-        <location filename="../src/ui/preferencesdialog.cpp" line="449" />
-        <source>Font fallback order</source>
-        <translation>字体回退顺序</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="412" />
-        <source>Fallback font to add</source>
-        <translation>要添加的后备字体</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="413" />
-        <source>Add</source>
-        <translation>添加</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="415" />
-        <source>Move Up</source>
-        <translation>上移</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="416" />
-        <source>Move Down</source>
-        <translation>下移</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="442" />
-        <source>UI font</source>
-        <translation>界面字体</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="443" />
-        <source>Weight</source>
-        <translation>字重</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="445" />
-        <source>Row density</source>
-        <translation>行密度</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="446" />
-        <source>Numeric font</source>
-        <translation>数字字体</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="447" />
-        <source>CJK glyphs</source>
-        <translation>中日韩字形</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="448" />
-        <source>Interface language</source>
-        <translation>界面语言</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="452" />
-        <source>Preview</source>
-        <translation>预览</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="453" />
-        <source>Typography</source>
-        <translation>排版</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="461" />
-        <source>Use global setting</source>
-        <translation>使用全局设置</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="469" />
-        <source>Global fallback</source>
-        <translation>全局后备</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="470" />
-        <source>Current folder</source>
-        <translation>当前文件夹</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="471" />
-        <source>Folder fallback</source>
-        <translation>文件夹后备</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="472" />
-        <source>Metadata Export Presets…</source>
-        <translation>元数据导出预设…</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="475" />
-        <source>Metadata</source>
-        <translation>元数据</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="483" />
-        <source>WASAPI shared</source>
-        <translation>WASAPI 共享</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="484" />
-        <source>WASAPI exclusive</source>
-        <translation>WASAPI 独占</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="493" />
-        <source>ALSA (direct)</source>
-        <translation>ALSA（直接）</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="500" />
-        <source>Audio backend</source>
-        <translation>音频后端</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="509" />
-        <source>Output device</source>
-        <translation>输出设备</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="527" />
-        <source>%1 (unavailable)</source>
-        <translation>%1（不可用）</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="551" />
-        <source>Choose SoundFont…</source>
-        <translation>选择 SoundFont…</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="552" />
-        <source>Use Default</source>
-        <translation>使用默认</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="562" />
-        <source>Choose MIDI SoundFont</source>
-        <translation>选择 MIDI SoundFont</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="563" />
-        <source>SoundFont files (*.sf2)</source>
-        <translation>SoundFont 文件 (*.sf2)</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="573" />
-        <source>MIDI SoundFont</source>
-        <translation>MIDI SoundFont</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="575" />
-        <source>Playback</source>
-        <translation>播放</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="580" />
-        <source>Search commands or shortcuts</source>
-        <translation>搜索命令或快捷键</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="582" />
-        <source>Search shortcuts</source>
-        <translation>搜索快捷键</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="594" />
-        <source>Keyboard shortcuts</source>
-        <translation>键盘快捷键</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="595" />
-        <source>Command</source>
-        <translation>命令</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="595" />
-        <source>Shortcut</source>
-        <translation>快捷键</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="595" />
-        <source>Default</source>
-        <translation>默认</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="598" />
-        <source>The keys used while a command is not customized.</source>
-        <translation>命令未自定义时使用的按键。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="616" />
-        <source>Unassigned</source>
-        <translation>未分配</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="635" />
-        <source>Press the keys to use. Clear the field to leave %1 unassigned.</source>
-        <translation>按下要使用的按键。清空该字段可让 %1 保持未分配。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="645" />
-        <source>Restore Default</source>
-        <translation>恢复默认</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="657" />
-        <source>Global recall</source>
-        <translation>全局唤起</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="660" />
-        <source>Configure Somium --toggle in your desktop keyboard settings.</source>
-        <translation>请在桌面键盘设置中配置 Somium --toggle。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="665" />
-        <location filename="../src/ui/preferencesdialog.cpp" line="956" />
-        <source>Shortcuts</source>
-        <translation>快捷键</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="673" />
-        <source>Window</source>
-        <translation>窗口</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="675" />
-        <source>Borderless window</source>
-        <translation>无边框窗口</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="676" />
-        <source>Hide the platform title bar and draw the frame edge and resize handles instead.</source>
-        <translation>隐藏系统标题栏，改由应用绘制边框和缩放手柄。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="677" />
-        <source>Keep running in the tray</source>
-        <translation>驻留托盘</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="678" />
-        <source>Closing the window hides it; Quit Completely ends the process.</source>
-        <translation>关闭窗口只会隐藏窗口；“彻底退出”才会结束进程。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="679" />
-        <source>Escape hides the window</source>
-        <translation>按 Esc 隐藏窗口</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="682" />
-        <source>Reduced</source>
-        <translation>减弱</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="683" />
-        <source>Full</source>
-        <translation>完整</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="685" />
-        <source>Reduced stops the meter decay and moves the playhead in coarse steps instead of every frame.</source>
-        <translation>“减弱”会关闭电平表回落动画，并让播放头以较粗的步长移动，而不是逐帧刷新。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="690" />
-        <source>Motion</source>
-        <translation>动效</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="693" />
-        <source>Layout</source>
-        <translation>布局</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="695" />
-        <source>Folders sidebar</source>
-        <translation>文件夹侧栏</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="696" />
-        <source>Separate waveform channels</source>
-        <translation>分离波形声道</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="701" />
-        <source>Browsing and playback</source>
-        <translation>浏览与播放</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="704" />
-        <source>Detail</source>
-        <translation>详细</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="705" />
-        <source>Cache</source>
-        <translation>缓存</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="706" />
-        <source>Bullet</source>
-        <translation>速览</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="707" />
-        <source>Detail reads tags as rows appear, Cache reuses the folder snapshot, Bullet defers metadata.</source>
-        <translation>详细模式在行出现时读取标签，缓存模式复用文件夹快照，速览模式延后读取元数据。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="709" />
-        <source>Throttle background scans</source>
-        <translation>限制后台扫描速度</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="710" />
-        <source>Double-click auditions</source>
-        <translation>双击试听</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="711" />
-        <source>When off, a double-click only selects; playback starts from the transport or the keyboard.</source>
-        <translation>关闭时，双击仅选择文件；播放需通过传输控件或键盘启动。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="712" />
-        <source>Keep position when switching files</source>
-        <translation>切换文件时保持位置</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="714" />
-        <source>Stop</source>
-        <translation>停止</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="715" />
-        <source>Play Next</source>
-        <translation>播放下一首</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="716" />
-        <source>Repeat List</source>
-        <translation>列表循环</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="717" />
-        <source>Shuffle</source>
-        <translation>随机播放</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="721" />
-        <source>Off</source>
-        <translation>关闭</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="722" />
-        <source>Zero Crossing</source>
-        <translation>过零点</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="723" />
-        <source>Transient</source>
-        <translation>瞬态</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="726" />
-        <source>Include column headers when exporting metadata</source>
-        <translation>导出元数据时包含列标题</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="736" />
-        <source>Folder scan mode</source>
-        <translation>文件夹扫描模式</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="740" />
-        <source>After a track ends</source>
-        <translation>曲目结束后</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="741" />
-        <source>Snap selection to</source>
-        <translation>选择吸附到</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="745" />
-        <source>Workspace</source>
-        <translation>工作区</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="749" />
-        <source>Aliases map saved folders when a profile opens on another operating system.</source>
-        <translation>当配置在其他操作系统上打开时，别名用于映射已保存的文件夹。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="753" />
-        <source>Path aliases</source>
-        <translation>路径别名</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="754" />
-        <source>Alias</source>
-        <translation>别名</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="754" />
-        <source>Windows root</source>
-        <translation>Windows 根路径</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="754" />
-        <source>Ubuntu root</source>
-        <translation>Ubuntu 根路径</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="769" />
-        <source>Add Alias</source>
-        <translation>添加别名</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="770" />
-        <source>Remove Alias</source>
-        <translation>移除别名</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="792" />
-        <source>Path Aliases</source>
-        <translation>路径别名</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="809" />
-        <source>Review</source>
-        <translation>检查</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="810" />
-        <source>Show the conflicting fields on the Shortcuts page.</source>
-        <translation>在快捷键页面显示冲突的字段。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="817" />
-        <location filename="../src/ui/preferencesdialog.cpp" line="1073" />
-        <source>Restore All Defaults</source>
-        <translation>恢复所有默认值</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="818" />
-        <source>Reset the typography, encoding, playback, workspace and shortcut settings. The theme, path aliases, export presets, indexed folders and favorites are kept.</source>
-        <translation>重置字体、编码、播放、工作区和快捷键设置。主题、路径别名、导出预设、索引文件夹和收藏会保留。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="824" />
-        <source>Apply</source>
-        <translation>应用</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="881" />
-        <source>Row %1 needs a unique name and unique absolute roots, such as D:/Sounds and /media/Sounds.</source>
-        <translation>第 %1 行需要唯一名称和唯一的绝对根路径，例如 D:/Sounds 和 /media/Sounds。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="941" />
-        <source>For global recall, use Ctrl, Alt, or the system key with a letter, number, Space, or F1–F11.</source>
-        <translation>全局唤起请使用 Ctrl、Alt 或系统键配合字母、数字、空格或 F1–F11。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="956" />
-        <source>Shortcuts (%1)</source>
-        <translation>快捷键 (%1)</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="964" />
-        <source>This command shares its key; change it or clear the field.</source>
-        <translation>此命令的按键与其他命令冲突；请更改或清空该字段。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="1061" />
-        <source>These settings could not be saved.</source>
-        <translation>这些设置无法保存。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="1065" />
-        <source>Applied.</source>
-        <translation>已应用。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="1074" />
-        <source>Reset the typography, encoding, playback, workspace and shortcut settings? Path aliases, export presets, indexed folders, favorites and the theme are kept.</source>
-        <translation>要重置字体、编码、播放、工作区和快捷键设置吗？路径别名、导出预设、索引文件夹、收藏和主题会保留。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="1076" />
-        <source>Restore Defaults</source>
-        <translation>恢复默认</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="1168" />
-        <source>WAV Export Preset</source>
-        <translation>WAV 导出预设</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="1171" />
-        <source>16-bit PCM</source>
-        <translation>16 位 PCM</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="1172" />
-        <source>24-bit PCM</source>
-        <translation>24 位 PCM</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="1173" />
-        <source>32-bit float</source>
-        <translation>32 位浮点</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="1175" />
-        <source>&amp;Encoding</source>
-        <translation>编码(&amp;E)</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="1178" />
-        <location filename="../src/ui/preferencesdialog.cpp" line="1187" />
-        <source>Same as source</source>
-        <translation>与源相同</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="1184" />
-        <source>Sample &amp;rate</source>
-        <translation>采样率(&amp;R)</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="1191" />
-        <source>&amp;Channels</source>
-        <translation>声道(&amp;C)</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="1192" />
-        <source>Retain supported &amp;tags and cues</source>
-        <translation>保留受支持的标签和提示点(&amp;T)</translation>
-    </message>
-    <message>
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                <message>
         <location filename="../src/ui/shortcutconflicts.cpp" line="47" />
         <source>%1 uses a key reserved for navigation or selection.</source>
         <translation>%1 使用了为导航或选择保留的按键。</translation>
@@ -6723,34 +6787,6 @@ Choose a file to see its spectrum.</source>
         <location filename="../src/metadata/writeback.cpp" line="216" />
         <source>Could not save the metadata recovery journal. %1</source>
         <translation>无法保存元数据恢复日志。%1</translation>
-    </message>
-</context>
-<context>
-    <name>somium::TypographyPreview</name>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="101" />
-        <source>Typography preview</source>
-        <translation>字体预览</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="137" />
-        <source>Name</source>
-        <translation>名称</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="137" />
-        <source>Duration</source>
-        <translation>时长</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="137" />
-        <source>Rate</source>
-        <translation>速率</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferencesdialog.cpp" line="137" />
-        <source>Description</source>
-        <translation>描述</translation>
     </message>
 </context>
 <context>
