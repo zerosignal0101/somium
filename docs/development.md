@@ -247,7 +247,9 @@ On an Intel Core i7-12700K host running Ubuntu 26.04.1 with an ext4 NVMe workspa
 
 ### M4 Tags and acoustic search
 
-The profile keeps user tags in a separate SQLite database. A tag snapshot feeds both folder metadata and the cache key for indexed files. Assignments currently follow the stored absolute path. They survive rebuilds of the search index. External moves and renames require reassigning tags at the new path. Filename and folder tokens, descriptions, and duration generate virtual tags when metadata is inspected or indexed.
+The profile keeps user tags in a separate SQLite database. A tag snapshot feeds both folder metadata and the cache key for indexed files. Assignments follow the file inside Somium: a rename and a Batch Targets move, including cut and paste, hand the tags to the new path before the original leaves the tree, and moving a file to the Trash drops its rows. A profile that moved between platforms rewrites the stored paths through its Path Aliases at startup. Tags survive rebuilds of the search index, and an external move still requires reassigning them at the new path. `app.usertags` covers folding, a repeated rename, the Trash cleanup, alias remapping, and refusal of a database from a newer build.
+
+Filename and folder tokens, descriptions, and duration generate virtual tags when metadata is inspected or indexed.
 
 Acoustic indexing is opt-in. It samples up to one second of decoded audio in bounded windows spread over seekable PCM or taken from the beginning of other formats. The descriptor contains eight spectral bands, spectral centroid, duration, sampled loudness, and a loop-boundary estimate for seekable PCM. Results rank by acoustic distance across the indexed candidates, with a stable path tie-breaker. This initial ranker scans the candidate set. Large-library latency and real-library ranking remain open.
 

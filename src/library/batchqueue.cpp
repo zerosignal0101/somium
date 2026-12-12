@@ -3,6 +3,7 @@
 #include "audio/clip.h"
 #include "library/directory.h"
 #include "metadata/tagencoding.h"
+#include "storage/usertags.h"
 
 #include <QCoreApplication>
 #include <QCryptographicHash>
@@ -492,7 +493,7 @@ bool stageFile(Record &record, const QString &source, const QDir &folder, const 
     return true;
 }
 
-bool finishFile(Record &record, const QString &source, const QDir &folder,
+bool finishFile(Record &record, const QString &source, const QDir &folder, const QString &userTagDatabase,
                 const std::function<bool()> &canceled, QString &error)
 {
     auto destination = record.string("destination");
@@ -535,7 +536,8 @@ bool finishFile(Record &record, const QString &source, const QDir &folder,
         if (!verify(destination, record.string("output_hash"), canceled, error) || !syncDestination(folder, error))
             return false;
         const QFileInfo current(source);
-        if (current.exists() || current.isSymLink()) {
+        const bool remains = current.exists() || current.isSymLink();
+        if (remains) {
             const auto before = revision(current);
             if (current.canonicalFilePath() != source || !verify(source, record.string("source_hash"), canceled, error)
                 || revision(QFileInfo(source)) != before || canceled()) {
@@ -543,6 +545,16 @@ bool finishFile(Record &record, const QString &source, const QDir &folder,
                     error = tr("The source changed before it could be moved to Trash. %1").arg(source);
                 return false;
             }
+        }
+        // Tags follow the verified copy before the original leaves the tree.
+        // The hand-over merges instead of replacing, so an attempt that is
+        // repeated after a crash keeps the tags it already moved, and a
+        // checkpoint left by an older build still hands them over.
+        if (!userTagDatabase.isEmpty() && !renameUserTagPath(userTagDatabase, source, destination, error)) {
+            error = tr("The moved copy is verified, but its user tags could not follow it. %1").arg(error);
+            return false;
+        }
+        if (remains) {
             QFile file(source);
             if (!file.moveToTrash()) {
                 error = tr("The output was verified. The original could not be moved to Trash. %1").arg(file.errorString());
@@ -559,8 +571,8 @@ bool finishFile(Record &record, const QString &source, const QDir &folder,
 }
 
 bool runJob(Record &record, const Preferences &preferences, const QString &language,
-            const std::function<bool()> &canceled, const std::function<void()> &progress,
-            QSet<QString> &changed, QString &error)
+            const QString &userTagDatabase, const std::function<bool()> &canceled,
+            const std::function<void()> &progress, QSet<QString> &changed, QString &error)
 {
     if (record.total() == 0 && !expandInputs(record, canceled, error))
         return false;
@@ -601,7 +613,7 @@ bool runJob(Record &record, const Preferences &preferences, const QString &langu
             return false;
         if (canceled())
             return false;
-        const bool finished = finishFile(record, source, folder, canceled, error);
+        const bool finished = finishFile(record, source, folder, userTagDatabase, canceled, error);
         if (finished || record.string("phase") == u"published")
             changed.insert(record.target.directory);
         if (!finished)
@@ -637,7 +649,8 @@ bool enqueueBatch(const QString &journal, const BatchTarget &target, const QStri
 }
 
 void runBatchQueue(QPromise<BatchResult> &promise, const QString &journal, const Preferences &preferences,
-                   const QString &language, const QStringList &retryIds, bool processWaiting)
+                   const QString &language, const QString &userTagDatabase, const QStringList &retryIds,
+                   bool processWaiting)
 {
     BatchResult result;
     const QDir directory(journal);
@@ -694,7 +707,8 @@ void runBatchQueue(QPromise<BatchResult> &promise, const QString &journal, const
         const auto recordCanceled = [&promise, marker] {
             return promise.isCanceled() || QFileInfo::exists(marker);
         };
-        const bool complete = runJob(record, preferences, language, recordCanceled, progress, changed, error);
+        const bool complete = runJob(record, preferences, language, userTagDatabase, recordCanceled, progress,
+                                     changed, error);
         if (!complete && recordCanceled()) {
             if (canceled())
                 return;

@@ -4918,6 +4918,19 @@ void MainWindow::updateTrayIcon()
 
 void MainWindow::start(bool silent)
 {
+    // The tag database keys on plain paths, so a profile that moved between
+    // platforms through Path Aliases needs the same rewrite the session and
+    // preferences already get on load. Do it before the first scan reads tags.
+    if (!preferences_.pathAliases.isEmpty()) {
+        const auto aliases = preferences_.pathAliases;
+        QString error;
+        const auto moved = remapUserTagPaths(profile_.userTagDatabase(),
+            [aliases](const QString &path) { return mapPortablePath(path, aliases); }, error);
+        if (!error.isEmpty())
+            showStatusError(tr("User tags could not follow the moved profile. %1").arg(error));
+        else if (moved > 0)
+            trace(QStringLiteral("tags.paths_migrated"), moved);
+    }
     syncTray();
     if (QFileInfo::exists(profile_.metadataJournal()))
         QTimer::singleShot(0, this, &MainWindow::recoverEmbeddedMetadata);
@@ -6405,13 +6418,25 @@ void MainWindow::trashSelectedFiles()
         stopPlayback();
         playback_->closeSource();
     }
-    trashFiles_.setFuture(QtConcurrent::run([selection] {
+    // A tag edit in flight owns the database connection; wait for it so the
+    // cleanup below sees every tag the user just wrote.
+    userTagEdit_.waitForFinished();
+    trashFiles_.setFuture(QtConcurrent::run([selection, database = profile_.userTagDatabase()] {
         QStringList failures;
+        QStringList trashed;
         for (const auto &file : selection) {
             QFile source(file.path);
-            if (!source.moveToTrash())
+            if (source.moveToTrash())
+                trashed.append(file.path);
+            else
                 failures.append(tr("%1\n%2").arg(file.path, source.errorString()));
         }
+        // Trash is not a rename, so nothing else would ever retire these rows;
+        // leaving them behind would resurrect the tags if a file of the same
+        // path reappeared. One transaction covers the whole selection.
+        QString tagError;
+        if (!database.isEmpty() && !forgetUserTagPaths(database, trashed, tagError))
+            failures.append(tr("User tags for the trashed files could not be removed.\n%1").arg(tagError));
         return failures;
     }));
 }

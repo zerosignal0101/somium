@@ -1,6 +1,7 @@
 #include "audio/decoder.h"
 #include "library/batchqueue.h"
 #include "storage/profile.h"
+#include "storage/usertags.h"
 
 #include <QCoreApplication>
 #include <QCryptographicHash>
@@ -52,7 +53,8 @@ BatchResult run(const Profile &profile, QStringList retry = {}, bool waiting = t
     QPromise<BatchResult> promise;
     const auto future = promise.future();
     promise.start();
-    runBatchQueue(promise, profile.batchJournal(), profile.loadPreferences(), QStringLiteral("en"), retry, waiting);
+    runBatchQueue(promise, profile.batchJournal(), profile.loadPreferences(), QStringLiteral("en"),
+                  profile.userTagDatabase(), retry, waiting);
     promise.finish();
     return future.result();
 }
@@ -187,7 +189,9 @@ bool moveToTrash(const QDir &root)
         QStringLiteral("{name}"), BatchOperation::Move, BatchFormat::Wave, {ClipEncoding::Pcm16, 32000}};
     const auto wave = stereoWave();
     QString error;
-    if (!write(source, wave) || !enqueueBatch(profile.batchJournal(), move, {source}, error))
+    if (!write(source, wave)
+        || !changeUserTags(profile.userTagDatabase(), {source}, {QStringLiteral("Moved")}, false, error)
+        || !enqueueBatch(profile.batchJournal(), move, {source}, error))
         return false;
     const auto result = run(profile);
     if (result.jobs.size() != 1 || result.jobs.constFirst().state != BatchState::Finished) {
@@ -195,8 +199,11 @@ bool moveToTrash(const QDir &root)
             qCritical().noquote() << result.jobs.constFirst().detail;
         return false;
     }
-    const auto decoder = openAudio(QDir(move.directory).filePath(QStringLiteral("to-trash.wav")), error);
+    const auto destination = QDir(move.directory).filePath(QStringLiteral("to-trash.wav"));
+    const auto decoder = openAudio(destination, error);
+    const auto tags = loadUserTags(profile.userTagDatabase(), error);
     return decoder && decoder->stream().rate == 32000 && !QFileInfo::exists(source)
+        && tags.value(destination) == QStringList{QStringLiteral("Moved")} && !tags.contains(source)
         && read(QDir(trash).filePath(QStringLiteral("Trash/files/to-trash.wav"))) == wave;
 #else
     Q_UNUSED(root);

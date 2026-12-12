@@ -516,7 +516,8 @@ void BatchDock::run(bool processWaiting, const QStringList &retryIds)
     if (processWaiting)
         status_->setText(tr("Processing queued files…"));
     updateActions();
-    watcher_.setFuture(QtConcurrent::run(&pool_, &runBatchQueue, journal_, preferences_, language_, retryIds, processWaiting));
+    watcher_.setFuture(QtConcurrent::run(&pool_, &runBatchQueue, journal_, preferences_, language_,
+                                         profile_.userTagDatabase(), retryIds, processWaiting));
 }
 
 void BatchDock::showJobs(const BatchResult &result)

@@ -25,8 +25,12 @@ struct BatchResult
     QString error;
 };
 
+// Queued moves hand their user tags to the new path. `userTagDatabase` is the
+// profile's tag database; an empty path skips the hand-over, which is what
+// copies and isolated runs do.
 void runBatchQueue(QPromise<BatchResult> &promise, const QString &journal, const Preferences &preferences,
-                   const QString &language, const QStringList &retryIds, bool processWaiting = true);
+                   const QString &language, const QString &userTagDatabase, const QStringList &retryIds,
+                   bool processWaiting = true);
 bool enqueueBatch(const QString &journal, const BatchTarget &target, const QStringList &paths, QString &error);
 // Removing a queued entry discards its checkpoint and any staged output. A
 // running worker may still own the entry, so the dock asks it to stop first.

@@ -275,6 +275,12 @@ if(BUILD_TESTING)
     set_target_properties(somium_typography_test PROPERTIES CXX_EXTENSIONS OFF)
     target_link_libraries(somium_typography_test PRIVATE Qt6::Widgets harfbuzz::harfbuzz)
 
+    add_executable(somium_usertags_test tests/usertags.cpp src/storage/usertags.cpp)
+    target_include_directories(somium_usertags_test PRIVATE src)
+    target_compile_features(somium_usertags_test PRIVATE cxx_std_20)
+    set_target_properties(somium_usertags_test PROPERTIES CXX_EXTENSIONS OFF)
+    target_link_libraries(somium_usertags_test PRIVATE Qt6::Core Qt6::Sql)
+
     add_executable(somium_preferences_test tests/preferences.cpp src/ui/shortcutconflicts.cpp)
     target_include_directories(somium_preferences_test PRIVATE src)
     target_compile_features(somium_preferences_test PRIVATE cxx_std_20)
@@ -335,9 +341,10 @@ if(BUILD_TESTING)
     add_test(NAME app.media.ape_tracker COMMAND somium_audio_test
         --ape-tracker "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/pulses.ape.b64")
     add_test(NAME app.search COMMAND somium_search_test)
+    add_test(NAME app.usertags COMMAND somium_usertags_test)
     add_test(NAME app.batch COMMAND somium_batch_test)
     set_tests_properties(app.bootstrap app.lifecycle app.typography app.preferences app.theme app.metadata app.audio
-        app.media.ape_tracker app.search app.batch PROPERTIES
+        app.media.ape_tracker app.search app.usertags app.batch PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
         ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
         TIMEOUT 20

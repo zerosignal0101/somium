@@ -3,17 +3,24 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
+#include <QPair>
 #include <QSet>
 #include <QSqlDatabase>
 #include <QSqlError>
 #include <QSqlQuery>
 #include <QUuid>
 
+#include <utility>
+
 namespace somium {
 namespace {
 
 constexpr int maxTagsPerFile = 64;
 constexpr int maxTagLength = 100;
+// The tag table has never changed shape. The stamp is what lets a later build
+// tell an old file from one it can no longer read, and a tag database is user
+// data, so an unknown newer version is refused instead of rewritten.
+constexpr int schemaVersion = 1;
 
 QString tr(const char *text)
 {
@@ -43,6 +50,76 @@ public:
 
     QSqlDatabase database;
 };
+
+bool readSchemaVersion(QSqlDatabase &database, int &version, QString &error)
+{
+    QSqlQuery query(database);
+    if (!query.exec(QStringLiteral("PRAGMA user_version"))) {
+        error = query.lastError().text();
+        return false;
+    }
+    if (!query.next()) {
+        error = tr("Could not read the user tag schema version.");
+        return false;
+    }
+    version = query.value(0).toInt();
+    return true;
+}
+
+bool verifySchema(QSqlDatabase &database, QString &error)
+{
+    int version = 0;
+    if (!readSchemaVersion(database, version, error))
+        return false;
+    if (version > schemaVersion) {
+        error = tr("The user tag database was written by a newer version of Somium. Update Somium before editing tags.");
+        return false;
+    }
+    return true;
+}
+
+// Writing paths may create the table; reading paths only check that the file
+// was not written by a build this one does not understand.
+bool prepareSchema(QSqlDatabase &database, QString &error)
+{
+    int version = 0;
+    if (!readSchemaVersion(database, version, error))
+        return false;
+    if (version > schemaVersion) {
+        error = tr("The user tag database was written by a newer version of Somium. Update Somium before editing tags.");
+        return false;
+    }
+    QSqlQuery setup(database);
+    if (!setup.exec(QStringLiteral("CREATE TABLE IF NOT EXISTS user_tags (path TEXT NOT NULL, folded TEXT NOT NULL,"
+                                   " tag TEXT NOT NULL, PRIMARY KEY (path, folded)) WITHOUT ROWID"))) {
+        error = setup.lastError().text();
+        return false;
+    }
+    if (version != schemaVersion
+        && !setup.exec(QStringLiteral("PRAGMA user_version=%1").arg(schemaVersion))) {
+        error = setup.lastError().text();
+        return false;
+    }
+    return true;
+}
+
+bool begin(QSqlDatabase &database, QString &error)
+{
+    if (database.transaction())
+        return true;
+    error = database.lastError().text();
+    return false;
+}
+
+bool finish(QSqlDatabase &database, QString &error)
+{
+    if (database.commit())
+        return true;
+    if (error.isEmpty())
+        error = database.lastError().text();
+    database.rollback();
+    return false;
+}
 
 } // namespace
 
@@ -82,6 +159,8 @@ UserTags loadUserTags(const QString &databasePath, QString &error, const QString
         error = connection.database.lastError().text();
         return result;
     }
+    if (!verifySchema(connection.database, error))
+        return result;
     QSqlQuery query(connection.database);
     query.setForwardOnly(true);
     const auto statement = path.isEmpty() ? QStringLiteral("SELECT path, tag FROM user_tags ORDER BY path, folded")
@@ -115,6 +194,8 @@ UserTags loadUserTagsForPaths(const QString &databasePath, const QStringList &pa
         error = connection.database.lastError().text();
         return result;
     }
+    if (!verifySchema(connection.database, error))
+        return result;
     constexpr qsizetype batch = 400;
     QSqlQuery query(connection.database);
     query.setForwardOnly(true);
@@ -148,6 +229,8 @@ QStringList userTagNames(const QString &databasePath, QString &error)
         error = connection.database.lastError().text();
         return names;
     }
+    if (!verifySchema(connection.database, error))
+        return names;
     QSqlQuery query(connection.database);
     query.setForwardOnly(true);
     if (!query.exec(QStringLiteral("SELECT tag FROM user_tags GROUP BY folded ORDER BY folded LIMIT 5000"))) {
@@ -175,16 +258,8 @@ bool changeUserTags(const QString &databasePath, const QStringList &paths, const
         error = database.lastError().text();
         return false;
     }
-    QSqlQuery setup(database);
-    if (!setup.exec(QStringLiteral("CREATE TABLE IF NOT EXISTS user_tags (path TEXT NOT NULL, folded TEXT NOT NULL,"
-                                   " tag TEXT NOT NULL, PRIMARY KEY (path, folded)) WITHOUT ROWID"))) {
-        error = setup.lastError().text();
+    if (!prepareSchema(database, error) || !begin(database, error))
         return false;
-    }
-    if (!database.transaction()) {
-        error = database.lastError().text();
-        return false;
-    }
     QSqlQuery edit(database), count(database);
     const auto prepared = edit.prepare(remove ? QStringLiteral("DELETE FROM user_tags WHERE path=? AND folded=?")
         : QStringLiteral("INSERT OR IGNORE INTO user_tags (path, folded, tag) VALUES (?, ?, ?)"))
@@ -218,10 +293,8 @@ bool changeUserTags(const QString &databasePath, const QStringList &paths, const
             count.finish();
         }
     }
-    if (error.isEmpty() && database.commit())
-        return true;
     if (error.isEmpty())
-        error = database.lastError().text();
+        return finish(database, error);
     database.rollback();
     return false;
 }
@@ -232,25 +305,131 @@ bool renameUserTagPath(const QString &databasePath, const QString &previous, con
         return true;
     TagConnection connection(databasePath, false);
     auto &database = connection.database;
-    if (!database.isOpen() || !database.transaction()) {
+    if (!database.isOpen()) {
         error = database.lastError().text();
         return false;
     }
-    QSqlQuery remove(database), move(database);
-    bool valid = remove.prepare(QStringLiteral("DELETE FROM user_tags WHERE path=?"))
-        && move.prepare(QStringLiteral("UPDATE user_tags SET path=? WHERE path=?"));
+    if (!prepareSchema(database, error) || !begin(database, error))
+        return false;
+    // Copy-then-delete instead of UPDATE: a move that already reached the
+    // destination on an earlier attempt keeps its tags, and an interrupted
+    // rename can be repeated without the second pass deleting what the first
+    // one wrote.
+    QSqlQuery copy(database), drop(database);
+    bool valid = copy.prepare(QStringLiteral(
+        "INSERT OR IGNORE INTO user_tags (path, folded, tag) SELECT ?, folded, tag FROM user_tags WHERE path=?"))
+        && drop.prepare(QStringLiteral("DELETE FROM user_tags WHERE path=?"));
     if (valid) {
-        remove.addBindValue(next);
-        move.addBindValue(next);
-        move.addBindValue(previous);
-        valid = remove.exec() && move.exec();
+        copy.addBindValue(QDir::cleanPath(next));
+        copy.addBindValue(previous);
+        drop.addBindValue(previous);
+        valid = copy.exec() && drop.exec();
     }
-    if (valid && database.commit())
-        return true;
-    error = remove.lastError().isValid() ? remove.lastError().text()
-        : move.lastError().isValid() ? move.lastError().text() : database.lastError().text();
+    if (valid)
+        return finish(database, error);
+    error = copy.lastError().isValid() ? copy.lastError().text()
+        : drop.lastError().isValid() ? drop.lastError().text()
+        : database.lastError().isValid() ? database.lastError().text() : tr("Could not move the user tags.");
     database.rollback();
     return false;
+}
+
+bool forgetUserTagPaths(const QString &databasePath, const QStringList &paths, QString &error)
+{
+    if (databasePath.isEmpty() || paths.isEmpty() || !QFileInfo::exists(databasePath))
+        return true;
+    TagConnection connection(databasePath, false);
+    auto &database = connection.database;
+    if (!database.isOpen()) {
+        error = database.lastError().text();
+        return false;
+    }
+    if (!verifySchema(database, error) || !begin(database, error))
+        return false;
+    QSqlQuery drop(database);
+    if (!drop.prepare(QStringLiteral("DELETE FROM user_tags WHERE path=?"))) {
+        error = drop.lastError().text();
+        database.rollback();
+        return false;
+    }
+    for (const auto &input : paths) {
+        drop.bindValue(0, QDir::cleanPath(input));
+        if (!drop.exec()) {
+            error = drop.lastError().text();
+            database.rollback();
+            return false;
+        }
+    }
+    return finish(database, error);
+}
+
+int remapUserTagPaths(const QString &databasePath, const std::function<QString(const QString &)> &map,
+                      QString &error)
+{
+    if (databasePath.isEmpty() || !map || !QFileInfo::exists(databasePath))
+        return 0;
+    TagConnection connection(databasePath, false);
+    auto &database = connection.database;
+    if (!database.isOpen()) {
+        error = database.lastError().text();
+        return 0;
+    }
+    if (!verifySchema(database, error))
+        return 0;
+
+    QStringList stored;
+    {
+        QSqlQuery read(database);
+        read.setForwardOnly(true);
+        if (!read.exec(QStringLiteral("SELECT DISTINCT path FROM user_tags"))) {
+            error = read.lastError().text();
+            return 0;
+        }
+        while (read.next())
+            stored.append(read.value(0).toString());
+    }
+    // Map outside the transaction: a path alias may be asked to look at the
+    // file system, and an open write transaction would hold the database while
+    // it does.
+    QList<QPair<QString, QString>> moves;
+    for (const auto &path : std::as_const(stored)) {
+        // The mapping is the caller's, and it already returns the form stored
+        // elsewhere in the profile; cleaning it here would fold the leading
+        // double slash a UNC path needs.
+        const auto mapped = map(path);
+        if (!mapped.isEmpty() && mapped != path && !mapped.contains(QChar::Null))
+            moves.append({path, mapped});
+    }
+    if (moves.isEmpty())
+        return 0;
+    if (!begin(database, error))
+        return 0;
+    QSqlQuery copy(database), drop(database);
+    if (!copy.prepare(QStringLiteral(
+            "INSERT OR IGNORE INTO user_tags (path, folded, tag) SELECT ?, folded, tag FROM user_tags WHERE path=?"))
+        || !drop.prepare(QStringLiteral("DELETE FROM user_tags WHERE path=?"))) {
+        error = copy.lastError().isValid() ? copy.lastError().text()
+            : drop.lastError().isValid() ? drop.lastError().text() : tr("Could not move the user tags.");
+        database.rollback();
+        return 0;
+    }
+    int moved = 0;
+    for (const auto &[previous, next] : moves) {
+        copy.bindValue(0, next);
+        copy.bindValue(1, previous);
+        drop.bindValue(0, previous);
+        if (!copy.exec() || !drop.exec()) {
+            error = copy.lastError().isValid() ? copy.lastError().text() : drop.lastError().text();
+            break;
+        }
+        ++moved;
+    }
+    if (error.isEmpty() && finish(database, error))
+        return moved;
+    if (error.isEmpty())
+        error = database.lastError().text();
+    database.rollback();
+    return 0;
 }
 
 } // namespace somium
