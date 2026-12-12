@@ -199,8 +199,7 @@ private:
     void setFolderFavorite(const QString &path, bool favorite);
     void updateFolderMarkers();
     void applySearchText();
-    // The filter's own vocabulary and the sample chips under it.
-    void updateSearchHints();
+    // Inserts a qualifier or a worked sample at the caret.
     void insertSearchSample(const QString &sample);
     void showFacets();
     void showSavedSearches();
@@ -350,7 +349,6 @@ private:
     QPersistentModelIndex folderTreeWaitParent_;
     SearchLineEdit *search_ = nullptr;
     QCompleter *completion_ = nullptr;
-    QWidget *searchHints_ = nullptr;
     QPointer<HelpDialog> help_;
     QPointer<AboutDialog> about_;
     QLabel *searchError_ = nullptr;

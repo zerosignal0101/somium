@@ -1515,6 +1515,41 @@ void MainWindow::buildUi()
     searchBar->setContentsMargins(0, 0, 0, 0);
     searchBar->setSpacing(4);
     searchBar->addWidget(search_, 1);
+
+    // The vocabulary is what a first reader cannot guess, so it lives in a
+    // menu that opens from the field itself instead of in a strip underneath.
+    // A strip that appears on focus and leaves on the first keystroke moved
+    // everything below it twice per query, and clicking its own button counted
+    // as leaving the field - the row vanished from under the pointer.
+    auto *fieldsButton = new QToolButton(searchContainer);
+    fieldsButton->setText(tr("Fields"));
+    fieldsButton->setPopupMode(QToolButton::InstantPopup);
+    fieldsButton->setToolButtonStyle(Qt::ToolButtonTextOnly);
+    fieldsButton->setFocusPolicy(Qt::NoFocus);
+    fieldsButton->setProperty("flatAction", true);
+    fieldsButton->setToolTip(tr("Every field the filter understands; the reference opens at the end of the menu"));
+    auto *fieldsMenu = new QMenu(fieldsButton);
+    fieldsMenu->setToolTipsVisible(true);
+    // Grouped by what a qualifier does: seventeen names in one run read as a
+    // wall, three short runs read as a vocabulary.
+    std::array<QMenu *, 3> kindMenus{};
+    const auto addKind = [fieldsMenu, &kindMenus](SearchFieldInfo::Kind kind, const QString &label) {
+        auto *submenu = fieldsMenu->addMenu(label);
+        kindMenus[static_cast<int>(kind)] = submenu;
+    };
+    addKind(SearchFieldInfo::Kind::Text, tr("Text fields"));
+    addKind(SearchFieldInfo::Kind::Presence, tr("Presence tests"));
+    addKind(SearchFieldInfo::Kind::Number, tr("Number fields"));
+    for (const auto &field : searchFields()) {
+        auto *action = kindMenus[static_cast<int>(field.kind)]->addAction(field.prefix);
+        action->setToolTip(field.summary);
+        connect(action, &QAction::triggered, this, [this, prefix = field.prefix] { insertSearchSample(prefix); });
+    }
+    fieldsMenu->addSeparator();
+    fieldsMenu->addAction(tr("Open the reference…"), this, [this] { showHelp(HelpDialog::Page::Search); });
+    fieldsButton->setMenu(fieldsMenu);
+    searchBar->addWidget(fieldsButton);
+
     dimMatches_ = new QPushButton(tr("Dim"), searchContainer);
     dimMatches_->setToolTip(tr("Dim nonmatching rows instead of hiding them"));
     dimMatches_->setCheckable(true);
@@ -1565,57 +1600,6 @@ void MainWindow::buildUi()
     searchBar->addWidget(clearSimilarity_);
     searchBar->addWidget(facetButton_);
     searchOuter->addLayout(searchBar);
-
-    // A placeholder can teach one example; the vocabulary is what a first
-    // reader cannot guess. The strip holds four working samples and the whole
-    // field list, and it stays hidden unless the field is focused and empty, so
-    // it measures nothing once a query is under way.
-    searchHints_ = new QWidget(searchContainer);
-    auto *hintRow = new QHBoxLayout(searchHints_);
-    hintRow->setContentsMargins(0, 0, 0, 0);
-    hintRow->setSpacing(4);
-    const auto addSample = [this, hintRow](const QString &sample) {
-        auto *chip = new QPushButton(sample, searchHints_);
-        chip->setProperty("flatAction", true);
-        chip->setFocusPolicy(Qt::NoFocus);
-        chip->setToolTip(tr("Insert %1").arg(sample));
-        connect(chip, &QPushButton::clicked, this, [this, sample] { insertSearchSample(sample); });
-        hintRow->addWidget(chip);
-    };
-    for (const auto &sample : {QStringLiteral("desc:\"metal scrape\""), QStringLiteral("tag:bright"),
-                               QStringLiteral("hz:>=96000"), QStringLiteral("-snow")})
-        addSample(sample);
-    auto *fieldsButton = new QToolButton(searchHints_);
-    fieldsButton->setText(tr("Fields"));
-    fieldsButton->setPopupMode(QToolButton::InstantPopup);
-    fieldsButton->setToolButtonStyle(Qt::ToolButtonTextOnly);
-    fieldsButton->setFocusPolicy(Qt::NoFocus);
-    fieldsButton->setProperty("flatAction", true);
-    fieldsButton->setToolTip(tr("Every field the filter understands"));
-    auto *fieldsMenu = new QMenu(fieldsButton);
-    fieldsMenu->setToolTipsVisible(true);
-    // Grouped by what a qualifier does: seventeen names in one run read as a
-    // wall, three short runs read as a vocabulary.
-    std::array<QMenu *, 3> kindMenus{};
-    const auto addKind = [fieldsMenu, &kindMenus](SearchFieldInfo::Kind kind, const QString &label) {
-        auto *submenu = fieldsMenu->addMenu(label);
-        kindMenus[static_cast<int>(kind)] = submenu;
-    };
-    addKind(SearchFieldInfo::Kind::Text, tr("Text fields"));
-    addKind(SearchFieldInfo::Kind::Presence, tr("Presence tests"));
-    addKind(SearchFieldInfo::Kind::Number, tr("Number fields"));
-    for (const auto &field : searchFields()) {
-        auto *action = kindMenus[static_cast<int>(field.kind)]->addAction(field.prefix);
-        action->setToolTip(field.summary);
-        connect(action, &QAction::triggered, this, [this, prefix = field.prefix] { insertSearchSample(prefix); });
-    }
-    fieldsMenu->addSeparator();
-    fieldsMenu->addAction(tr("Open the reference…"), this, [this] { showHelp(HelpDialog::Page::Search); });
-    fieldsButton->setMenu(fieldsMenu);
-    hintRow->addWidget(fieldsButton);
-    hintRow->addStretch(1);
-    searchHints_->hide();
-    searchOuter->addWidget(searchHints_);
 
     facetChipsBar_ = new QWidget(searchContainer);
     facetChipsLayout_ = new QHBoxLayout(facetChipsBar_);
@@ -2090,7 +2074,6 @@ void MainWindow::buildUi()
         title->applyTheme(theme_.tokens);
 
     connect(search_, &QLineEdit::textChanged, this, &MainWindow::applySearchText);
-    connect(search_, &QLineEdit::textChanged, this, &MainWindow::updateSearchHints);
     // The list is the catalogue the reference prints, so the popup cannot offer
     // a qualifier the parser would reject.
     QStringList qualifiers;
@@ -3551,14 +3534,6 @@ bool MainWindow::eventFilter(QObject *object, QEvent *event)
             }
             return true;
         }
-    }
-    if (object == search_ && (event->type() == QEvent::FocusIn || event->type() == QEvent::FocusOut)) {
-        // The sample strip is for an empty field that has the reader's
-        // attention, and it leaves as soon as either changes.
-        if (event->type() == QEvent::FocusIn)
-            updateSearchHints();
-        else if (searchHints_)
-            searchHints_->hide();
     }
     if (event->type() == QEvent::KeyPress && (object == search_ || object == table_)) {
         const auto &key = *static_cast<QKeyEvent *>(event);
@@ -5621,13 +5596,6 @@ void MainWindow::applySearchText()
         inspectFilterMetadata();
         updateStatus();
     }
-}
-
-void MainWindow::updateSearchHints()
-{
-    if (!searchHints_ || !search_)
-        return;
-    searchHints_->setVisible(search_->hasFocus() && search_->text().isEmpty());
 }
 
 void MainWindow::insertSearchSample(const QString &sample)
