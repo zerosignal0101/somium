@@ -603,9 +603,13 @@ void updateLibraryIndex(QPromise<IndexState> &promise, const QString &databasePa
         return;
     }
     const auto volumes = roots.isEmpty() ? LibraryVolumes{} : readVolumes();
-    constexpr int watchBudget = 4096;
+    // A directory watch reports entries being added, removed, renamed, and
+    // rewritten inside it, so the budget goes to directories only. Watching each
+    // file as well used to halve the reach of any library with more than a few
+    // thousand files, and those watches were what pushed a collection over the
+    // platform limit and into periodic reconciliation.
+    constexpr int watchBudget = 8192;
     QStringList directories;
-    QStringList watchedFiles;
     QStringList rootWatchPaths;
     struct RootScan
     {
@@ -720,11 +724,6 @@ void updateLibraryIndex(QPromise<IndexState> &promise, const QString &databasePa
             directories.append(scan.currentPath);
             directories += listing.subdirectories;
         }
-        for (const auto &file : listing.files) {
-            if (watchedFiles.size() > watchBudget)
-                break;
-            watchedFiles.append(file.path);
-        }
         if (!synchronizeRoot(checkpoint, database, scan.root, listing, preferences, language, userTags, forceMetadata,
                              state.error)) {
             if (state.error.isEmpty() && !promise.isCanceled())
@@ -755,9 +754,9 @@ void updateLibraryIndex(QPromise<IndexState> &promise, const QString &databasePa
         if (!database.commit())
             state.error = database.lastError().text();
         rootWatchPaths.removeDuplicates();
-        directories = rootWatchPaths + directories + watchedFiles;
+        directories = rootWatchPaths + directories;
         directories.removeDuplicates();
-        state.coverageLimited = directories.size() > watchBudget || state.files > watchBudget;
+        state.coverageLimited = directories.size() > watchBudget;
         state.watchedPaths = directories.first(qMin<qsizetype>(directories.size(), watchBudget));
         if (state.tracksVolumes)
             state.observedVolumes = volumes;
