@@ -4,6 +4,12 @@ project(Somium VERSION 0.1.0 LANGUAGES C CXX)
 
 include(CTest)
 
+# Remote volume discovery asks the Windows network provider for the shares that
+# carry no drive letter, so the targets that build it need Mpr.
+if(WIN32)
+    set(SOMIUM_VOLUME_LIBS mpr)
+endif()
+
 find_package(Threads REQUIRED)
 find_package(Qt6 6.8 REQUIRED COMPONENTS Concurrent Multimedia Network Sql Widgets)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
@@ -143,7 +149,7 @@ if(WIN32)
         COMPILE_FLAGS "-I\"${CMAKE_CURRENT_SOURCE_DIR}\""
         OBJECT_DEPENDS "${SOMIUM_ICON_FILES}")
     target_sources(somium PRIVATE assets/somium.rc)
-    target_link_libraries(somium PRIVATE user32 shell32 ole32 winmm)
+    target_link_libraries(somium PRIVATE user32 shell32 ole32 winmm ${SOMIUM_VOLUME_LIBS})
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_sources(somium PRIVATE src/platform/shortcutportal.cpp)
     target_link_libraries(somium PRIVATE Qt6::DBus ALSA::ALSA PkgConfig::XCB)
@@ -262,7 +268,7 @@ if(BUILD_TESTING)
     target_include_directories(somium_lifecycle_test PRIVATE src)
     target_compile_features(somium_lifecycle_test PRIVATE cxx_std_20)
     set_target_properties(somium_lifecycle_test PROPERTIES CXX_EXTENSIONS OFF)
-    target_link_libraries(somium_lifecycle_test PRIVATE Qt6::Core)
+    target_link_libraries(somium_lifecycle_test PRIVATE Qt6::Core ${SOMIUM_VOLUME_LIBS})
 
     add_executable(somium_waveform_test tests/waveform_pixels.cpp src/ui/waveformview.cpp)
     target_include_directories(somium_waveform_test PRIVATE src)
@@ -274,7 +280,7 @@ if(BUILD_TESTING)
     target_include_directories(somium_typography_test PRIVATE src)
     target_compile_features(somium_typography_test PRIVATE cxx_std_20)
     set_target_properties(somium_typography_test PROPERTIES CXX_EXTENSIONS OFF)
-    target_link_libraries(somium_typography_test PRIVATE Qt6::Widgets harfbuzz::harfbuzz)
+    target_link_libraries(somium_typography_test PRIVATE Qt6::Widgets harfbuzz::harfbuzz ${SOMIUM_VOLUME_LIBS})
 
     add_executable(somium_usertags_test tests/usertags.cpp src/storage/usertags.cpp)
     target_include_directories(somium_usertags_test PRIVATE src)
@@ -329,13 +335,13 @@ if(BUILD_TESTING)
         src/search/query.cpp src/search/searchfields.cpp src/storage/usertags.cpp src/ui/filefiltermodel.cpp
         src/ui/filemodel.cpp)
     set_target_properties(somium_search_test PROPERTIES CXX_EXTENSIONS OFF)
-    target_link_libraries(somium_search_test PRIVATE somium_audio_core Qt6::Gui Qt6::Sql)
+    target_link_libraries(somium_search_test PRIVATE somium_audio_core Qt6::Gui Qt6::Sql ${SOMIUM_VOLUME_LIBS})
     add_dependencies(somium_search_test somium_media)
 
     add_executable(somium_batch_test tests/batch.cpp src/library/batchqueue.cpp src/library/directory.cpp
         src/platform/libraryvolumes.cpp src/search/query.cpp src/storage/profile.cpp src/storage/usertags.cpp)
     set_target_properties(somium_batch_test PROPERTIES CXX_EXTENSIONS OFF)
-    target_link_libraries(somium_batch_test PRIVATE somium_audio_core Qt6::Sql)
+    target_link_libraries(somium_batch_test PRIVATE somium_audio_core Qt6::Sql ${SOMIUM_VOLUME_LIBS})
     add_dependencies(somium_batch_test somium_media)
 
     add_test(NAME app.bootstrap COMMAND somium --smoke-test)

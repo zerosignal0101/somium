@@ -168,6 +168,40 @@ bool exerciseVolume()
     return correct;
 }
 
+bool exerciseVolumeLocations()
+{
+    using namespace somium;
+    // A GVFS share is a directory inside the runtime mount, so the share has to
+    // win the longest-prefix test. Otherwise every indexed file below it would
+    // resolve to the runtime mount, which has no identity, and the root would
+    // fall back to tracking a plain path.
+    const LibraryVolumes volumes{
+        {QStringLiteral("linux:/run/user/1000"), QStringLiteral("/run/user/1000"), QStringLiteral("/")},
+        {QStringLiteral("linux:remote:gvfs:0f1e"),
+         QStringLiteral("/run/user/1000/gvfs/sftp:host=nas,user=me"), QStringLiteral("/")},
+    };
+    const auto share = QStringLiteral("/run/user/1000/gvfs/sftp:host=nas,user=me");
+    const auto location = libraryVolumeForPath(volumes, share + QStringLiteral("/Sound/Drums"));
+    if (location != VolumeLocation{QStringLiteral("linux:remote:gvfs:0f1e"), QStringLiteral("Sound/Drums")})
+        return false;
+    if (libraryVolumeForPath(volumes, share) != VolumeLocation{QStringLiteral("linux:remote:gvfs:0f1e"), QStringLiteral(".")})
+        return false;
+    if (!validVolumeLocation(location))
+        return false;
+
+    // What the platform reports has to be usable as a volume table: one record
+    // per mount point, absolute paths, and identities the profile can store.
+    QSet<QString> seen;
+    for (const auto &volume : mountedLibraryVolumes()) {
+        if (!volume.mountPath.startsWith(u'/') || seen.contains(volume.mountPath))
+            return false;
+        if (!volume.identity.isEmpty() && !validVolumeLocation({volume.identity, QStringLiteral("probe")}))
+            return false;
+        seen.insert(volume.mountPath);
+    }
+    return !seen.isEmpty();
+}
+
 bool exerciseFolderCache()
 {
     using namespace somium;
@@ -648,7 +682,8 @@ int main(int argc, char *argv[])
 {
     QCoreApplication application(argc, argv);
     if (!exerciseSyntax() || !exerciseFieldCatalogue() || !exerciseInspectorSearch()
-        || !exercisePresentation() || !exerciseVolume() || !exerciseIndex() || !exerciseAcousticIndex()) {
+        || !exercisePresentation() || !exerciseVolume() || !exerciseVolumeLocations() || !exerciseIndex()
+        || !exerciseAcousticIndex()) {
         qCritical("Folder query or presentation verification failed.");
         return 1;
     }
