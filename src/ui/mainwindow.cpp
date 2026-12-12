@@ -302,6 +302,10 @@ public:
         layout->setContentsMargins(24, 20, 24, 20);
         layout->setSpacing(6);
         layout->addStretch(1);
+        // The copy spans the pane so the label and its word wrap share one
+        // layout item: centring each line inside a narrower label left the
+        // block off the page centre, and a nested column then under-measured
+        // the wrapped height. The page's own margins keep the line readable.
         title = new QLabel(this);
         title->setProperty("role", QStringLiteral("emptyTitle"));
         title->setAlignment(Qt::AlignCenter);
@@ -309,9 +313,6 @@ public:
         body->setProperty("role", QStringLiteral("secondary"));
         body->setAlignment(Qt::AlignCenter);
         body->setWordWrap(true);
-        // A sentence that runs the full width of a wide table stops reading as
-        // one thought; the copy keeps a column while the page still centres it.
-        body->setMaximumWidth(metrics::scaled(520, font()));
         actions = new QHBoxLayout;
         actions->setSpacing(6);
         actions->setAlignment(Qt::AlignCenter);
