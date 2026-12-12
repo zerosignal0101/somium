@@ -255,6 +255,10 @@ Acoustic indexing is opt-in. It samples up to one second of decoded audio in bou
 
 `app.search` verifies user-tag case folding, Unicode, rollback of a failed batch, and parity between folder and index queries. The acoustic fixture uses three unnamed audio files and verifies similarity order, filtering, and retrieval by `bright`, `quiet`, and `loopable` tags.
 
+### Profile storage
+
+The session and preference documents carry a schema version. A file that cannot be parsed, or that a newer build wrote, is copied to `<name>.bak` before the reader falls back to the defaults, so the next save cannot destroy the only copy; `app.typography` covers both cases. The user tag database, the folder cache, and the library index stamp `PRAGMA user_version`. The caches refuse a newer schema with a message instead of a query error halfway through a scan, and the tag database refuses to rewrite a file that a newer build wrote.
+
 ### M4 Instant Mapping and themes
 
 **Selection → Instant Mapping** maps up to 26 files or temporary slices in list order to letter keys and consecutive MIDI notes. The mapping window is non-modal and stays active beside the main window, so gain, transport, and slice edits remain available while it is open; its slice list follows slice changes for the playing file. Positive-velocity note-on events trigger one-shot audition. Starting a new sound replaces the previous audition. A triggered slice uses its source-frame range and short boundary fades. The session's standard playback mode returns with ordinary transport audition. Linux receives MIDI through the ALSA sequencer and Windows uses WinMM.

@@ -4,6 +4,7 @@
 #include <QApplication>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QFontDatabase>
 #include <QTemporaryDir>
 #include <QTextLayout>
@@ -119,6 +120,48 @@ bool exercisePathAliases()
         && savedSession.layout == session.layout && savedSession.browserState == session.browserState;
 }
 
+bool exerciseDamagedProfile()
+{
+    using namespace somium;
+    const QTemporaryDir root;
+    if (!root.isValid())
+        return false;
+    const Profile profile(root.path());
+    const auto path = QDir(root.path()).filePath(QStringLiteral("preferences.json"));
+    const auto backup = path + QStringLiteral(".bak");
+    const QByteArray damaged("{\"theme\": \"light\", ");
+    {
+        QFile file(path);
+        if (!file.open(QIODevice::WriteOnly) || file.write(damaged) != damaged.size())
+            return false;
+    }
+    // A truncated document falls back to the defaults, but the text it held
+    // must survive beside the file the next save is about to replace.
+    const auto defaults = Preferences{};
+    if (profile.loadPreferences().themeId != defaults.themeId || !QFileInfo::exists(backup))
+        return false;
+    QFile preserved(backup);
+    if (!preserved.open(QIODevice::ReadOnly) || preserved.readAll() != damaged)
+        return false;
+    preserved.close();
+    if (!profile.savePreferences(profile.loadPreferences()))
+        return false;
+
+    // A document from a newer schema is treated the same way, and an existing
+    // backup is kept rather than replaced with the newer one.
+    QFile::remove(backup);
+    const QByteArray future("{\"version\": 9, \"theme\": \"light\"}");
+    {
+        QFile file(path);
+        if (!file.open(QIODevice::WriteOnly) || file.write(future) != future.size())
+            return false;
+    }
+    if (profile.loadPreferences().themeId != defaults.themeId || !QFileInfo::exists(path + QStringLiteral(".bak")))
+        return false;
+    QFile newer(path + QStringLiteral(".bak"));
+    return newer.open(QIODevice::ReadOnly) && newer.readAll() == future;
+}
+
 bool exerciseGlyphs(const QString &fixtureFamily)
 {
     using namespace somium;
@@ -214,6 +257,10 @@ int main(int argc, char *argv[])
     }
     if (!exercisePathAliases()) {
         qCritical("Portable path aliases did not map the saved profile and session.");
+        return 1;
+    }
+    if (!exerciseDamagedProfile()) {
+        qCritical("A damaged or newer profile document was replaced without a backup.");
         return 1;
     }
     if (!exerciseGlyphs(family)) {

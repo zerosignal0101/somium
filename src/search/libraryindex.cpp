@@ -76,6 +76,46 @@ bool prepare(QSqlQuery &query, QString &error, const QString &statement)
     return false;
 }
 
+// Both cache databases are derived from the library and can be rebuilt, but a
+// newer build may have added columns this one does not know about. Stamping
+// the schema lets a mismatch fail with a readable message instead of a query
+// error halfway through a scan.
+constexpr int librarySchemaVersion = 1;
+constexpr int folderCacheSchemaVersion = 1;
+
+bool readUserVersion(QSqlDatabase &database, int &version, QString &error)
+{
+    QSqlQuery query(database);
+    if (!query.exec(QStringLiteral("PRAGMA user_version"))) {
+        error = query.lastError().text();
+        return false;
+    }
+    if (!query.next()) {
+        error = QStringLiteral("Could not read the database schema version.");
+        return false;
+    }
+    version = query.value(0).toInt();
+    return true;
+}
+
+bool checkUserVersion(QSqlDatabase &database, int supported, int &version, QString &error)
+{
+    if (!readUserVersion(database, version, error))
+        return false;
+    if (version > supported) {
+        error = QStringLiteral("The database was written by a newer version of Somium. "
+                               "Delete it from the cache folder so this build can rebuild it.");
+        return false;
+    }
+    return true;
+}
+
+bool stampUserVersion(QSqlDatabase &database, int version, QString &error)
+{
+    QSqlQuery query(database);
+    return execute(query, error, QStringLiteral("PRAGMA user_version=%1").arg(version));
+}
+
 #ifdef Q_OS_WIN
 constexpr auto rootPathCase = Qt::CaseInsensitive;
 #else
@@ -225,15 +265,20 @@ bool initializeFolderCache(QSqlDatabase &database, QString &error)
         error = database.lastError().text();
         return false;
     }
+    int version = 0;
+    if (!checkUserVersion(database, folderCacheSchemaVersion, version, error))
+        return false;
     QSqlQuery sql(database);
-    return execute(sql, error, QStringLiteral("PRAGMA journal_mode=WAL"))
-        && execute(sql, error, QStringLiteral(
+    if (!execute(sql, error, QStringLiteral("PRAGMA journal_mode=WAL"))
+        || !execute(sql, error, QStringLiteral(
             "CREATE TABLE IF NOT EXISTS folders (folder TEXT, recursive INTEGER,"
             " PRIMARY KEY(folder, recursive)) WITHOUT ROWID"))
-        && execute(sql, error, QStringLiteral(
+        || !execute(sql, error, QStringLiteral(
             "CREATE TABLE IF NOT EXISTS folder_files (folder TEXT, recursive INTEGER, path TEXT,"
             " ordinal INTEGER, size INTEGER, modified INTEGER, tags TEXT, rate INTEGER, bits INTEGER,"
-            " channels INTEGER, duration INTEGER, encoding TEXT, PRIMARY KEY(folder, recursive, path)) WITHOUT ROWID"));
+            " channels INTEGER, duration INTEGER, encoding TEXT, PRIMARY KEY(folder, recursive, path)) WITHOUT ROWID")))
+        return false;
+    return version == folderCacheSchemaVersion || stampUserVersion(database, folderCacheSchemaVersion, error);
 }
 
 bool replaceFolderRows(QSqlDatabase &database, const QString &folder, bool recursive, const QList<AudioFile> &files,
@@ -282,6 +327,9 @@ bool initialize(QSqlDatabase &database, QString &error)
         error = database.lastError().text();
         return false;
     }
+    int version = 0;
+    if (!checkUserVersion(database, librarySchemaVersion, version, error))
+        return false;
     QSqlQuery sql(database);
     for (const auto *statement : {
         "PRAGMA journal_mode=WAL",
@@ -308,7 +356,7 @@ bool initialize(QSqlDatabase &database, QString &error)
         if (!execute(sql, error, QString::fromLatin1(statement)))
             return false;
     }
-    return true;
+    return version == librarySchemaVersion || stampUserVersion(database, librarySchemaVersion, error);
 }
 
 bool synchronizeRoot(ScanCheckpoint &scan, QSqlDatabase &database, const QString &root,

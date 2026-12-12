@@ -30,12 +30,27 @@ constexpr int schemaVersion = 1;
 QJsonObject readDocument(const QString &path)
 {
     QFile file(path);
-    if (!file.open(QIODevice::ReadOnly) || file.size() > maxDocumentBytes)
+    if (!file.exists())
         return {};
 
-    const auto document = QJsonDocument::fromJson(file.read(maxDocumentBytes + 1));
-    const auto object = document.object();
-    return object.value(QStringLiteral("version")).toInt() == schemaVersion ? object : QJsonObject{};
+    bool unreadable = !file.open(QIODevice::ReadOnly) || file.size() > maxDocumentBytes;
+    QJsonParseError failure{};
+    QJsonDocument document;
+    if (!unreadable) {
+        document = QJsonDocument::fromJson(file.read(maxDocumentBytes + 1), &failure);
+        unreadable = failure.error != QJsonParseError::NoError || !document.isObject()
+            || document.object().value(QStringLiteral("version")).toInt() != schemaVersion;
+    }
+    if (!unreadable)
+        return document.object();
+
+    // A damaged or foreign file must survive long enough to be inspected. The
+    // next save replaces it in place, so keep the first copy seen beside it
+    // instead of letting a silent default overwrite the only version.
+    const auto backup = path + QStringLiteral(".bak");
+    if (!QFileInfo::exists(backup))
+        QFile::copy(path, backup);
+    return {};
 }
 
 bool writeDocument(const QString &path, QJsonObject object)
@@ -210,6 +225,11 @@ QJsonObject writeAudioDevices(const AudioOutputSettings &settings)
 }
 
 } // namespace
+
+QString mapPortablePath(const QString &path, const QList<PathAlias> &aliases)
+{
+    return mappedPath(path, aliases);
+}
 
 bool validPathAlias(const PathAlias &alias)
 {

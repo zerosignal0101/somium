@@ -38,6 +38,11 @@ struct Session
     int waveformChannels = 0;
 };
 
+// Maps a stored path through the profile's Path Aliases exactly as the session
+// and preferences readers do, so other stores that key by path - the user tag
+// database, for one - can follow the same move between platforms.
+QString mapPortablePath(const QString &path, const QList<PathAlias> &aliases);
+
 class Profile
 {
 public:
