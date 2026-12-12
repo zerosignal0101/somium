@@ -1,4 +1,5 @@
 #include "app/trace.h"
+#include "platform/clipdrops.h"
 #include "platform/fileassociation.h"
 #include "platform/instance.h"
 #include "storage/profile.h"
@@ -7,6 +8,7 @@
 
 #include <QApplication>
 #include <QCommandLineParser>
+#include <QDateTime>
 #include <QDir>
 #include <QString>
 #include <QTemporaryDir>
@@ -147,6 +149,12 @@ int main(int argc, char *argv[])
         qCritical("Somium could not establish or contact the primary instance.");
         return EXIT_FAILURE;
     }
+
+    // Clips dragged out of the waveform stay in their temporary folder after a
+    // successful drop so the receiving application can finish copying them.
+    // A day is long enough for that copy, and only the primary instance sweeps,
+    // so a folder another profile is still using is left alone.
+    pruneClipDropFolders(QDateTime::currentDateTime().addDays(-1));
 
     // Per-type file icons and the Default Apps entry live in HKEY_CURRENT_USER,
     // so isolated profiles (tests, portable runs) leave the user's shell alone.
