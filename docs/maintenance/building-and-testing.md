@@ -60,7 +60,7 @@ cmake --build build/release --config Release
 ctest --test-dir build/release -C Release --output-on-failure
 ```
 
-When packaging on Windows, keep `somium_audio.dll`, `somium_media.dll`, `somium_midi.dll`, `somium_wasapi.dll`, `somium_directsound.dll`, and (if built) `somium_asio.dll` in the same directory as `somium.exe` alongside the required Qt, FFmpeg, and FluidSynth runtime DLLs.
+When packaging on Windows, keep `somium_audio.dll`, `somium_media.dll`, `somium_midi.dll`, `somium_wasapi.dll`, `somium_directsound.dll`, and (if built) `somium_asio.dll` in the same directory as `somium.exe` alongside the required Qt, FFmpeg, and FluidSynth runtime DLLs. Copy Qt's `translations` directory beside `somium.exe` as well: the bundled catalogue only covers Somium's own strings, and Qt draws the standard buttons, the file dialog and the line-edit menu from `qtbase_<language>.qm`.
 
 ### CMake Options
 
