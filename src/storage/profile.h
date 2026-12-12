@@ -48,6 +48,9 @@ public:
     Preferences loadPreferences() const;
     bool savePreferences(const Preferences &preferences) const;
     QString identity() const;
+    // The folder every cache and index lives under, so a report or the About
+    // window can point at the whole of it instead of one database at a time.
+    QString cacheDirectory() const;
     QString waveformCache() const;
     QString libraryIndex() const;
     QString folderCache() const;

@@ -73,6 +73,7 @@ qt_add_executable(somium WIN32
     src/search/searchfields.cpp
     src/storage/profile.cpp
     src/storage/usertags.cpp
+    src/ui/aboutdialog.cpp
     src/ui/activitystatus.cpp
     src/ui/batchdock.cpp
     src/ui/channelmeter.cpp
@@ -105,6 +106,13 @@ target_include_directories(somium PRIVATE src)
 target_compile_features(somium PRIVATE cxx_std_20)
 set_target_properties(somium PROPERTIES CXX_EXTENSIONS OFF)
 target_link_libraries(somium PRIVATE somium_audio_core Qt6::Concurrent Qt6::Network Qt6::Sql Qt6::Widgets harfbuzz::harfbuzz)
+# The About window reports the build it belongs to. The version comes from the
+# project() call and the configuration from the generator, so a release only
+# has to move one number.
+target_compile_definitions(somium PRIVATE
+    SOMIUM_VERSION="${PROJECT_VERSION}"
+    SOMIUM_BUILD_TYPE="$<CONFIG>"
+)
 if(WIN32)
     # The resource script needs the project root on its include path for the
     # shared icon ids and the icon files themselves. windres does not record
@@ -137,6 +145,14 @@ if(WIN32)
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_sources(somium PRIVATE src/platform/shortcutportal.cpp)
     target_link_libraries(somium PRIVATE Qt6::DBus ALSA::ALSA PkgConfig::XCB)
+    # Which optional outputs this binary carries, so the About window lists the
+    # libraries that are inside it rather than the ones a full build would have.
+    if(SOMIUM_PIPEWIRE)
+        target_compile_definitions(somium PRIVATE SOMIUM_HAS_PIPEWIRE)
+    endif()
+    if(SOMIUM_JACK)
+        target_compile_definitions(somium PRIVATE SOMIUM_HAS_JACK)
+    endif()
 endif()
 
 add_library(somium_audio MODULE src/audio/qtoutput.cpp)

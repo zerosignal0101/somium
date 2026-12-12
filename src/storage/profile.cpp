@@ -561,6 +561,11 @@ QString Profile::identity() const
     return configDirectory_;
 }
 
+QString Profile::cacheDirectory() const
+{
+    return cacheDirectory_;
+}
+
 QString Profile::waveformCache() const
 {
     return QDir(cacheDirectory_).filePath(QStringLiteral("waveforms"));

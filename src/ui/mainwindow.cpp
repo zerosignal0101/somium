@@ -12,6 +12,7 @@
 #include "platform/filemanager.h"
 #include "search/searchfields.h"
 #include "storage/usertags.h"
+#include "ui/aboutdialog.h"
 #include "ui/activitystatus.h"
 #include "ui/batchdock.h"
 #include "ui/channelmeter.h"
@@ -2513,8 +2514,18 @@ void MainWindow::buildUi()
                              QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_Slash)});
     reference->setShortcutContext(Qt::WindowShortcut);
     reference->setToolTip(tr("What the canvas, the table and the name-column marks mean"));
+    auto *keys = helpMenu->addAction(tr("Keyboard Shortcuts…"), this,
+        [this] { showHelp(HelpDialog::Page::Shortcuts); });
+    // Ctrl+/ is the cheat-sheet chord most editors use, and unlike anything on
+    // F1 it survives the desktops and input methods that grab the help key;
+    // Ctrl+F1 stays as the conventional second choice.
+    keys->setShortcuts({QKeySequence(Qt::CTRL | Qt::Key_Slash), QKeySequence(Qt::CTRL | Qt::Key_F1)});
+    keys->setShortcutContext(Qt::WindowShortcut);
+    keys->setToolTip(tr("Every command and the keys it answers to now; rebind them in Preferences → Shortcuts"));
     helpMenu->addAction(tr("Search Syntax…"), this, [this] { showHelp(HelpDialog::Page::Search); });
     helpMenu->addAction(tr("What the Marks Mean…"), this, [this] { showHelp(HelpDialog::Page::Marks); });
+    helpMenu->addSeparator();
+    helpMenu->addAction(tr("About Somium"), this, [this] { showAbout(); });
     connect(selectionMenu, &QMenu::aboutToShow, this, [=, this] {
         const bool hasRange = waveform_->selection().valid();
         const bool hasSlices = !waveform_->sliceRanges().isEmpty();
@@ -5574,7 +5585,98 @@ void MainWindow::showHelp(HelpDialog::Page page)
         help_ = new HelpDialog(theme_.tokens, this);
         help_->setAttribute(Qt::WA_DeleteOnClose);
     }
+    // The key page is rebuilt on every open - not only when it is the page
+    // being asked for - so switching to its tab by hand never shows an empty
+    // list. Resolving and laying out a few dozen rows costs nothing.
+    help_->setShortcuts(shortcutGroups());
     help_->showPage(page);
+}
+
+QString MainWindow::shortcutGroupTitle(const QAction *action) const
+{
+    const auto objects = action->associatedObjects();
+    for (auto *object : objects) {
+        auto *menu = qobject_cast<QMenu *>(object);
+        if (!menu)
+            continue;
+        // A submenu's own title is too fine a division to read under; the
+        // heading it hangs off is the one a reader scans for.
+        const auto *top = menu;
+        while (auto *parent = qobject_cast<QMenu *>(top->parentWidget()))
+            top = parent;
+        auto title = top->title();
+        title.remove(u'&');
+        if (!title.isEmpty())
+            return title;
+    }
+    for (auto *object : objects) {
+        if (qobject_cast<QAbstractItemView *>(object))
+            return tr("File table");
+    }
+    return tr("Window");
+}
+
+QList<HelpDialog::ShortcutGroup> MainWindow::shortcutGroups() const
+{
+    QList<HelpDialog::ShortcutGroup> groups;
+    QHash<QString, qsizetype> positions;
+    for (qsizetype index = 0; index < shortcutBindings_.size() && index < shortcutActions_.size(); ++index) {
+        const auto &binding = shortcutBindings_.at(index);
+        QStringList chords;
+        for (const auto &key : shortcutKeys(binding, preferences_.shortcuts)) {
+            const auto text = key.toString(QKeySequence::NativeText);
+            if (!text.isEmpty())
+                chords.append(text);
+        }
+        // A command left without a key is not a shortcut; the preferences
+        // editor is where it waits to get one back.
+        if (chords.isEmpty())
+            continue;
+
+        const auto title = shortcutGroupTitle(shortcutActions_.at(index));
+        if (!positions.contains(title)) {
+            positions.insert(title, groups.size());
+            groups.append(HelpDialog::ShortcutGroup{title, {}});
+        }
+        groups[positions.value(title)].entries.append(
+            HelpDialog::ShortcutEntry{chords.join(tr(" or ")), binding.label});
+    }
+
+    // The bindings are registered in build order, which is not the order a
+    // reader knows: walk the menu bar first and keep the commands that live
+    // outside it - the table's own, the window's - at the end.
+    QStringList menus;
+    for (auto *action : menuBar()->actions()) {
+        if (auto *menu = action->menu()) {
+            auto title = menu->title();
+            title.remove(u'&');
+            menus.append(title);
+        }
+    }
+    const auto rank = [&menus](const QString &title) {
+        const auto index = menus.indexOf(title);
+        return index < 0 ? qsizetype(menus.size()) : qsizetype(index);
+    };
+    std::stable_sort(groups.begin(), groups.end(),
+        [&rank](const HelpDialog::ShortcutGroup &left, const HelpDialog::ShortcutGroup &right) {
+            return rank(left.title) < rank(right.title);
+        });
+    return groups;
+}
+
+void MainWindow::showAbout()
+{
+    if (!about_) {
+        AboutInfo info;
+        info.settingsPath = profile_.identity();
+        info.cachePath = profile_.cacheDirectory();
+        info.portable = !profile_.usesSystemPaths();
+        about_ = new AboutDialog(info, this);
+        about_->setAttribute(Qt::WA_DeleteOnClose);
+    }
+    about_->show();
+    about_->raise();
+    about_->activateWindow();
 }
 
 void MainWindow::updateScanModeTooltip()

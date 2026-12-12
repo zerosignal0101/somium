@@ -109,6 +109,12 @@ public:
         }
     }
 
+    // A sentence that belongs to the page rather than to any one section.
+    void addParagraph(const QString &text)
+    {
+        column_->addWidget(makeLabel(text, true, "secondary"));
+    }
+
     void finish()
     {
         column_->addStretch(1);
@@ -173,10 +179,12 @@ HelpDialog::HelpDialog(const ThemeTokens &tokens, QWidget *parent)
     auto *layout = new QVBoxLayout(this);
     tabs_ = new QTabWidget(this);
     gestures_ = buildGesturesPage();
+    shortcuts_ = buildShortcutsPage();
     browsing_ = buildBrowsingPage();
     marks_ = buildMarksPage();
     search_ = buildSearchPage();
     tabs_->addTab(gestures_, tr("Waveform"));
+    tabs_->addTab(shortcuts_, tr("Keys"));
     tabs_->addTab(browsing_, tr("Browsing"));
     tabs_->addTab(marks_, tr("Marks"));
     tabs_->addTab(search_, tr("Search"));
@@ -192,6 +200,7 @@ void HelpDialog::showPage(Page page)
     QWidget *target = gestures_;
     switch (page) {
     case Page::Gestures: target = gestures_; break;
+    case Page::Shortcuts: target = shortcuts_; break;
     case Page::Browsing: target = browsing_; break;
     case Page::Marks: target = marks_; break;
     case Page::Search: target = search_; break;
@@ -200,6 +209,39 @@ void HelpDialog::showPage(Page page)
     show();
     raise();
     activateWindow();
+}
+
+void HelpDialog::setShortcuts(const QList<ShortcutGroup> &groups)
+{
+    // Rebuilt rather than updated in place: the grouping and the chords both
+    // come from the window's state at the moment the page is opened.
+    while (auto *item = shortcutRows_->takeAt(0)) {
+        delete item->widget();
+        delete item;
+    }
+
+    SectionPage page(shortcuts_, 168);
+    page.addParagraph(tr("Every command that answers to a key, with the chords it uses now. A command left "
+                         "without a key, and the keys themselves, are changed in Preferences → Shortcuts; "
+                         "this page follows those choices. The mouse and table gestures are on the Waveform "
+                         "and Browsing tabs."));
+    for (const auto &group : groups) {
+        if (group.entries.isEmpty())
+            continue;
+        auto *grid = page.addSection(group.title.isEmpty() ? tr("Commands") : group.title, {}, 2);
+        int row = 0;
+        for (const auto &entry : group.entries) {
+            auto *keys = makeLabel(entry.keys, false);
+            QFont keyFont = keys->font();
+            keyFont.setWeight(QFont::Medium);
+            keys->setFont(keyFont);
+            grid->addWidget(keys, row, 0);
+            grid->addWidget(makeLabel(entry.label, true, "secondary"), row, 1);
+            ++row;
+        }
+    }
+    page.finish();
+    shortcutRows_->addWidget(page.widget());
 }
 
 void HelpDialog::setTheme(const ThemeTokens &tokens)
@@ -246,6 +288,15 @@ QWidget *HelpDialog::buildGesturesPage()
     });
     page.finish();
     return page.widget();
+}
+
+QWidget *HelpDialog::buildShortcutsPage()
+{
+    shortcuts_ = new QWidget(this);
+    shortcutRows_ = new QVBoxLayout(shortcuts_);
+    shortcutRows_->setContentsMargins(0, 0, 0, 0);
+    shortcutRows_->setSpacing(0);
+    return shortcuts_;
 }
 
 QWidget *HelpDialog::buildBrowsingPage()
@@ -369,6 +420,33 @@ QWidget *HelpDialog::buildSearchPage()
         operators->addWidget(makeLabel(entry.summary, true, "secondary"), row, 1);
         ++row;
     }
+
+    page.addRows({
+        {tr("Patterns"),
+         tr("A wildcard or a regular expression replaces the plain substring test, so one term can describe a "
+            "whole family of names. Both ignore case and match anywhere in the value; the table above has the "
+            "shapes, and these are the rules behind them."),
+         {{tr("/^laser/"), tr("Add ^ and $ to pin the match to the start or the end of the value.")},
+          {tr("\\/"), tr("A slash inside a pattern is written \\/, and the closing slash needs a space, a "
+                         "bracket or the end of the query after it.")},
+          {tr("length"), tr("Keep patterns to 256 characters or fewer; the matcher also caps its own "
+                            "backtracking so one pattern cannot stall a scan.")}}},
+        {tr("Near misses"),
+         tr("A fuzzy term finds what a typo or a different spelling would otherwise hide."),
+         {{tr("distance"), tr("One edit: a missing, an extra or a substituted letter, measured on whole words "
+                              "rather than on the raw string.")},
+          {tr("count"), tr("3 to 64 characters; shorter terms are rejected so a stray tilde cannot match half "
+                           "the folder.")}}},
+        {tr("Numbers, comparisons and ranges"),
+         tr("Six fields compare numbers instead of text: hz, bits, ch, dur, size and bpm."),
+         {{tr("ch:2"), tr("A plain number means exactly that value; hz:48000 is the same as hz:>=48000 hz:<=48000.")},
+          {tr("dur:1s..5s"), tr("Two values around .. are an inclusive range; either side may carry its own "
+                                "unit, so dur:1s..5000ms works.")},
+          {tr("hz · bits · ch · bpm"), tr("hz takes khz. bits, ch and bpm take a plain number.")},
+          {tr("dur"), tr("Seconds by default, so dur:5 is five seconds; add ms or min for the other units.")},
+          {tr("size"), tr("Bytes by default; kb/mb/gb count 1000s, kib/mib/gib count 1024s, and a bare b is "
+                          "the same as nothing.")}}},
+    });
 
     page.addRows({
         {tr("Where the words come from"),

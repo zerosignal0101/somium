@@ -4,8 +4,10 @@
 
 #include <QDialog>
 #include <QList>
+#include <QString>
 
 class QTabWidget;
+class QVBoxLayout;
 class QWidget;
 
 namespace somium {
@@ -23,15 +25,34 @@ class HelpDialog final : public QDialog
     Q_OBJECT
 
 public:
-    enum class Page { Gestures, Browsing, Marks, Search };
+    // One line of the keyboard reference: the keys a command answers to right
+    // now, and the command itself.
+    struct ShortcutEntry
+    {
+        QString keys;
+        QString label;
+    };
+
+    // The commands that live in one menu, in the order the menu lists them.
+    struct ShortcutGroup
+    {
+        QString title;
+        QList<ShortcutEntry> entries;
+    };
+
+    enum class Page { Gestures, Shortcuts, Browsing, Marks, Search };
 
     explicit HelpDialog(const ThemeTokens &tokens, QWidget *parent = nullptr);
 
     void showPage(Page page);
     void setTheme(const ThemeTokens &tokens);
+    // Filled by the window before the page is shown: the keys depend on the
+    // profile's overrides, which only the window can resolve.
+    void setShortcuts(const QList<ShortcutGroup> &groups);
 
 private:
     QWidget *buildGesturesPage();
+    QWidget *buildShortcutsPage();
     QWidget *buildBrowsingPage();
     QWidget *buildMarksPage();
     QWidget *buildSearchPage();
@@ -39,6 +60,8 @@ private:
     ThemeTokens tokens_;
     QTabWidget *tabs_ = nullptr;
     QWidget *gestures_ = nullptr;
+    QWidget *shortcuts_ = nullptr;
+    QVBoxLayout *shortcutRows_ = nullptr;
     QWidget *browsing_ = nullptr;
     QWidget *marks_ = nullptr;
     QWidget *search_ = nullptr;

@@ -55,6 +55,7 @@ class QVBoxLayout;
 
 namespace somium {
 
+class AboutDialog;
 class BatchDock;
 class ActivityStatus;
 class BreadcrumbBar;
@@ -221,6 +222,12 @@ private:
     // search can go ahead.
     bool ensureSimilarityReady(const QString &path);
     void showHelp(HelpDialog::Page page);
+    void showAbout();
+    // The keyboard reference is assembled from the live bindings, grouped by
+    // the menu each command lives in, so a rebound key shows up without anyone
+    // editing the help text.
+    QList<HelpDialog::ShortcutGroup> shortcutGroups() const;
+    QString shortcutGroupTitle(const QAction *action) const;
     void updateScanModeTooltip();
     void showColumnMenu(const QPoint &position);
     void restoreFolderTree();
@@ -341,6 +348,7 @@ private:
     QCompleter *completion_ = nullptr;
     QWidget *searchHints_ = nullptr;
     QPointer<HelpDialog> help_;
+    QPointer<AboutDialog> about_;
     QLabel *searchError_ = nullptr;
     QWidget *facetChipsBar_ = nullptr;
     QHBoxLayout *facetChipsLayout_ = nullptr;

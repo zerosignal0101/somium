@@ -65,6 +65,9 @@ int main(int argc, char *argv[])
 
     QApplication application(argc, argv);
     application.setApplicationName(QStringLiteral("Somium"));
+#ifdef SOMIUM_VERSION
+    application.setApplicationVersion(QStringLiteral(SOMIUM_VERSION));
+#endif
     application.setWindowIcon(appIcon());
     // Zero-friction motion budget: disable sluggish desktop menu/combo/tooltip fade animations.
     QApplication::setEffectEnabled(Qt::UI_AnimateMenu, false);
