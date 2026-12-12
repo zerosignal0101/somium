@@ -23,6 +23,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstring>
+#include <thread>
 #include <vector>
 
 namespace somium {
@@ -122,6 +123,18 @@ public:
 
     int start(int sourceRate, int, quint32, QString &error) override
     {
+        // A seek, a loop-region change, or a monitor switch restarts the
+        // stream while the device, rate, and layout stay the same. Disposing
+        // of the driver there forces a full COM re-initialisation, and
+        // interfaces ramp a freshly started stream back in from silence, so
+        // moving the playhead faded the new position up instead of jumping to
+        // it. Keep the driver running and drop only the queued audio; the
+        // next write() then continues the ring at the new position.
+        // The driver may keep its own rate when it refuses the source rate, so
+        // compare the request with what the open stream was asked for.
+        if (sourceRate == openedSourceRate_ && discardQueuedAudio())
+            return rate_;
+
         reset();
         if (!comInitialized_) {
             const auto status = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
@@ -223,11 +236,14 @@ public:
         auto *expected = this;
         active_.compare_exchange_strong(expected, nullptr);
         invalidated_ = reopen_ = latencyChanged_ = paused_ = false;
+        discardRequested_.store(false, std::memory_order_release);
+        driverReset_.store(false, std::memory_order_release);
         consumed_ = written_ = 0;
         lastCallback_ = outputDeadline_ = 0;
         outputLatency_ = 0;
         pausedFrames_ = capacity_ = prefill_ = 0;
         rate_ = channels_ = 0;
+        openedSourceRate_ = 0;
         startFailed_ = false;
         deviceName_.clear();
     }
@@ -279,6 +295,7 @@ private:
             error = text("Could not prepare ASIO playback buffers on %1. Check the driver's output format and buffer size.").arg(deviceName_);
             return false;
         }
+        openedSourceRate_ = sourceRate;
         return true;
     }
 
@@ -340,6 +357,31 @@ private:
         outputLatency_.store(frames, std::memory_order_relaxed);
     }
 
+    // Drop every queued frame while the driver keeps running. The callback is
+    // the only thread that advances the ring head, so it performs the reset
+    // between two buffers. Waiting for that acknowledgement guarantees the
+    // write that follows lands at the new position instead of racing the
+    // buffer being filled with the previous audio.
+    bool discardQueuedAudio()
+    {
+        if (!driver_ || !buffersReady_ || rate_ <= 0 || failed()
+            || driverReset_.load(std::memory_order_acquire))
+            return false;
+        if (!processing_.load(std::memory_order_acquire)) {
+            consumed_ = written_ = 0;
+            outputDeadline_ = 0;
+            pausedFrames_ = 0;
+            return true;
+        }
+        discardRequested_.store(true, std::memory_order_release);
+        const auto deadline = now() + period_ * 3 * nanosecondsPerSecond / rate_ + 5000000;
+        while (discardRequested_.load(std::memory_order_acquire) && now() < deadline)
+            std::this_thread::sleep_for(std::chrono::microseconds(250));
+        // Without a live callback the driver would replay its last buffer, so
+        // report failure and let the caller reopen it.
+        return !discardRequested_.load(std::memory_order_acquire);
+    }
+
     void play()
     {
         lastCallback_.store(now(), std::memory_order_relaxed);
@@ -371,6 +413,12 @@ private:
             return;
         const auto timestamp = now();
         lastCallback_.store(timestamp, std::memory_order_relaxed);
+        if (discardRequested_.load(std::memory_order_acquire)) {
+            consumed_.store(0, std::memory_order_release);
+            written_.store(0, std::memory_order_release);
+            outputDeadline_.store(0, std::memory_order_relaxed);
+            discardRequested_.store(false, std::memory_order_release);
+        }
         const auto head = consumed_.load(std::memory_order_relaxed);
         const auto tail = written_.load(std::memory_order_acquire);
         const auto count = paused_.load(std::memory_order_acquire) ? 0 : qMin<qint64>(period_, tail - head);
@@ -404,8 +452,10 @@ private:
 
     static void sampleRateChanged(ASIOSampleRate)
     {
-        if (auto *output = active_.load(std::memory_order_acquire))
+        if (auto *output = active_.load(std::memory_order_acquire)) {
+            output->driverReset_.store(true, std::memory_order_release);
             output->reopen_.store(true, std::memory_order_release);
+        }
     }
 
     static long message(long selector, long value, void *, double *)
@@ -421,8 +471,12 @@ private:
         if (auto *output = active_.load(std::memory_order_acquire)) {
             if (selector == kAsioLatenciesChanged)
                 output->latencyChanged_.store(true, std::memory_order_release);
-            else if (selector == kAsioResetRequest || selector == kAsioResyncRequest)
+            else if (selector == kAsioResetRequest || selector == kAsioResyncRequest) {
+                // The driver asked for a fresh stream, so an in-place restart
+                // must not reuse the current one.
+                output->driverReset_.store(true, std::memory_order_release);
                 output->reopen_.store(true, std::memory_order_release);
+            }
         }
         return handled(selector);
     }
@@ -450,11 +504,14 @@ private:
     std::atomic<bool> invalidated_{false};
     std::atomic<bool> reopen_{false};
     std::atomic<bool> latencyChanged_{false};
+    std::atomic<bool> discardRequested_{false};
+    std::atomic<bool> driverReset_{false};
     qint64 pausedFrames_ = 0;
     qint64 prefill_ = 0;
     qint64 capacity_ = 0;
     qint64 callbackTimeout_ = 0;
     int rate_ = 0;
+    int openedSourceRate_ = 0;
     int channels_ = 0;
     long period_ = 0;
     bool comInitialized_ = false;
