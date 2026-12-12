@@ -3818,7 +3818,7 @@
     </message>
     <message>
         <location filename="../src/ui/helpdialog.cpp" line="453" />
-        <source>Bare words are matched against the file name, folder, description, tags and the keywords Somium infers, not against the whole disk.</source>
+        <source>Bare words are matched against the file name and its tags, never against the folders that hold the file. Reach for parent: or path: when the folder is what you mean.</source>
         <translation type="unfinished" />
     </message>
     <message>

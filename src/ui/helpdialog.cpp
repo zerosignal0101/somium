@@ -450,8 +450,8 @@ QWidget *HelpDialog::buildSearchPage()
 
     page.addRows({
         {tr("Where the words come from"),
-         tr("Bare words are matched against the file name, folder, description, tags and the keywords Somium "
-            "infers, not against the whole disk."),
+         tr("Bare words are matched against the file name and its tags, never against the folders that hold "
+            "the file. Reach for parent: or path: when the folder is what you mean."),
          {{tr("tag:"), tr("Reads user tags and inferred keywords, so tag:bright finds a bright, metallic hit "
                           "whose name never says so.")},
           {tr("has:"), tr("Tests that a field exists at all: has:key, has:desc, has:artist, has:orig, has:tag.")}}},

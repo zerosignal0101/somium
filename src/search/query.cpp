@@ -54,6 +54,9 @@ bool latinTerm(const QString &text)
 
 } // namespace
 
+// Keywords a file earns by itself: the words in its name, the description and
+// its duration band. The containing folders are deliberately not mined here;
+// they belong to path: and parent:, so a bare term never answers for a folder.
 QStringList inferSearchTags(const QString &path, const MediaProperties &properties)
 {
     if (path.isEmpty())
@@ -104,7 +107,6 @@ QStringList inferSearchTags(const QString &path, const MediaProperties &properti
         if (tag.key == u"description")
             addWords(tag.value.toString());
     }
-    addWords(path.section(u'/', -3, -2));
     return result;
 }
 
@@ -502,8 +504,12 @@ bool Query::Term::matches(const SearchFile &file, const SearchMetadata *metadata
         return std::any_of(fields.cbegin(), fields.cend(), [this](const QString &field) { return matchesText(field); });
     };
     switch (field) {
-    case Field::Any: return nameMatches() || matchesText(path, file.pathHasHan ? 1 : 0)
-        || (metadata && (tagMatches(metadata->tags) || tagMatches(metadata->inferredTags)));
+    // A bare term reads the file's own name and its tags. Folder names are not
+    // a source: with subfolders listed, a term that matched an ancestor would
+    // return files whose names never matched, and the row gives no hint why it
+    // is there. path: and parent: ask for the path when that is what is meant.
+    case Field::Any: return nameMatches() || (metadata && (tagMatches(metadata->tags)
+                                                           || tagMatches(metadata->inferredTags)));
     case Field::Name: return nameMatches();
     case Field::Extension: return pattern || fuzzy ? matchesText(path.sliced(file.extensionStart))
                                                     : path.sliced(file.extensionStart) == text;

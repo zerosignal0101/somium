@@ -57,12 +57,16 @@ bool exerciseSyntax()
     properties.tags = {{QStringLiteral("description"), {}, QStringLiteral("Granular movement and rust")},
                        {QStringLiteral("initial_key"), {}, QStringLiteral("F#  minor")}};
     const auto inferred = searchMetadata(properties, QStringLiteral("/samples/Archival/FieldKit/SFXDoor17.wav"));
-    const auto virtualTags = Query::parse(u"tag:archival tag:field tag:door tag:granular tag:subsecond -tag:17", error);
+    const auto virtualTags = Query::parse(u"tag:door tag:granular tag:subsecond -tag:17", error);
+    // Folder names no longer become keywords, so tag: and a bare word both stop
+    // at the file itself.
+    const auto folderTag = Query::parse(u"tag:archival", error);
     const auto musicalKey = Query::parse(uR"(has:key key:"f# minor" -key:"F# major")", error);
     return complex && complex->usesMetadata() && complex->matches(file, &metadata) && !complex->matches(file)
         && missing && !missing->matches(file, &metadata) && near && !near->matches(file)
         && patterns && patterns->matches(file, &metadata) && fuzzy && fuzzy->matches(file, &metadata)
         && invalidRange && invalidSyntax && virtualTags && virtualTags->matches(file, &inferred)
+        && folderTag && !folderTag->matches(file, &inferred)
         && musicalKey && musicalKey->usesMetadata() && musicalKey->matches(file, &inferred)
         && !musicalKey->matches(file, &metadata);
 }
@@ -71,7 +75,7 @@ bool exercisePinyin()
 {
     using namespace somium;
     QString error;
-    const auto file = searchFile({QStringLiteral("/音乐/北京欢迎你/长城 现场.wav"), 1000, 0});
+    const auto file = searchFile({QStringLiteral("/音乐/北京欢迎你 长城 现场.wav"), 1000, 0});
     const auto ascii = searchFile({QStringLiteral("/Music/Beijing.wav"), 1, 0});
     const auto full = Query::parse(u"changcheng", error);
     const auto initials = Query::parse(u"bj", error);
@@ -80,10 +84,29 @@ bool exercisePinyin()
     const auto tagged = Query::parse(u"fengsheng", error);
     SearchMetadata metadata;
     metadata.tags = {QStringLiteral("风声")};
-    return full && full->matches(file) && initials && initials->matches(file)
-        && quoted && !quoted->matches(file) && negative && !negative->matches(file)
-        && initials && !initials->matches(ascii) && tagged && tagged->matches(file, &metadata)
-        && !tagged->matches(file);
+    if (!full || !full->matches(file) || !initials || !initials->matches(file)
+        || !quoted || quoted->matches(file) || !negative || negative->matches(file)
+        || !initials || initials->matches(ascii) || !tagged || !tagged->matches(file, &metadata)
+        || tagged->matches(file))
+        return false;
+
+    // A bare term answers for the file's name, never for the folders above it.
+    // The initials of 净光山晨景 spell jgs, which must not pull in its tracks.
+    const auto nested = searchFile({QStringLiteral(
+        "/home/zsig/Music/SATBTemp/净光山晨景 OLD/20261016072756-58d8749fcc-n-a_SATB_choir_mt_3_tenor_[mvsep.com].flac"),
+        1000, 0});
+    const auto nestedMetadata = searchMetadata({}, nested.path);
+    const auto bare = Query::parse(u"jgs", error);
+    const auto pathField = Query::parse(u"path:jgs", error);
+    const auto parentField = Query::parse(u"parent:jgs", error);
+    const auto latinBare = Query::parse(u"satbtemp", error);
+    const auto latinPath = Query::parse(u"path:satbtemp", error);
+    const auto latinParent = Query::parse(u"parent:satbtemp", error);
+    const auto named = searchFile({QStringLiteral("/Music/净光山晨景/jgs_intro.wav"), 1000, 0});
+    return bare && !bare->matches(nested, &nestedMetadata) && bare->matches(named)
+        && pathField && pathField->matches(nested) && parentField && parentField->matches(nested)
+        && latinBare && !latinBare->matches(nested, &nestedMetadata) && latinPath && latinPath->matches(nested)
+        && latinParent && !latinParent->matches(nested);
 }
 
 bool exerciseInspectorSearch()

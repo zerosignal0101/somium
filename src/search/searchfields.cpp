@@ -29,7 +29,7 @@ QList<SearchFieldInfo> searchFields()
         {QStringLiteral("artist:"), translate("The artist tag."), QStringLiteral("artist:\"pro tools\""), Kind::Text},
         {QStringLiteral("orig:"), translate("The BWF originator tag."), QStringLiteral("orig:\"field recorder\""),
          Kind::Text},
-        {QStringLiteral("tag:"), translate("User tags, descriptions and the keywords Somium infers from the name and folder."),
+        {QStringLiteral("tag:"), translate("User tags, descriptions and the keywords Somium infers from the name."),
          QStringLiteral("tag:bright"), Kind::Text},
         {QStringLiteral("has:"), translate("Present at all: desc, artist, orig, tag or key."), QStringLiteral("has:key"),
          Kind::Presence},
@@ -53,7 +53,7 @@ QList<SearchOperatorInfo> searchOperators()
     // The syntax stays in its own literal: a translation may reword the
     // explanation, never the characters a reader has to type.
     return {
-        {QStringLiteral("word"), translate("Matches any field; each bare word stands on its own.")},
+        {QStringLiteral("word"), translate("Matches the file name and its tags; each bare word stands on its own.")},
         {QStringLiteral("\"two words\""), translate("A phrase that must appear together inside one field.")},
         {QStringLiteral("-word"), translate("Excludes the term.")},
         {QStringLiteral("a | b"), translate("Either side of the bar matches.")},
