@@ -2734,6 +2734,330 @@
     </message>
 </context>
 <context>
+    <name>WaveMetadata</name>
+    <message>
+        <location filename="../src/metadata/soundminer.cpp" line="19" />
+        <location filename="../src/metadata/smed.cpp" line="21" />
+        <source>Broadcast Description</source>
+        <translation>广播描述</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/soundminer.cpp" line="20" />
+        <location filename="../src/metadata/wavemetadata.cpp" line="104" />
+        <location filename="../src/metadata/smed.cpp" line="20" />
+        <source>Description</source>
+        <translation>描述</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/soundminer.cpp" line="21" />
+        <location filename="../src/metadata/wavemetadata.cpp" line="317" />
+        <location filename="../src/metadata/smed.cpp" line="22" />
+        <source>Title</source>
+        <translation>标题</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/soundminer.cpp" line="22" />
+        <location filename="../src/metadata/smed.cpp" line="24" />
+        <source>Category</source>
+        <translation>分类</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/soundminer.cpp" line="23" />
+        <location filename="../src/metadata/smed.cpp" line="27" />
+        <source>Library</source>
+        <translation>库</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/soundminer.cpp" line="24" />
+        <location filename="../src/metadata/wavemetadata.cpp" line="323" />
+        <location filename="../src/metadata/smed.cpp" line="35" />
+        <source>Album</source>
+        <translation>专辑</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/soundminer.cpp" line="25" />
+        <source>Featured Instrument</source>
+        <translation>特色乐器</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/soundminer.cpp" line="26" />
+        <location filename="../src/metadata/wavemetadata.cpp" line="332" />
+        <location filename="../src/metadata/smed.cpp" line="32" />
+        <source>Composer</source>
+        <translation>作曲</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/soundminer.cpp" line="27" />
+        <location filename="../src/metadata/smed.cpp" line="33" />
+        <source>Publisher</source>
+        <translation>发行商</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/soundminer.cpp" line="28" />
+        <location filename="../src/metadata/wavemetadata.cpp" line="328" />
+        <location filename="../src/metadata/smed.cpp" line="31" />
+        <source>Keywords</source>
+        <translation>关键词</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/soundminer.cpp" line="29" />
+        <location filename="../src/metadata/smed.cpp" line="38" />
+        <source>BPM</source>
+        <translation>BPM</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/soundminer.cpp" line="30" />
+        <source>Long ID</source>
+        <translation>长 ID</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/wavemetadata.cpp" line="105" />
+        <source>Originator</source>
+        <translation>创建者</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/wavemetadata.cpp" line="106" />
+        <source>Originator Reference</source>
+        <translation>创建者参考</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/wavemetadata.cpp" line="107" />
+        <source>Origination Date</source>
+        <translation>创建日期</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/wavemetadata.cpp" line="108" />
+        <source>Origination Time</source>
+        <translation>创建时间</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/wavemetadata.cpp" line="111" />
+        <source>Time Reference</source>
+        <translation>时间参考</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/wavemetadata.cpp" line="113" />
+        <source>BWF Version</source>
+        <translation>BWF 版本</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/wavemetadata.cpp" line="119" />
+        <source>UMID</source>
+        <translation>UMID</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/wavemetadata.cpp" line="123" />
+        <source>Integrated Loudness</source>
+        <translation>综合响度</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/wavemetadata.cpp" line="124" />
+        <source>Loudness Range</source>
+        <translation>响度范围</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/wavemetadata.cpp" line="125" />
+        <source>Maximum True Peak</source>
+        <translation>最大真峰值</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/wavemetadata.cpp" line="126" />
+        <source>Maximum Momentary Loudness</source>
+        <translation>最大瞬时响度</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/wavemetadata.cpp" line="127" />
+        <source>Maximum Short-Term Loudness</source>
+        <translation>最大短期响度</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/wavemetadata.cpp" line="137" />
+        <source>Coding History</source>
+        <translation>编码历史</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/wavemetadata.cpp" line="183" />
+        <source>Project</source>
+        <translation>项目</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/wavemetadata.cpp" line="184" />
+        <source>Scene</source>
+        <translation>场景</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/wavemetadata.cpp" line="185" />
+        <source>Take</source>
+        <translation>条次</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/wavemetadata.cpp" line="186" />
+        <source>Tape</source>
+        <translation>磁带</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/wavemetadata.cpp" line="187" />
+        <source>Note</source>
+        <translation>备注</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/wavemetadata.cpp" line="188" />
+        <location filename="../src/metadata/wavemetadata.cpp" line="227" />
+        <source>iXML Version</source>
+        <translation>iXML 版本</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/wavemetadata.cpp" line="189" />
+        <source>BWF UID</source>
+        <translation>BWF UID</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/wavemetadata.cpp" line="190" />
+        <source>Family UID</source>
+        <translation>系列 UID</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/wavemetadata.cpp" line="191" />
+        <source>User Bits</source>
+        <translation>用户位</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/wavemetadata.cpp" line="193" />
+        <source>Master Speed</source>
+        <translation>母带速度</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/wavemetadata.cpp" line="194" />
+        <source>Timecode Rate</source>
+        <translation>时间码速率</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/wavemetadata.cpp" line="195" />
+        <source>Timecode Flag</source>
+        <translation>时间码标志</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/wavemetadata.cpp" line="201" />
+        <location filename="../src/metadata/wavemetadata.cpp" line="237" />
+        <source>Location Type</source>
+        <translation>位置类型</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/wavemetadata.cpp" line="202" />
+        <location filename="../src/metadata/wavemetadata.cpp" line="238" />
+        <source>Location Time</source>
+        <translation>位置时间</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/wavemetadata.cpp" line="203" />
+        <location filename="../src/metadata/wavemetadata.cpp" line="239" />
+        <source>Take Type</source>
+        <translation>条次类型</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/wavemetadata.cpp" line="231" />
+        <source>Track List</source>
+        <translation>轨道列表</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/wavemetadata.cpp" line="318" />
+        <location filename="../src/metadata/smed.cpp" line="34" />
+        <source>Artist</source>
+        <translation>艺术家</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/wavemetadata.cpp" line="319" />
+        <source>Comment</source>
+        <translation>注释</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/wavemetadata.cpp" line="320" />
+        <source>Subject</source>
+        <translation>主题</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/wavemetadata.cpp" line="321" />
+        <source>Date</source>
+        <translation>日期</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/wavemetadata.cpp" line="322" />
+        <source>Genre</source>
+        <translation>流派</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/wavemetadata.cpp" line="324" />
+        <source>Track</source>
+        <translation>音轨号</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/wavemetadata.cpp" line="325" />
+        <source>Copyright</source>
+        <translation>版权</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/wavemetadata.cpp" line="326" />
+        <source>Engineer</source>
+        <translation>工程师</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/wavemetadata.cpp" line="327" />
+        <source>Encoder</source>
+        <translation>编码器</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/wavemetadata.cpp" line="329" />
+        <source>Archival Location</source>
+        <translation>存档位置</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/wavemetadata.cpp" line="330" />
+        <source>Commissioned</source>
+        <translation>委托方</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/wavemetadata.cpp" line="331" />
+        <location filename="../src/metadata/smed.cpp" line="36" />
+        <source>Source</source>
+        <translation>来源</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/smed.cpp" line="23" />
+        <source>Effect Name</source>
+        <translation>效果名称</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/smed.cpp" line="25" />
+        <source>Subcategory</source>
+        <translation>子分类</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/smed.cpp" line="26" />
+        <source>Category ID</source>
+        <translation>分类 ID</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/smed.cpp" line="28" />
+        <source>Manufacturer</source>
+        <translation>制造商</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/smed.cpp" line="29" />
+        <source>Microphone</source>
+        <translation>麦克风</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/smed.cpp" line="30" />
+        <source>Designer</source>
+        <translation>设计者</translation>
+    </message>
+    <message>
+        <location filename="../src/metadata/smed.cpp" line="37" />
+        <source>Key</source>
+        <translation>调性</translation>
+    </message>
+</context>
+<context>
     <name>somium::AboutDialog</name>
     <message>
         <location filename="../src/ui/aboutdialog.cpp" line="143" />

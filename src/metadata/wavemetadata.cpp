@@ -3,6 +3,7 @@
 #include "metadata/soundminer.h"
 #include "metadata/tagencoding.h"
 
+#include <QCoreApplication>
 #include <QFile>
 #include <QFileInfo>
 #include <QXmlStreamReader>
@@ -97,26 +98,33 @@ struct WaveReader
         if (retainBroadcast && !bigEndian && bytes.size() >= 602 && bytes.size() == size)
             metadata.broadcastChunk = bytes;
         const QByteArrayView text(bytes);
-        add("Description", text.first(256));
-        add("Originator", text.sliced(256, 32));
-        add("Originator Reference", text.sliced(288, 32));
-        add("Origination Date", text.sliced(320, 10));
-        add("Origination Time", text.sliced(330, 8));
+        // Field names stay English keys for the metadata columns and the export
+        // deduplication, so each one is only marked for extraction here and
+        // translated on display in filemetadata.cpp.
+        add(QT_TRANSLATE_NOOP("WaveMetadata", "Description"), text.first(256));
+        add(QT_TRANSLATE_NOOP("WaveMetadata", "Originator"), text.sliced(256, 32));
+        add(QT_TRANSLATE_NOOP("WaveMetadata", "Originator Reference"), text.sliced(288, 32));
+        add(QT_TRANSLATE_NOOP("WaveMetadata", "Origination Date"), text.sliced(320, 10));
+        add(QT_TRANSLATE_NOOP("WaveMetadata", "Origination Time"), text.sliced(330, 8));
         if (bytes.size() >= 348) {
             const auto reference = quint64(dword(bytes.data() + 338)) | (quint64(dword(bytes.data() + 342)) << 32);
-            addText("Time Reference", QString::number(reference));
+            addText(QT_TRANSLATE_NOOP("WaveMetadata", "Time Reference"), QString::number(reference));
             const auto version = word(bytes.data() + 346);
-            addText("BWF Version", QString::number(version));
+            addText(QT_TRANSLATE_NOOP("WaveMetadata", "BWF Version"), QString::number(version));
             if (version >= 1 && bytes.size() >= 412) {
                 auto umid = text.sliced(348, 64);
                 if (std::all_of(umid.begin() + 32, umid.end(), [](char byte) { return byte == 0; }))
                     umid = umid.first(32);
                 if (std::any_of(umid.begin(), umid.end(), [](char byte) { return byte != 0; }))
-                    addText("UMID", QString::fromLatin1(umid.toByteArray().toHex().toUpper()));
+                    addText(QT_TRANSLATE_NOOP("WaveMetadata", "UMID"),
+                            QString::fromLatin1(umid.toByteArray().toHex().toUpper()));
             }
             if (version >= 2 && bytes.size() >= 422) {
-                constexpr std::array fields = {"Integrated Loudness", "Loudness Range", "Maximum True Peak",
-                                               "Maximum Momentary Loudness", "Maximum Short-Term Loudness"};
+                constexpr std::array fields = {QT_TRANSLATE_NOOP("WaveMetadata", "Integrated Loudness"),
+                                               QT_TRANSLATE_NOOP("WaveMetadata", "Loudness Range"),
+                                               QT_TRANSLATE_NOOP("WaveMetadata", "Maximum True Peak"),
+                                               QT_TRANSLATE_NOOP("WaveMetadata", "Maximum Momentary Loudness"),
+                                               QT_TRANSLATE_NOOP("WaveMetadata", "Maximum Short-Term Loudness")};
                 for (size_t index = 0; index < fields.size(); ++index) {
                     const auto value = static_cast<qint16>(word(bytes.data() + 412 + index * 2));
                     if (value != std::numeric_limits<qint16>::max())
@@ -126,7 +134,7 @@ struct WaveReader
         }
         if (bytes.size() > 602) {
             const auto history = text.sliced(602);
-            add("Coding History", history);
+            add(QT_TRANSLATE_NOOP("WaveMetadata", "Coding History"), history);
         }
     }
 
@@ -172,27 +180,27 @@ struct WaveReader
             }
             const char *label = nullptr;
             if (path.size() == 1) {
-                if (name == u"PROJECT") label = "Project";
-                else if (name == u"SCENE") label = "Scene";
-                else if (name == u"TAKE") label = "Take";
-                else if (name == u"TAPE") label = "Tape";
-                else if (name == u"NOTE") label = "Note";
-                else if (name == u"IXML_VERSION") label = "iXML Version";
-                else if (name == u"BWF_UID") label = "BWF UID";
-                else if (name == u"FAMILY_UID") label = "Family UID";
-                else if (name == u"UBITS") label = "User Bits";
+                if (name == u"PROJECT") label = QT_TRANSLATE_NOOP("WaveMetadata", "Project");
+                else if (name == u"SCENE") label = QT_TRANSLATE_NOOP("WaveMetadata", "Scene");
+                else if (name == u"TAKE") label = QT_TRANSLATE_NOOP("WaveMetadata", "Take");
+                else if (name == u"TAPE") label = QT_TRANSLATE_NOOP("WaveMetadata", "Tape");
+                else if (name == u"NOTE") label = QT_TRANSLATE_NOOP("WaveMetadata", "Note");
+                else if (name == u"IXML_VERSION") label = QT_TRANSLATE_NOOP("WaveMetadata", "iXML Version");
+                else if (name == u"BWF_UID") label = QT_TRANSLATE_NOOP("WaveMetadata", "BWF UID");
+                else if (name == u"FAMILY_UID") label = QT_TRANSLATE_NOOP("WaveMetadata", "Family UID");
+                else if (name == u"UBITS") label = QT_TRANSLATE_NOOP("WaveMetadata", "User Bits");
             } else if (path.size() == 2 && path.last() == u"SPEED") {
-                if (name == u"MASTER_SPEED") label = "Master Speed";
-                else if (name == u"TIMECODE_RATE") label = "Timecode Rate";
-                else if (name == u"TIMECODE_FLAG") label = "Timecode Flag";
+                if (name == u"MASTER_SPEED") label = QT_TRANSLATE_NOOP("WaveMetadata", "Master Speed");
+                else if (name == u"TIMECODE_RATE") label = QT_TRANSLATE_NOOP("WaveMetadata", "Timecode Rate");
+                else if (name == u"TIMECODE_FLAG") label = QT_TRANSLATE_NOOP("WaveMetadata", "Timecode Flag");
             } else if (path.size() == 3 && path.at(1) == u"TRACK_LIST" && path.last() == u"TRACK" && name == u"NAME") {
                 currentTrack = xml.readElementText().trimmed();
                 continue;
             }
             if (!label) {
-                if (name == u"LOCATION_TYPE") label = "Location Type";
-                else if (name == u"LOCATION_TIME") label = "Location Time";
-                else if (name == u"TAKE_TYPE") label = "Take Type";
+                if (name == u"LOCATION_TYPE") label = QT_TRANSLATE_NOOP("WaveMetadata", "Location Type");
+                else if (name == u"LOCATION_TIME") label = QT_TRANSLATE_NOOP("WaveMetadata", "Location Time");
+                else if (name == u"TAKE_TYPE") label = QT_TRANSLATE_NOOP("WaveMetadata", "Take Type");
             }
             if (label) {
                 auto value = xml.readElementText().trimmed();
@@ -216,19 +224,19 @@ struct WaveReader
             && std::none_of(parsed.cbegin(), parsed.cend(), [](const WaveTag &field) {
                    return QLatin1String(field.label) == QLatin1String("iXML Version");
                }))
-            parsed.append({"iXML Version", std::move(rootVersion), false});
+            parsed.append({QT_TRANSLATE_NOOP("WaveMetadata", "iXML Version"), std::move(rootVersion), false});
         for (auto &field : parsed)
             addText(field.label, std::move(field.text));
         if (!trackNames.isEmpty())
-            addText("Track List", trackNames.join(u'\n'));
+            addText(QT_TRANSLATE_NOOP("WaveMetadata", "Track List"), trackNames.join(u'\n'));
         const auto addJoined = [this](const char *label, QStringList values) {
             values.removeDuplicates();
             if (!values.isEmpty())
                 addText(label, values.join(QStringLiteral(", ")));
         };
-        addJoined("Location Type", std::move(locationTypes));
-        addJoined("Location Time", std::move(locationTimes));
-        addJoined("Take Type", std::move(takeTypes));
+        addJoined(QT_TRANSLATE_NOOP("WaveMetadata", "Location Type"), std::move(locationTypes));
+        addJoined(QT_TRANSLATE_NOOP("WaveMetadata", "Location Time"), std::move(locationTimes));
+        addJoined(QT_TRANSLATE_NOOP("WaveMetadata", "Take Type"), std::move(takeTypes));
     }
 
     void cues(qint64 size)
@@ -306,22 +314,22 @@ struct WaveReader
                 }
             }
             const char *label = nullptr;
-            if (id == "INAM") label = "Title";
-            else if (id == "IART") label = "Artist";
-            else if (id == "ICMT") label = "Comment";
-            else if (id == "ISBJ") label = "Subject";
-            else if (id == "ICRD") label = "Date";
-            else if (id == "IGNR") label = "Genre";
-            else if (id == "IPRD") label = "Album";
-            else if (id == "ITRK" || id == "IPRT") label = "Track";
-            else if (id == "ICOP") label = "Copyright";
-            else if (id == "IENG") label = "Engineer";
-            else if (id == "ISFT") label = "Encoder";
-            else if (id == "IKEY") label = "Keywords";
-            else if (id == "IARL") label = "Archival Location";
-            else if (id == "ICMS") label = "Commissioned";
-            else if (id == "ISRC") label = "Source";
-            else if (id == "IWRI") label = "Composer";
+            if (id == "INAM") label = QT_TRANSLATE_NOOP("WaveMetadata", "Title");
+            else if (id == "IART") label = QT_TRANSLATE_NOOP("WaveMetadata", "Artist");
+            else if (id == "ICMT") label = QT_TRANSLATE_NOOP("WaveMetadata", "Comment");
+            else if (id == "ISBJ") label = QT_TRANSLATE_NOOP("WaveMetadata", "Subject");
+            else if (id == "ICRD") label = QT_TRANSLATE_NOOP("WaveMetadata", "Date");
+            else if (id == "IGNR") label = QT_TRANSLATE_NOOP("WaveMetadata", "Genre");
+            else if (id == "IPRD") label = QT_TRANSLATE_NOOP("WaveMetadata", "Album");
+            else if (id == "ITRK" || id == "IPRT") label = QT_TRANSLATE_NOOP("WaveMetadata", "Track");
+            else if (id == "ICOP") label = QT_TRANSLATE_NOOP("WaveMetadata", "Copyright");
+            else if (id == "IENG") label = QT_TRANSLATE_NOOP("WaveMetadata", "Engineer");
+            else if (id == "ISFT") label = QT_TRANSLATE_NOOP("WaveMetadata", "Encoder");
+            else if (id == "IKEY") label = QT_TRANSLATE_NOOP("WaveMetadata", "Keywords");
+            else if (id == "IARL") label = QT_TRANSLATE_NOOP("WaveMetadata", "Archival Location");
+            else if (id == "ICMS") label = QT_TRANSLATE_NOOP("WaveMetadata", "Commissioned");
+            else if (id == "ISRC") label = QT_TRANSLATE_NOOP("WaveMetadata", "Source");
+            else if (id == "IWRI") label = QT_TRANSLATE_NOOP("WaveMetadata", "Composer");
             if (type == "INFO" && label && length <= maxTagBytes && metadata.tags.size() < maxTags)
                 add(label, file.read(length));
             const auto next = offset + length;

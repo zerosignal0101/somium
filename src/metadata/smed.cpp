@@ -1,5 +1,6 @@
 #include "metadata/wavemetadata.h"
 
+#include <QCoreApplication>
 #include <QXmlStreamReader>
 #include <QtEndian>
 
@@ -16,13 +17,25 @@ namespace {
 const char *smedLabel(QStringView name)
 {
     constexpr std::array fields{
-        std::pair{u"Description", "Description"}, std::pair{u"BWDescription", "Broadcast Description"},
-        std::pair{u"TrackTitle", "Title"}, std::pair{u"FXName", "Effect Name"}, std::pair{u"Category", "Category"},
-        std::pair{u"SubCategory", "Subcategory"}, std::pair{u"CatID", "Category ID"}, std::pair{u"Library", "Library"},
-        std::pair{u"Manufacturer", "Manufacturer"}, std::pair{u"Microphone", "Microphone"},
-        std::pair{u"Designer", "Designer"}, std::pair{u"Keywords", "Keywords"}, std::pair{u"Composer", "Composer"},
-        std::pair{u"Publisher", "Publisher"}, std::pair{u"Artist", "Artist"}, std::pair{u"CDTitle", "Album"},
-        std::pair{u"Source", "Source"}, std::pair{u"Key", "Key"}, std::pair{u"BPM", "BPM"}
+        std::pair{u"Description", QT_TRANSLATE_NOOP("WaveMetadata", "Description")},
+        std::pair{u"BWDescription", QT_TRANSLATE_NOOP("WaveMetadata", "Broadcast Description")},
+        std::pair{u"TrackTitle", QT_TRANSLATE_NOOP("WaveMetadata", "Title")},
+        std::pair{u"FXName", QT_TRANSLATE_NOOP("WaveMetadata", "Effect Name")},
+        std::pair{u"Category", QT_TRANSLATE_NOOP("WaveMetadata", "Category")},
+        std::pair{u"SubCategory", QT_TRANSLATE_NOOP("WaveMetadata", "Subcategory")},
+        std::pair{u"CatID", QT_TRANSLATE_NOOP("WaveMetadata", "Category ID")},
+        std::pair{u"Library", QT_TRANSLATE_NOOP("WaveMetadata", "Library")},
+        std::pair{u"Manufacturer", QT_TRANSLATE_NOOP("WaveMetadata", "Manufacturer")},
+        std::pair{u"Microphone", QT_TRANSLATE_NOOP("WaveMetadata", "Microphone")},
+        std::pair{u"Designer", QT_TRANSLATE_NOOP("WaveMetadata", "Designer")},
+        std::pair{u"Keywords", QT_TRANSLATE_NOOP("WaveMetadata", "Keywords")},
+        std::pair{u"Composer", QT_TRANSLATE_NOOP("WaveMetadata", "Composer")},
+        std::pair{u"Publisher", QT_TRANSLATE_NOOP("WaveMetadata", "Publisher")},
+        std::pair{u"Artist", QT_TRANSLATE_NOOP("WaveMetadata", "Artist")},
+        std::pair{u"CDTitle", QT_TRANSLATE_NOOP("WaveMetadata", "Album")},
+        std::pair{u"Source", QT_TRANSLATE_NOOP("WaveMetadata", "Source")},
+        std::pair{u"Key", QT_TRANSLATE_NOOP("WaveMetadata", "Key")},
+        std::pair{u"BPM", QT_TRANSLATE_NOOP("WaveMetadata", "BPM")}
     };
     const auto field = std::find_if(fields.cbegin(), fields.cend(), [&](const auto &entry) {
         return name.compare(QStringView(entry.first), Qt::CaseInsensitive) == 0;

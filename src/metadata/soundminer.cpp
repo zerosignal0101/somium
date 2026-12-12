@@ -3,6 +3,7 @@
 #include "audio/decoder.h"
 #include "metadata/tagencoding.h"
 
+#include <QCoreApplication>
 #include <QFile>
 #include <QtEndian>
 
@@ -15,10 +16,18 @@ namespace {
 QList<WaveTag> readSndm(QByteArrayView bytes, TagEncoding encoding, QStringView language)
 {
     constexpr std::array fields{
-        std::pair{"bex", "Broadcast Description"}, std::pair{"des", "Description"}, std::pair{"trt", "Title"},
-        std::pair{"gen", "Category"}, std::pair{"alb", "Library"}, std::pair{"cdt", "Album"},
-        std::pair{"fin", "Featured Instrument"}, std::pair{"com", "Composer"}, std::pair{"pub", "Publisher"},
-        std::pair{"kwd", "Keywords"}, std::pair{"BPM", "BPM"}, std::pair{"LID", "Long ID"}
+        std::pair{"bex", QT_TRANSLATE_NOOP("WaveMetadata", "Broadcast Description")},
+        std::pair{"des", QT_TRANSLATE_NOOP("WaveMetadata", "Description")},
+        std::pair{"trt", QT_TRANSLATE_NOOP("WaveMetadata", "Title")},
+        std::pair{"gen", QT_TRANSLATE_NOOP("WaveMetadata", "Category")},
+        std::pair{"alb", QT_TRANSLATE_NOOP("WaveMetadata", "Library")},
+        std::pair{"cdt", QT_TRANSLATE_NOOP("WaveMetadata", "Album")},
+        std::pair{"fin", QT_TRANSLATE_NOOP("WaveMetadata", "Featured Instrument")},
+        std::pair{"com", QT_TRANSLATE_NOOP("WaveMetadata", "Composer")},
+        std::pair{"pub", QT_TRANSLATE_NOOP("WaveMetadata", "Publisher")},
+        std::pair{"kwd", QT_TRANSLATE_NOOP("WaveMetadata", "Keywords")},
+        std::pair{"BPM", QT_TRANSLATE_NOOP("WaveMetadata", "BPM")},
+        std::pair{"LID", QT_TRANSLATE_NOOP("WaveMetadata", "Long ID")}
     };
     constexpr qsizetype headerSize = 12;
     QList<WaveTag> tags;

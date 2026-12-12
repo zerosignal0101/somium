@@ -33,6 +33,8 @@ int main(int argc, char *argv[])
         {"Preferences", "Interface language", "界面语言"},
         {"BatchDock", "Batch Targets", "批处理目标"},
         {"FileMetadata", "Size", "大小"},
+        {"WaveMetadata", "Project", "项目"},
+        {"WaveMetadata", "iXML Version", "iXML 版本"},
         {"TagWrite", "Unknown ID3 field.", "未知的 ID3 字段。"},
     };
     for (const auto &expectation : expectations) {
