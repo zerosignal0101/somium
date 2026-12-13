@@ -85,12 +85,13 @@ Run `ctest --preset debug` or `ctest --preset release`. The suite runs headlessl
 | Job | Runner | Work |
 | --- | --- | --- |
 | Linux x86_64 (GCC) | `ubuntu-24.04` | Qt 6.8.3 via `install-qt-action`, distribution FFmpeg/FluidSynth/ALSA/PipeWire/JACK packages, Release build, full CTest run, staged install packed as `somium-<version>-linux-x86_64.tar.gz` |
-| Windows x64 (MSVC) | `windows-2022` | Qt 6.8.3 MSVC kit, vcpkg `ffmpeg[openmpt]` and `fluidsynth` from a persistent binary cache, Release build, CTest run, `windeployqt` package as `somium-<version>-windows-x64.zip` |
+| Windows x64 (MSVC) | `windows-2022` | Qt 6.8.3 MSVC kit, vcpkg `ffmpeg[openmpt]` and `fluidsynth` from a persistent binary cache, Steinberg ASIO SDK 2.3.5, Release build, CTest run, `windeployqt` package as `somium-<version>-windows-x64.zip` |
 | Publish GitHub release | `ubuntu-24.04` | on `v*` tags only: attaches both packages to the release of that name |
 
 Notes for maintainers:
 
 - The install tree is exported as the `Runtime` component, so packaging runs `cmake --install --component Runtime` and never picks up the FetchContent harfbuzz headers and static libraries.
+- The ASIO SDK is downloaded from `download.steinberg.net` during the Windows job, verified against a pinned SHA-256 and unpacked outside the workspace; it is never committed, because the Steinberg licence does not allow redistributing the SDK itself. The package step fails if `somium_asio.dll` is missing, so an unlicensed or broken SDK cannot slip through silently.
 - Qt and the vcpkg archives are cached; the vcpkg cache is saved even when the Windows job fails, so a broken build does not force a 40-minute FFmpeg recompile.
 - Documentation-only pushes and changes under `translations/` are skipped.
 - The Windows GUI tests get one retry of their failures: `app.lifecycle` launches real processes and can lose that race on a shared runner.

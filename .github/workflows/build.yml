@@ -149,13 +149,38 @@ jobs:
           New-Item -ItemType Directory -Force "$env:VCPKG_DEFAULT_BINARY_CACHE" | Out-Null
           vcpkg install "ffmpeg[core,avformat,avcodec,openmpt,swresample]:x64-windows" "fluidsynth:x64-windows"
 
+      - name: Install ASIO SDK
+        shell: pwsh
+        run: |
+          # Steinberg's ASIO SDK is fetched at build time and never committed:
+          # its licence does not allow redistributing the SDK itself, but does
+          # allow building and shipping the resulting binaries (2.3.4 onward is
+          # dual-licensed proprietary or GPLv3). The SHA-256 pins one archive so
+          # a changed or truncated download fails loudly.
+          $url = "https://download.steinberg.net/sdk_downloads/ASIO-SDK_2.3.5_2026-12-10.zip"
+          $sha256 = "ef5c3d2d6ce0ee83adfd90dad9fc1c77a7e0e82e46218312ff610919503d8da6"
+          $archive = Join-Path $env:RUNNER_TEMP "asio-sdk.zip"
+          Invoke-WebRequest -Uri $url -OutFile $archive
+          $actual = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne $sha256) {
+            throw "ASIO SDK checksum mismatch: expected $sha256, got $actual"
+          }
+          $root = Join-Path $env:RUNNER_TEMP "asio-sdk"
+          Expand-Archive $archive -DestinationPath $root -Force
+          $sdk = Get-ChildItem $root -Directory | Select-Object -First 1
+          if (-not (Test-Path (Join-Path $sdk.FullName "common/iasiodrv.h"))) {
+            throw "ASIO SDK archive layout changed: no common/iasiodrv.h under $($sdk.FullName)"
+          }
+          Add-Content -Path $env:GITHUB_ENV -Value "SOMIUM_ASIO_SDK=$($sdk.FullName)"
+
       - name: Configure
         shell: pwsh
         run: |
           cmake -S . -B build/ci -G "Visual Studio 17 2022" -A x64 `
             "-DCMAKE_PREFIX_PATH=$env:QT_ROOT_DIR" `
             "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" `
-            "-DVCPKG_TARGET_TRIPLET=x64-windows"
+            "-DVCPKG_TARGET_TRIPLET=x64-windows" `
+            "-DSOMIUM_ASIO_SDK=$env:SOMIUM_ASIO_SDK"
 
       - name: Build
         shell: pwsh
@@ -195,6 +220,9 @@ jobs:
             $version = (Select-String -Path CMakeLists.txt -Pattern '^project\(Somium VERSION ([0-9.]+)').Matches[0].Groups[1].Value
           }
           cmake --install build/ci --config Release --prefix stage --component Runtime
+          if (-not (Test-Path stage/bin/somium_asio.dll)) {
+            throw "somium_asio.dll was not built: the ASIO SDK was not picked up."
+          }
           # The audio modules link Qt themselves (somium_audio pulls in
           # Qt6Multimedia), so deploy Qt for the executable and the modules;
           # scanning only somium.exe would leave Qt6Multimedia.dll behind.
