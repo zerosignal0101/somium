@@ -33,7 +33,9 @@ using Microsoft::WRL::ComPtr;
 using Clock = std::chrono::steady_clock;
 
 constexpr qint64 nanosecondsPerSecond = 1000000000;
-constexpr long maxPeriodFrames = 65536;
+// ASIOInt32 spelled through the SDK's own type: 2.3.5 changed it from long to
+// int32_t, and MSVC treats those as different types.
+constexpr ASIOInt32 maxPeriodFrames = 65536;
 
 QString text(const char *message) { return QCoreApplication::translate("AsioOutput", message); }
 
@@ -271,8 +273,8 @@ private:
             error = text("Could not initialize ASIO driver %1. %2").arg(deviceName_, QString::fromLocal8Bit(reason));
             return false;
         }
-        long inputs = 0;
-        long outputs = 0;
+        ASIOInt32 inputs = 0;
+        ASIOInt32 outputs = 0;
         if (driver_->getChannels(&inputs, &outputs) != ASE_OK || outputs < 1) {
             error = text("ASIO driver %1 has no playback channels.").arg(deviceName_);
             return false;
@@ -290,7 +292,7 @@ private:
             return false;
         }
         rate_ = static_cast<int>(std::lround(currentRate));
-        channels_ = static_cast<int>(qMin(outputs, 2L));
+        channels_ = static_cast<int>(qMin<ASIOInt32>(outputs, 2));
         if (!openBuffers()) {
             error = text("Could not prepare ASIO playback buffers on %1. Check the driver's output format and buffer size.").arg(deviceName_);
             return false;
@@ -301,11 +303,11 @@ private:
 
     bool openBuffers()
     {
-        long minimum = 0;
-        long maximum = 0;
-        long granularity = 0;
+        ASIOInt32 minimum = 0;
+        ASIOInt32 maximum = 0;
+        ASIOInt32 granularity = 0;
         if (driver_->getBufferSize(&minimum, &maximum, &period_, &granularity) != ASE_OK
-            || period_ < qMax(minimum, 1L) || period_ > qMin(maximum, maxPeriodFrames))
+            || period_ < qMax<ASIOInt32>(minimum, 1) || period_ > qMin(maximum, maxPeriodFrames))
             return false;
 
         for (int channel = 0; channel < channels_; ++channel) {
@@ -350,10 +352,10 @@ private:
 
     void updateLatency()
     {
-        long input = 0;
-        long output = 0;
-        const long frames = driver_->getLatencies(&input, &output) == ASE_OK && output >= 0 && output <= rate_ * 10
-            ? output : period_ * 2;
+        ASIOInt32 input = 0;
+        ASIOInt32 output = 0;
+        const qint64 frames = driver_->getLatencies(&input, &output) == ASE_OK && output >= 0 && output <= rate_ * 10
+            ? output : qint64(period_) * 2;
         outputLatency_.store(frames, std::memory_order_relaxed);
     }
 
@@ -407,7 +409,7 @@ private:
         return qMin(head, (remaining * rate_ + nanosecondsPerSecond - 1) / nanosecondsPerSecond);
     }
 
-    void process(long index)
+    void process(ASIOInt32 index)
     {
         if (!processing_.load(std::memory_order_acquire) || (index != 0 && index != 1))
             return;
@@ -444,7 +446,7 @@ private:
         }
     }
 
-    static void bufferSwitch(long index, ASIOBool)
+    static void bufferSwitch(ASIOInt32 index, ASIOBool)
     {
         if (auto *output = active_.load(std::memory_order_acquire))
             output->process(index);
@@ -458,9 +460,9 @@ private:
         }
     }
 
-    static long message(long selector, long value, void *, double *)
+    static ASIOInt32 message(ASIOInt32 selector, ASIOInt32 value, void *, double *)
     {
-        const auto handled = [](long command) {
+        const auto handled = [](ASIOInt32 command) {
             return command == kAsioResetRequest || command == kAsioResyncRequest
                 || command == kAsioLatenciesChanged || command == kAsioEngineVersion;
         };
@@ -498,7 +500,7 @@ private:
     std::atomic<qint64> written_{0};
     std::atomic<qint64> outputDeadline_{0};
     std::atomic<qint64> lastCallback_{0};
-    std::atomic<long> outputLatency_{0};
+    std::atomic<qint64> outputLatency_{0};
     std::atomic<bool> processing_{false};
     std::atomic<bool> paused_{false};
     std::atomic<bool> invalidated_{false};
@@ -513,7 +515,7 @@ private:
     int rate_ = 0;
     int openedSourceRate_ = 0;
     int channels_ = 0;
-    long period_ = 0;
+    ASIOInt32 period_ = 0;
     bool comInitialized_ = false;
     bool buffersReady_ = false;
     bool running_ = false;
