@@ -91,7 +91,7 @@ Run `ctest --preset debug` or `ctest --preset release`. The suite runs headlessl
 Notes for maintainers:
 
 - The install tree is exported as the `Runtime` component, so packaging runs `cmake --install --component Runtime` and never picks up the FetchContent harfbuzz headers and static libraries.
-- The ASIO SDK is downloaded from `download.steinberg.net` during the Windows job, verified against a pinned SHA-256 and unpacked outside the workspace; it is never committed, because the Steinberg licence does not allow redistributing the SDK itself. The package step fails if `somium_asio.dll` is missing, so an unlicensed or broken SDK cannot slip through silently.
+- The ASIO SDK (2.3.5 at the time of writing) is downloaded from `download.steinberg.net` during the Windows job, verified against a pinned SHA-256 and unpacked outside the workspace; it is never committed, because the Steinberg licence does not allow redistributing the SDK itself. The package step fails if `somium_asio.dll` is missing, so an unlicensed or broken SDK cannot slip through silently. ASIO is a registered trademark of Steinberg Media Technologies GmbH.
 - Qt and the vcpkg archives are cached; the vcpkg cache is saved even when the Windows job fails, so a broken build does not force a 40-minute FFmpeg recompile.
 - Documentation-only pushes and changes under `translations/` are skipped.
 - The Windows GUI tests get one retry of their failures: `app.lifecycle` launches real processes and can lose that race on a shared runner.
